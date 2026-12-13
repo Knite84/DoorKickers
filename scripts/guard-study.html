@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Unarmored guard · model study</title>
+<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { createGuardVisual } from '/src/npc-visual.js';
+import { guardLook } from '/src/npc-shape.js';
+
+const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true });
+renderer.setClearColor(0xb8bdc0);
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xfffaff, 0x9898aa, 1.65));
+function light(x,y,z,intensity) {
+  const key = new THREE.DirectionalLight(0xfff9ee, intensity);
+  key.position.set(x,y,z);
+  scene.add(key);
+}
+light(4,5,3,2.3);
+light(-3,3,-4,3);
+const guard = { id: 0, position: [0,0], heading: 0, health: 100 };
+const visual = createGuardVisual(color => new THREE.MeshStandardMaterial({color}),
+  { body: 'skinned', look: guardLook('martelli', guard, 4242) });
+scene.add(visual);
+function draw() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setScissorTest(true);
+  const motion = location.search.includes('motion');
+  const views = motion ? [[.4,.9,1.92],[1.1,1.31,1.15],[0,.9,1.92]] : [[0, .9, 1.92], [.47, 1.31, 1.03], [2.55, .9, 1.92]];
+  views.forEach(([angle, y, height], i) => {
+    const w = innerWidth * (i === 1 ? .44 : .28), x = innerWidth * [0,.28,.72][i];
+    const h = Math.max(height, (i === 1 ? .89 : .94) * innerHeight / w) / 2;
+    const r = h*w/innerHeight;
+    const camera = new THREE.OrthographicCamera(-r,r,h,-h,.1,20);
+    camera.position.set(5*Math.cos(angle),y+.24,5*Math.sin(angle));
+    camera.lookAt(0,y,0);
+    renderer.setViewport(x,0,w,innerHeight);
+    renderer.setScissor(x,0,w,innerHeight);
+    visual.userData.update({...guard, stride:i===2 ? .95 : 0,
+      aimTarget:motion && i<2 ? [5,1.5,0] : null, surrendered:motion && i===2});
+    renderer.render(scene,camera);
+  });
+}
+window.onresize = draw;
+draw();
+</script>

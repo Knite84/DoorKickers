@@ -12,7 +12,7 @@
   #looks { position: absolute; bottom: 18px; left: 26px; right: 26px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; font-size: 12px; color: #c9d3c2; }
 </style>
 <header><h1>Guard bodies (step 5.1)</h1>
-<p>Skinned bodies built in code, driven by the same 16 joints as the hit zones. Each guard's outfit comes from the map's mix and the mission seed.</p>
+<p>Skinned bodies built in code, driven by the same 16 joints as the hit zones. Unarmored guards wear a black suit. Map and seed affect armored outfits and equipment.</p>
 <select id="map"><option value="martelli">Martelli House (mostly private security)</option><option value="lodge">Lodge (mostly tactical)</option><option value="courtyard">Courtyard (even mix)</option></select>
 <button id="seed">New seed</button>
 <select id="body"><option value="skinned">Skinned body</option><option value="capsules">Hit zones only</option><option value="both">Body with hit zones</option></select>
@@ -53,7 +53,7 @@ function build() {
     list.forEach(v => { v.userData.guard = g; scene.add(v); });
     return list;
   });
-  document.querySelector('#looks').innerHTML = looks.map((l, i) => `<div>${i + 1}. ${l.style}${state.guards[i].armored ? ' · armoured' : ''}<br>${l.headwear}${l.balaclava ? ' · balaclava' : ''} · vest ${l.vest}<br>${pistolModels[l.pistol]?.name ?? ""}</div>`).join('');
+  document.querySelector('#looks').innerHTML = looks.map((l, i) => `<div>${i + 1}. ${l.suit ? 'Suit' : l.style}${state.guards[i].armored ? ' · armoured' : ''}<br>${l.headwear}${l.balaclava ? ' · balaclava' : ''} · vest ${l.vest}<br>${pistolModels[l.pistol]?.name ?? ""}</div>`).join('');
 }
 function reset() {
   state = { elapsed: 0, kills: 0, events: [], wallPieces: [], player: [0, 8], playerY: 0, guardReports: [], doors: [], windowHealth: [], guards: Array.from({ length: COUNT }, (_, i) => ({ id: i, armored: i === 6, armorHits: i === 6 ? 10 : 0, position: [(i - (COUNT - 1) / 2) * 2.2, 0], heading: Math.PI / 2, health: 100, suspicion: 0 })) };

@@ -72,12 +72,30 @@ test('looks follow the map mix and the seed, and armoured guards wear plates', (
   assert.ok(Math.abs(count('lodge', 'tactical') / 400 - mapGuardMix.lodge.tactical) < 0.08);
   assert.ok(Math.abs(count('martelli', 'security') / 400 - mapGuardMix.martelli.security) < 0.08);
   assert.deepEqual(guardLook('martelli', { id: 2 }, 99), guardLook('martelli', { id: 2 }, 99));
-  assert.notDeepEqual(guardLook('martelli', { id: 2 }, 99), guardLook('martelli', { id: 2 }, 100));
+  assert.notDeepEqual(guardLook('martelli', { id: 2, armored: true }, 99), guardLook('martelli', { id: 2, armored: true }, 100));
   assert.equal(guardLook('martelli', { id: 5, armored: true }, 1).vest, 'plate');
 });
 
+test('unarmored guards share the same suit and face on every map', () => {
+  const reference = buildBody(looks[0]);
+  for (const name of ['jacket', 'tie', 'lapel', 'hair', 'sunglasses', 'leftSleeve', 'rightTrouser']) {
+    assert.ok(reference.parts.some(part => part.name === name), name);
+  }
+  for (const map of Object.keys(mapGuardMix)) {
+    const look = guardLook(map, { id: 8, armored: false }, 873);
+    assert.equal(look.vest, 'none');
+    assert.deepEqual(buildBody(look), reference);
+  }
+  const armored = buildBody(looks[3]);
+  assert.ok(armored.parts.some(part => part.name === 'vestFront'));
+  assert.ok(!armored.parts.some(part => part.name === 'jacket'));
+});
+
 test('every part is wound so its faces point outward (front faces are drawn, back faces culled)', () => {
-  const body = buildBody({ ...looks[1], vest: 'carrier', headwear: 'cap' });
+  for (const body of [buildBody(looks[1]), buildBody({ ...looks[3], vest: 'carrier', headwear: 'cap' })]) checkWinding(body);
+});
+
+function checkWinding(body) {
   const P = body.positions, at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
   for (const part of body.parts) {
     const centroid = [0, 0, 0];
@@ -94,4 +112,4 @@ test('every part is wound so its faces point outward (front faces are drawn, bac
     }
     assert.ok(total === 0 || outward / total > 0.9, `${part.name}: ${outward}/${total} faces point outward`);
   }
-});
+}

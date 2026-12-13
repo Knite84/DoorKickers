@@ -7,6 +7,7 @@
 // the one that carries the bone's rest span onto the current span, so walking,
 // aiming, wounds and ragdolls all carry over. The body is built to fill the hit
 // capsules (bodySegments), so what you see is what you can hit.
+import { buildSuit } from './guard-suit.js';
 import { seededRandom } from './guard-traits.js';
 
 // Rest joints, metres, Y up, +X forward, -Z the guard's left (same as npc-body.js).
@@ -108,6 +109,11 @@ export function guardLook(mapId, guard, seed = 0) {
   };
   // Sidearm model (kit.js pistolModels), drawn last so the rest of the look is unchanged.
   look.pistol = pick(guardPistols[style]);
+  if (!armored) return {
+    style, pistol: look.pistol, suit: true, top: 0x303035, bottom: 0x242429,
+    skin: 0xc48a70, boots: 0x19191c, accent: 0x19191d, headwear: 'none',
+    shortSleeves: false, gloves: false, vest: 'none', balaclava: false, girth: 1,
+  };
   return look;
 }
 // Security carries Glocks; tactical teams mostly the M17. Looks only: guard damage is the same.
@@ -172,7 +178,9 @@ export function buildBody(look) {
     }
     for (let i = 0; i < bands; i++) for (let j = 0; j < slices; j++) {
       const a = rows[i][j], b = rows[i][(j + 1) % slices], c = rows[i + 1][j], d = rows[i + 1][(j + 1) % slices];
-      indices.push(a, b, c, b, d, c);
+      // The pole vertices coincide. Keep only the non-degenerate fan triangles.
+      if (i > 0) indices.push(a, b, c);
+      if (i < bands - 1) indices.push(b, d, c);
     }
     end(part);
   }
@@ -188,6 +196,16 @@ export function buildBody(look) {
   const J = restJoints, B = boneIndex, lerp = (a, b, t) => a + (b - a) * t;
   const between = (a, b, t0, t1) => t => { const s = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))); return [[a, 1 - s], [b, s]]; };
   const top = look.top, bottom = look.bottom, skin = look.skin;
+
+  if (look.suit) {
+    buildSuit(look, { B, vertex, begin, end, indices, blob, box, between });
+    // Suit swatches are authored in sRGB. Three expects linear vertex colours.
+    for (let i = 0; i < colors.length; i++) {
+      const c = colors[i];
+      colors[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }
+    return { positions, colors, skinIndex, skinWeight, indices, parts };
+  }
 
   // Torso: one tube from below the hips to the base of the neck, wider than deep,
   // pelvis bone below the waist blending into the chest bone above it.
