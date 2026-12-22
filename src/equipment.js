@@ -11,6 +11,7 @@ import { openDoor } from './door-motion.js';
 import { crossing } from './furniture-makeup.js';
 import { keptDamage } from './materials.js';
 import { gatherSolids, stepBit } from './loose-bits.js';
+import { boxFaces } from './impacts.js';
 
 // How thrown things fly and bounce, and what a blast does to furniture and bodies.
 export const thrown = {
@@ -27,7 +28,7 @@ function nearbyHit(state, map, origin, direction, reach, blockProps = false) {
   let hit = null, closest = reach;
   const consider = (center, size, kind, object) => {
     const d = rayBox(origin, direction, center, size, closest);
-    if (d !== null && d < closest) { closest = d; hit = { kind, object, position: origin.map((v, i) => v + direction[i] * d) }; }
+    if (d !== null && d < closest) { closest = d; hit = { kind, object, center, size, position: origin.map((v, i) => v + direction[i] * d) }; }
   };
   for (const piece of state.wallPieces) if (piece.hp > 0) consider(piece.center, piece.size, 'wall', piece);
   map.doors.forEach((door, i) => { if (!state.doors[i]) consider(doorCenter(door), doorSize(door), 'door', i); });
@@ -169,7 +170,17 @@ export function weaponStrike(state, map, rules, origin, rawDirection) {
   }
   return { kind: hit?.kind ?? 'miss', killed: hit?.kind === 'guard' && hit.object.health <= 0 };
 }
+// Use what is in hand. `state.toolUse` notes when, only so that the hand can be drawn moving
+// (src/tool-handling.js): also for a swing or a stab at nothing.
+const swung = ['knife', 'axe', 'crowbar'];
 export function useEquipment(state, map, rules, origin, rawDirection) {
+  const id = state.inventory.equipped, before = state.nextUse, ready = state.elapsed >= before;
+  const text = applyEquipment(state, map, rules, origin, rawDirection);
+  const missed = swung.includes(id) && ready && text && !(state.toolUse?.id === id && state.elapsed - state.toolUse.at < 0.5);
+  if (state.nextUse !== before || missed) state.toolUse = { id, at: state.elapsed };
+  return text;
+}
+function applyEquipment(state, map, rules, origin, rawDirection) {
   const id = state.inventory.equipped, item = items[id];
   if (!item || state.status !== 'active' || state.elapsed < state.nextUse) return '';
   if (state.inventory.items[id] <= 0) return `${item.name}: none remaining.`;
@@ -205,7 +216,9 @@ export function useEquipment(state, map, rules, origin, rawDirection) {
     if (!hit) return 'Move closer and aim at a wall, door, window, or guard.';
     if (id === 'detcord') {
       if (hit.kind === 'guard' || hit.kind === 'glass') return 'Place det cord on a wall, floor, or door.';
-      state.devices.push({ type: id, position: hit.position, wall: hit.kind === 'wall' ? hit.object.wall : undefined, door: hit.kind === 'door' ? hit.object : undefined });
+      // `normal`: the way the surface faces, so it can be drawn lying flat on it.
+      const normal = boxFaces(origin, direction, hit.center, hit.size)?.entry.normal ?? [0, 1, 0];
+      state.devices.push({ type: id, position: hit.position, normal, wall: hit.kind === 'wall' ? hit.object.wall : undefined, door: hit.kind === 'door' ? hit.object : undefined });
       state.inventory.items[id]--; state.nextUse = state.elapsed + 0.5;
       return 'Charge placed. Move clear, then press B to detonate placed charges.';
     }

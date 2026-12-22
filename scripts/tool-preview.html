@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tools and throwables · development preview</title>
+<style>
+  body { margin: 0; background: #6f7a78; color: #14201b; font: 15px system-ui; overflow: hidden; }
+  header { position: absolute; padding: 12px 22px; z-index: 1; }
+  h1 { font-size: 20px; margin: 0 0 4px; } p { margin: 0 0 8px; }
+  button { background: #e4ecdc; color: #14201b; border: 0; border-radius: 4px; padding: 7px 12px; margin: 0 4px 6px 0; cursor: pointer; font: inherit; }
+  button.on { background: #22382d; color: #fff; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  .name { position: absolute; font-size: 13px; pointer-events: none; }
+</style>
+<header><h1>Tools and throwables</h1>
+<p>The real models from src/tool-models.js. Drag to turn them, click one to see it alone.</p>
+<button data-mode="hand">In your hand</button><button data-mode="use">Using it</button><button data-mode="turn">Held, from outside</button><button data-mode="world">Thrown or put down</button>
+</header>
+<canvas></canvas><div id="names"></div>
+<script type="module">
+import * as THREE from 'three';
+import { toolModels, heldParts, worldParts } from '/src/tool-models.js';
+import { toolPose, moveFor, toolMoves } from '/src/tool-handling.js';
+import { createToolView } from '/src/tool-view.js';
+import { buildParts, createWeaponMaterial } from '/src/weapon-mesh.js';
+import { items } from '/src/kit.js';
+
+const canvas = document.querySelector('canvas'), names = document.getElementById('names'), query = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setScissorTest(true);
+const scene = new THREE.Scene(), eye = new THREE.PerspectiveCamera(76, 1, 0.02, 20), around = new THREE.PerspectiveCamera(20, 1, 0.02, 20);
+scene.add(new THREE.HemisphereLight(0xf4eed4, 0x465b4f, 3.2));
+const sun = new THREE.DirectionalLight(0xffedcd, 3.4); sun.position.set(-1.5, 3, 1.5); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 1.2); fill.position.set(2, 1, -1); scene.add(fill);
+const material = createWeaponMaterial(), held = createToolView({ material, parent: scene });
+let mode = query.get('mode') ?? 'hand', alone = query.get('tool'), turn = [Number(query.get('yaw') ?? 0.6), Number(query.get('pitch') ?? 0.3)], cells = [];
+const fixed = query.has('t') ? Number(query.get('t')) : null;
+
+function build() {
+  for (const cell of cells) { cell.group.removeFromParent(); cell.group.traverse(m => m.geometry?.dispose()); }
+  names.innerHTML = ''; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  const ids = Object.keys(toolModels).filter(id => mode !== 'world' || worldParts(id).length && ['throw', 'place'].includes(moveFor(id)));
+  cells = ids.filter(id => !alone || id === alone).map(id => {
+    const group = new THREE.Group(), parts = mode === 'world' ? worldParts(id) : heldParts(id), item = new THREE.Mesh(buildParts(parts.filter(p => p.role !== 'hand')), material);
+    group.add(item); if (mode !== 'world') group.add(new THREE.Mesh(buildParts(parts.filter(p => p.role === 'hand')), material));
+    scene.add(group);
+    const label = document.createElement('div'); label.className = 'name'; label.textContent = `${items[id].name} · ${toolModels[id].size.map(v => Math.round(v * 1000)).join(' × ')} mm`; names.append(label);
+    return { id, group, item, label, box: new THREE.Box3().setFromObject(item) };
+  });
+}
+function draw(now) {
+  const w = innerWidth, h = innerHeight, top = 104, cols = Math.min(cells.length, alone ? 1 : 4), rows = Math.ceil(cells.length / cols), cw = w / cols, ch = (h - top) / rows;
+  renderer.setSize(w, h, false);
+  cells.forEach((cell, i) => {
+    cells.forEach(other => { other.group.visible = other === cell; });
+    const seen = mode === 'hand' || mode === 'use', camera = seen ? eye : around; camera.aspect = cw / ch;
+    if (seen) {
+      const span = toolMoves[moveFor(cell.id)], at = fixed ?? (now / 1000 % (span + 0.9)) / span;
+      const pose = toolPose({ time: fixed === null ? now / 1000 : 0, lagX: 0, lagY: 0 }, { elapsed: at * span, inventory: { items: { [cell.id]: 2 } }, toolUse: mode === 'use' ? { id: cell.id, at: 0 } : null }, {}, cell.id);
+      cell.group.visible = false; held.show(cell.id, pose);
+      camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
+    } else {
+      held.show(null, null);
+      const middle = cell.box.getCenter(new THREE.Vector3()), size = cell.box.getSize(new THREE.Vector3()).length() * (mode === 'turn' ? 1.5 : 1);
+      cell.group.position.set(0, 0, 0); cell.group.rotation.set(0, 0, 0); cell.item.visible = true;
+      camera.position.setFromSphericalCoords(size * 2.9 * Math.max(1, ch / cw), Math.PI / 2 - turn[1], turn[0]).add(middle); camera.lookAt(middle);
+    }
+    camera.updateProjectionMatrix();
+    const x = (i % cols) * cw, y = top + Math.floor(i / cols) * ch;
+    renderer.setViewport(x, h - y - ch, cw, ch); renderer.setScissor(x, h - y - ch, cw, ch); renderer.render(scene, camera);
+    Object.assign(cell.label.style, { left: `${x + 14}px`, top: `${y + 4}px` }); cell.at = [x, y, cw, ch];
+  });
+  requestAnimationFrame(draw);
+}
+document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { mode = b.dataset.mode; build(); }; });
+let drag = null;
+canvas.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, moved: false }; };
+canvas.onpointermove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 4) return; drag = { x: e.clientX, y: e.clientY, moved: true }; turn[0] -= dx * 0.008; turn[1] = Math.max(-1.5, Math.min(1.5, turn[1] + dy * 0.008)); };
+canvas.onpointerup = e => { const click = drag && !drag.moved; drag = null; if (!click) return; const hit = cells.find(({ at: [x, y, w, h] }) => e.clientX >= x && e.clientX < x + w && e.clientY >= y && e.clientY < y + h); alone = alone ? null : hit?.id ?? null; build(); };
+build(); requestAnimationFrame(draw); document.title += ' · ready';
+</script>
+</html>

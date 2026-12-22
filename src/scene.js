@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { distance, lineOfSight, obstacles } from './simulation.js';
 import { buildWallPieces } from './destruction.js';
-import { weapons, items, weaponKey, baseWeapon, isSuppressed, weaponSpec } from './kit.js';
+import { weapons, weaponKey, baseWeapon, isSuppressed, weaponSpec } from './kit.js';
 import { elevation, eyeHeight, playerEye, doorCenter, doorSize, windowCenter, windowSize, activeProps, doorHeight, inside } from './world.js';
 import { sightHalfAngle, sightRangeFactor } from './guard-traits.js';
 import { segmentClear } from './combat.js';
@@ -23,8 +23,10 @@ import { createSceneSky } from './scene-sky.js';
 import { createPaneledDoor } from './door-visual.js';
 import { trimFor, trimKinds } from './trim.js';
 import { modelFor } from './weapon-models.js';
-import { canvasTexture, createWeaponView, inFront } from './weapon-view.js';
-import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, weaponPose, shownItem, drawDrop, cycleProgress, ejectsBetween, scopeUp, fieldOfView, weaponReady } from './weapon-handling.js';
+import { canvasTexture, createWeaponView } from './weapon-view.js';
+import { toolPose } from './tool-handling.js';
+import { createToolView, createWorldTools } from './tool-view.js';
+import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, weaponPose, shownItem, cycleProgress, ejectsBetween, scopeUp, fieldOfView, weaponReady } from './weapon-handling.js';
 import { stairDressFor, dressKinds, railWalls } from './stair-dress.js';
 import { createScenePost } from './scene-post.js';
 import { createSceneEffects } from './scene-effects.js';
@@ -183,13 +185,15 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   });
   // Swinging doors: each leaf and its cracks hang from a pivot at the hinge end, and turn
   // as the simulation says (src/door-motion.js).
-  const doorSwings = map.doors.map(() => { const pivot = new THREE.Group(); scene.add(pivot); return { pivot, hinge: 0, angle: 0 }; });
+  const doorSwings = map.doors.map(() => { const pivot = new THREE.Group(); scene.add(pivot); return { pivot, hinge: 0, angle: 0, hung: [] }; });
   let swingState = null;
   function hangDoor(i, hinge) {
     const swingInfo = doorSwings[i], [hx, hz] = doorFrame(map.doors[i]).end(hinge);
-    for (const object of [doors[i], doorCracks[i]]) { object.updateWorldMatrix(true, false); scene.attach(object); }
+    swingInfo.hung = swingInfo.hung.filter(mesh => mesh.parent);   // charges stuck to it
+    const leaf = [doors[i], doorCracks[i], ...swingInfo.hung];
+    for (const object of leaf) { object.updateWorldMatrix(true, false); scene.attach(object); }
     swingInfo.pivot.rotation.y = 0; swingInfo.pivot.position.set(hx, 0, hz); swingInfo.pivot.updateMatrixWorld(true);
-    for (const object of [doors[i], doorCracks[i]]) swingInfo.pivot.attach(object);
+    for (const object of leaf) swingInfo.pivot.attach(object);
     swingInfo.hinge = hinge;
   }
   // A garage door goes up and over instead: it turns about its top edge, into the building.
@@ -210,8 +214,6 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       swingInfo.pivot.rotation.y = swingAngle(door, leaf.hinge, leaf.side, leaf.angle);
     });
   }
-  const viewMaterials = {};
-  const viewMaterial = (color, roughness = 0.7) => viewMaterials[color] ??= inFront(lighting.decorate(new THREE.MeshStandardMaterial({ color, roughness })));
   // The held firearm, its hands and its muzzle flash (src/weapon-view.js).
   const held = createWeaponView({ decorate: lighting.decorate, parent: firstPerson }), flash = held.flash;
   // Spent casings leave the ejection port in world space and are handed to the loose
@@ -239,41 +241,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       puff.sprite.material.opacity = puff.strength * (1 - age); puff.sprite.material.color.setScalar(0.6 * shade);
     }
   }
-  const heldItems = {};
-  function heldBox(group, position, size, color) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), viewMaterial(color)); mesh.position.set(...position); group.add(mesh); return mesh;
-  }
-  for (const id of Object.keys(items)) {
-    const group = new THREE.Group(); group.position.set(0.32, -0.3, -0.65); firstPerson.add(group); heldItems[id] = group;
-    if (id === 'axe') { heldBox(group, [0, -0.1, 0], [0.04, 0.65, 0.04], 0x956a43); heldBox(group, [0.04, 0.22, 0], [0.3, 0.14, 0.06], 0xb84836); }
-    else if (id === 'crowbar') { heldBox(group, [0, 0, 0], [0.035, 0.6, 0.035], 0x858e87); heldBox(group, [0.05, 0.28, 0], [0.12, 0.04, 0.035], 0x858e87); }
-    else if (id === 'pickgun') { heldBox(group, [0, 0, 0], [0.12, 0.12, 0.2], 0x65747c); heldBox(group, [0, -0.1, 0.04], [0.07, 0.18, 0.08], 0x283331); heldBox(group, [0, 0.02, -0.19], [0.015, 0.015, 0.2], 0xc4c9c2); }
-    else if (id === 'knife') { heldBox(group, [0, -0.12, 0], [0.05, 0.2, 0.07], 0x3a453a); heldBox(group, [0, 0.03, 0], [0.12, 0.025, 0.09], 0x7b8685); const blade = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.36, 3), viewMaterial(0xc2cdca)); blade.position.y = 0.21; blade.scale.z = 0.3; group.add(blade); }
-    else if (id === 'medkit') { heldBox(group, [0, 0, 0], [0.3, 0.22, 0.12], 0xb6c4ac); heldBox(group, [0, 0, 0.066], [0.14, 0.035, 0.015], 0xc55f49); heldBox(group, [0, 0, 0.066], [0.035, 0.14, 0.015], 0xc55f49); }
-    else if (id === 'molotov') { const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.32, 10), viewMaterial(0x805c35)); group.add(bottle); heldBox(group, [0, 0.2, 0], [0.04, 0.12, 0.04], 0xd4c9ab); }
-    else if (id === 'detcord') { const spool = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 6, 18), viewMaterial(0xc48e55)); group.add(spool); }
-    else heldBox(group, [0, 0, 0], id === 'claymore' ? [0.28, 0.18, 0.08] : [0.09, 0.18, 0.09], id === 'flashbang' ? 0xaab0a5 : 0x516344);
-  }
-  const dynamicMeshes = new Map();
-  const deviceGeometry = new THREE.BoxGeometry(0.25, 0.15, 0.12);
-  const projectileGeometry = new THREE.SphereGeometry(0.09, 8, 6);
-  const fireGeometry = new THREE.ConeGeometry(0.35, 0.8, 6);
-  function syncDynamic(state) {
-    const active = new Set();
-    // Fires are drawn by src/scene-effects.js as flames and smoke.
-    for (const object of [...state.devices, ...state.projectiles]) {
-      active.add(object);
-      let mesh = dynamicMeshes.get(object);
-      if (!mesh) {
-        mesh = new THREE.Mesh(object.until ? fireGeometry : object.armedAt !== undefined || object.type === 'detcord' ? deviceGeometry : projectileGeometry, material(object.until ? 0xe49743 : object.type === 'flashbang' ? 0xe2d9b5 : 0x657b4d));
-        scene.add(mesh); dynamicMeshes.set(object, mesh);
-      }
-      mesh.position.set(...object.position);
-      if (object.until) { mesh.position.y = object.position[1] + 0.35; mesh.scale.set(4, 0.7 + Math.sin(state.elapsed * 13) * 0.2, 4); }
-      if (object.heading !== undefined) mesh.rotation.y = -object.heading;
-    }
-    for (const [object, mesh] of dynamicMeshes) if (!active.has(object)) { scene.remove(mesh); dynamicMeshes.delete(object); }
-  }
+  // Tools and throwables (src/tool-view.js): in the hand, and thrown or put down.
+  const heldTools = createToolView({ material: held.material, parent: firstPerson });
+  const worldTools = createWorldTools({ scene, decorate: lighting.decorate, hang: (mesh, i) => { doorSwings[i].hung.push(mesh); doorSwings[i].pivot.attach(mesh); } });
+  let wicks = [];
   const effects = [];
   function shotEffect(shot, state = drawnState) {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...shot.origin), new THREE.Vector3(...shot.position)]), new THREE.LineBasicMaterial({ color: 0xffdf9a, transparent: true, opacity: 0.85 }));
@@ -628,12 +599,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     const spinning = controls.firing && steadyHands && (state.ammo > 0 || rules.unlimitedAmmo);
     held.show(spec ? shownKey : null, pose, { fitted: !!config?.suppressor, quiet: !!spec && isSuppressed(state.inventory, shownId), spin: spinning ? dt * 35 : 0, visible: weaponVisible });
     held.prepare([state.inventory.primary, state.inventory.alternate].map(id => weaponKey(state.inventory, id)));
-    // Thrown items and tools only lower and rise with a switch.
-    const drop = drawDrop(state, rules);
-    for (const [id, model] of Object.entries(heldItems)) {
-      model.visible = id === shownId && firstView && !controls.menuVisible;
-      model.position.y = -0.3 - 0.3 * drop + bob; model.rotation.x = -0.9 * drop - (inCover ? 0.7 : 0);
-    }
+    // Tools and throwables (src/tool-handling.js). Carried ones are built ahead, one a frame.
+    heldTools.show(shownId, firstView && !controls.menuVisible ? toolPose(hand, state, rules, shownId, { bob, cover: inCover }) : null);
+    const carried = Object.keys(state.inventory.items).filter(id => state.inventory.items[id] > 0);
+    if (!heldTools.prepare(carried)) worldTools.prepare(carried);
     // Casings leave on the shot (rifle, pistol) or partway through the bolt or pump.
     const cycle = cycleProgress(state, shownKey);
     if (firstView && ejectsBetween(lastCycle, cycle)) ejectCasing(shownKey);
@@ -685,7 +654,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     applyTips(state);
     furnitureRender.forEach(({ prop, mesh }) => { mesh.visible = onLevel(prop) && !(overview && mesh.userData.overhead) && !mesh.userData.broken; });
     for (const [index, pile] of debrisPiles) pile.visible = propBroken(state, index) && onLevel(map.props[index]);
-    syncDynamic(state);
+    wicks = worldTools.sync(state, overview ? 3 : 1);
     const exposed=playerEye(state);
     player.position.set(state.player[0], state.playerY ?? 0, state.player[1]); player.scale.y = state.playerCover&&!state.playerCover.peeking ? 0.51 : state.crouched&&!state.playerCover ? 0.65 : 1;
     playerLean.set(exposed[0]-state.player[0],0,exposed[2]-state.player[1]).applyAxisAngle(playerUp,-player.rotation.y);
@@ -726,7 +695,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
         case 'world': return !overview || owner.level === undefined || owner.level === selectedLevel;
         default: return false;
       }
-    }, { daylight: Math.max(0.2, lightingProfile(state.timeOfDay ?? rules.timeOfDay ?? 'day').daylight ?? 1), vision: mapOpen ? 'off' : state.inventory.vision });
+    }, { daylight: Math.max(0.2, lightingProfile(state.timeOfDay ?? rules.timeOfDay ?? 'day').daylight ?? 1), vision: mapOpen ? 'off' : state.inventory.vision, wicks });
     lighting.setDynamicLights([...(muzzleLight ? [muzzleLight] : []), ...impactEffects.lights()].slice(0, 4));
     objective.rotation.y += dt * 0.6;
     extraction.material.opacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;

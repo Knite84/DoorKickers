@@ -35,8 +35,9 @@ export function wrapFinger(start, bones, radius, section, limits = [1.2, 1.75, 1
 // half sizes section = [out, round, corner radius]. `at` is the point on the axis level with
 // the index finger. `knuckle` is where along `round` the knuckles sit; `wrist` and `thumb` are
 // [along, out, round] points; `elbow` is a direction in the gun's frame. `index` lays the first
-// finger along a path of its own (outside a trigger guard).
-export function hand({ at, along, out, round, section, knuckle = 0, wrist, thumb, elbow, index, extra = {}, reach = 330, grip = 20.5, skip = 0 }) {
+// finger along a path of its own (outside a trigger guard). `sections` gives each finger a
+// section of its own, for things that are not the same all the way along, such as a grenade.
+export function hand({ at, along, out, round, section, sections, knuckle = 0, wrist, thumb, elbow, index, extra = {}, reach = 330, grip = 20.5, skip = 0 }) {
   const c = gloveColors, parts = [], o = { role: 'hand', ...extra };
   const S = unit(along), U = unit(out), V = unit(round), to = ([s, u, v]) => add(add(add(at, S, s), U, u), V, v);
   const put = (points, mat, more) => limb(points.map(([p, a, b]) => [...p, a, b]), mat, { ...o, ...more });
@@ -46,7 +47,7 @@ export function hand({ at, along, out, round, section, knuckle = 0, wrist, thumb
     const s = -i * grip - (i === 3 ? -1.5 : 0);
     let path;
     if (i === 0 && index) path = [to([0, base, knuckle]), ...index];
-    else path = wrapFinger([base - (i === 3 ? 1 : 0), knuckle - [1, 0, 2, 6][i]], [l1, l2, l3], r, section).map(([u, v]) => to([s, u, v]));
+    else path = wrapFinger([base - (i === 3 ? 1 : 0), knuckle - [1, 0, 2, 6][i]], [l1, l2, l3], r, sections?.[i] ?? section).map(([u, v]) => to([s, u, v]));
     // Round the joints: each bend becomes two points either side of it.
     const line = [[path[0], r * 1.12]];
     for (let k = 1; k < path.length - 1; k++) { const back = unit(add(path[k - 1], path[k], -1)), on = unit(add(path[k + 1], path[k], -1)); line.push([add(path[k], back, 13), r * 0.96], [add(path[k], back, 4.5), r * 1.04], [add(path[k], on, 4.5), r * 1.02], [add(path[k], on, 12), r * 0.93]); }

@@ -80,7 +80,7 @@ export function createWeaponView({ decorate, parent }) {
   }
 
   return {
-    group, flash,
+    group, flash, material,
     // Builds one gun that is carried but not built yet, so switching to it causes no hitch.
     prepare(keys) { const next = keys.find(key => !built.has(key) && modelFor(key)); if (next) build(next); },
     // Shows a gun in a pose from weaponPose(). `fitted`: a suppressor is on; `quiet`: that, or a

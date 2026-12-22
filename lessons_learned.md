@@ -220,3 +220,5 @@ Anything a player can use to block a way needs an answer from the people it bloc
 When a thing is both drawn and simulated, decide which one gives way before they can disagree. Doors stopped against people on screen while the game already counted them as open.
 
 Tests of the simulation never load `src/scene.js`. A missing import there passed all 550 tests and stopped the game from starting, so open the game after every change to it.
+
+An arm that is one solid piece with the tool in its hand swings its sleeve across the view when the tool tips. Bend it at the wrist, and look at the middle of a movement, not only at rest.

@@ -10,6 +10,7 @@ import { defaults } from '/src/rules.js';
 import { defaultLoadout, defaultModels, weapons } from '/src/kit.js';
 import { graphicsPresets } from '/src/graphics.js';
 import { martelli } from '/src/maps/martelli.js';
+import { toolModels } from '/src/tool-models.js';
 
 const DT = 1 / 60, SEED = 77;
 // Plan units of the Martelli drawings to metres, as in scripts/interior-preview.html.
@@ -32,6 +33,7 @@ export const views = [
   { name: 'room-great-room', at: [470, 470], look: [620, 230], level: 1, pitch: -0.18 },
   { name: 'room-kitchen', at: [440, 300], look: [390, 470], level: 1, pitch: -0.3 },
   { name: 'house-front', at: [677, 1100], look: [677, 500], level: 1, pitch: 0.12 },
+  ...Object.keys(toolModels).map(id => ({ name: `tool-${id}`, ...openFloor, tool: id })),
 ];
 
 function seededRandom(seed) {
@@ -64,13 +66,13 @@ export async function startViews(canvas) {
         for (let time = 0; time < 5; time += DT) { state.elapsed += DT; stepBodies(state, martelli, DT); }
       }
     }
-    if (view.weapon) state.inventory.equipped = view.weapon;
+    if (view.weapon || view.tool) state.inventory.equipped = view.weapon ?? view.tool;
     // Let the light field finish and the weapon settle into the hands. Pause only before a draw:
     // the browser clears the canvas at a pause, and the picture is copied right after the last one.
     for (let frame = 0; frame < 90 || scene.capturingLight() && frame < 1500; frame++) {
       if (frame % 15 === 0) await nextFrame();
       state.elapsed += DT;
-      scene.draw(state, { ...rules, timeOfDay: state.timeOfDay }, DT, { exposure: 1.2, menuVisible: !view.weapon });
+      scene.draw(state, { ...rules, timeOfDay: state.timeOfDay }, DT, { exposure: 1.2, menuVisible: !view.weapon && !view.tool });
     }
     const { calls, triangles } = scene.renderStats();
     return { name: view.name, calls, triangles, picture: canvas.toDataURL('image/jpeg', 0.88) };

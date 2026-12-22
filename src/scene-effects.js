@@ -243,7 +243,8 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
   // ---- per frame -------------------------------------------------------------
   let flameClock = 0;
   const fireLights = [];
-  function update(dt, camera, state, markVisible, { daylight = 1, vision = 'off' } = {}) {
+  // `wicks`: burning rags in the air (src/tool-view.js).
+  function update(dt, camera, state, markVisible, { daylight = 1, vision = 'off', wicks = [] } = {}) {
     dt = Math.min(dt, 0.1);
     // Fires keep burning: flames, smoke and a flickering light while state.fires lasts.
     flameClock += dt; fireLights.length = 0;
@@ -260,6 +261,10 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
       if (Math.random() < dt * 5) { point.set(fire.position[0] + rand(-r, r) * 0.5, floor + 1, fire.position[2] + rand(-r, r) * 0.5); velocity.set(rand(-0.2, 0.2), 0.8, rand(-0.2, 0.2)); spawnPoint(puffs, point, velocity, 0.4, 1.4, 0.35, 0x2f2c29, rand(2.5, 4), { rise: 0.3, drag: 0.6 }); }
       const flicker = 1.4 + 0.35 * Math.sin(flameClock * 23 + fire.position[0]) + 0.25 * Math.sin(flameClock * 37);
       fireLights.push({ position: [fire.position[0], floor + 0.6, fire.position[2]], color: [1, 0.55, 0.22], strength: flicker, radius: 6 });
+    }
+    for (const wick of wicks) {
+      for (let i = 0; i < Math.round(110 * dt + Math.random() * 0.5); i++) { velocity.set(rand(-0.15, 0.15), rand(0.3, 0.9), rand(-0.15, 0.15)); spawnPoint(glows, wick, velocity, rand(0.07, 0.14), 0.02, 0.6, pick([0xff8a2a, 0xffb347, 0xffd27a]), rand(0.12, 0.28), { drag: 0.6 }); }
+      if (dt > 0) fireLights.push({ position: wick.toArray(), color: [1, 0.55, 0.22], strength: 0.7, radius: 3 });
     }
     // Chips and casings: swept contacts against the house (src/loose-bits.js), then they
     // lie still and shrink away at the end of their life. A change to the structure or doors wakes them.

@@ -312,7 +312,14 @@ The evidence below describes the game before this change.
 - **Measured:** 3 to 4 draw instructions per gun with hands (was 10 to 52), one more with a suppressor or while loading a shell; 8,360 to 14,950 triangles (was 204 to 840).
 - Resting poses are in `rests` in `weapon-handling.js`. The reload is drawn differently: the gun comes up and the free hand changes the magazine. No timings changed.
 - Look at them in `scripts/weapon-preview.html`, which has a black outline switch. Closest look-alikes: the two MRADs, the two Q Fixes, the two Glocks.
-- **Checked in the running game:** frame time is no worse (2.5 ms against 3.4 before, same spot), and aiming, reloading, switching and holstering look right with the M4A1. Not yet looked at in play: the knife strike, cover poses and casings with every gun. Grenades and tools in the hand are still plain shapes.
+- **Checked in the running game:** frame time is no worse (2.5 ms against 3.4 before, same spot), and aiming, reloading, switching and holstering look right with the M4A1. Not yet looked at in play: cover poses and casings with every gun.
+
+**Tools and throwables built the same way (2026-12-22, waiting for the owner to look).** All ten things you can hold: grenade, flashbang, Molotov, knife, axe, crowbar, pick gun, det cord, claymore, med kit.
+- Shapes are in `src/tool-models.js`, at published sizes where there are any (the pick gun, bottle and med kit are guesses). `src/tool-view.js` draws them in the hand and in the world, and `src/tool-handling.js` moves them: throw, swing, stab, place, pick, heal. Look at them in `scripts/tool-preview.html`.
+- Thrown things tumble, roll and lie on the floor. A charge lies flat on its wall or door and swings with the door. The Molotov's rag burns in the air. A grenade's pin and lever stay behind.
+- Drawn only: `npm run score` gives the same numbers as before. The simulation only notes `state.toolUse` (when a tool was used) and a charge's `normal` (which way its wall faces).
+- **Measured in the running game:** 2.1 to 2.5 ms a frame with any of them in hand, the same as with the rifle.
+- Known: a claymore can be placed inside a sofa, where it can't be seen. It could before, too. The goggles have no model, since they are never seen in the hand.
 
 ## 10. Guard models
 
