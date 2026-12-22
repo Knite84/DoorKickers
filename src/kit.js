@@ -133,7 +133,7 @@ export const items = {
   nightvision: { group: 'gear', name: 'Night vision goggles', max: 1, count: 1, wearable: true, description: 'Battery-powered light amplification. Wear with your weapon; replaces thermals. N toggles night vision.', action: 'Wear' },
   thermal: { group: 'gear', name: 'Thermal goggles', max: 1, count: 1, wearable: true, description: 'Highlights warm bodies in view. Walls still obscure them. Replaces night vision. T toggles thermals.', action: 'Wear' },
   knife: { group: 'gear', name: 'Knife', max: 1, count: 1, description: 'Reusable melee weapon. Close rear attacks kill silently; front attacks wound and can trigger an injury call. Bodies can still be discovered.', action: 'Stab' },
-  pickgun: { group: 'equipment', name: 'Door picking gun', max: 1, count: 1, description: 'Reusable placeholder. Aim at a nearby locked door and use to unlock and open it quietly.', action: 'Unlock quietly' },
+  pickgun: { group: 'equipment', name: 'Door picking gun', max: 1, count: 1, description: 'Reusable. Aim at a nearby locked door and use to unlock and open it quietly.', action: 'Unlock quietly' },
   medkit: { group: 'gear', name: 'Med kit', max: 5, count: 2, description: 'Restore 50 health. Consumed only when hurt.', action: 'Heal' },
   axe: { group: 'equipment', name: 'Breaching axe', max: 1, count: 1, description: 'Reusable. Close-range strikes break drywall, framing, and window glass.', action: 'Swing axe' },
   crowbar: { group: 'equipment', name: 'Crowbar', max: 1, count: 1, description: 'Reusable. Pry open a nearby door, chip a wall, or smash window glass.', action: 'Pry / strike' },

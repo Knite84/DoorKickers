@@ -222,3 +222,5 @@ When a thing is both drawn and simulated, decide which one gives way before they
 Tests of the simulation never load `src/scene.js`. A missing import there passed all 550 tests and stopped the game from starting, so open the game after every change to it.
 
 An arm that is one solid piece with the tool in its hand swings its sleeve across the view when the tool tips. Bend it at the wrist, and look at the middle of a movement, not only at rest.
+
+A dialog's `cancel` event cannot always be refused: Chrome closes it anyway when nobody has clicked or typed since the last one, and no code of ours runs. Handle Escape on `keydown`, and tidy up on the dialog's `close` event, which always comes.

@@ -260,6 +260,14 @@ The evidence below describes the game before this change.
 
 **Owner decides:** the name.
 
+**◐ Steps 2 to 5 built 2026-12-22, awaiting owner check.** The owner chose a workbench for the kit with an armoury for swapping guns, from three sketches.
+
+- **Bench** (`src/menus.js`, `src/kit-view.js`, `src/bench-layout.js`): everything you carry, drawn with the models used in play, at true relative size. Quantities change the pile; things left behind stay as faint copies. The same screen is the Tab inventory during a mission.
+- **Armoury** (`src/kit-stats.js`): the guns of one kind, the chosen one turning (drag it, or use the arrow keys), and six bars against the gun carried now. A full bar is the best gun of the kinds being compared. The hits and "Goes through" figures call the same functions as a shot in play.
+- **Screens** (`src/screens.js`, `src/screens.css`): title over the house, missions as sheets with their own floor plans, custom mission settings on their own screen, briefing, debrief, pause and settings to match.
+- **Measured:** nothing scrolls and no text is under 12 px on the loadout, missions, custom mission or briefing screens, at 1280x720, 1600x900 and 1920x1080. The loadout showed 14% of its list before. It opens in about 60 ms the first time.
+- **Left:** step 1 (the HUD) and step 6 (the name). The goggles have simple new models (`src/worn-models.js`), seen only on the bench. Phone-sized windows stack the panels but were not looked at.
+
 ## 7. Guard behaviour
 
 **Evidence:** guards share sightings and take cover when hurt, but don't coordinate. When they lose you, they walk to your last reported position and turn on the spot. All carry the same pistol, firing every 0.8 seconds. Their bullets can't pass through drywall, so walls are perfect cover for you and not for them.

@@ -2,6 +2,9 @@ import { shoveTarget } from './shove.js';
 import { STEP, createClock, drawBetween, remember } from './steady.js';
 import './style.css';
 import './ui.css';
+import './screens.css';
+import './kit.css';
+import { woodBackdrop } from './wood.js';
 import { schema, defaults, presets, restoreSavedRules } from './rules.js';
 import { maps, resolveMap } from './maps/index.js';
 import { createMission, stepMission, interact, distance, movementGait, topMoveSpeed, toggleCrouch, jump } from './simulation.js';
@@ -332,15 +335,9 @@ $('#map-floor').addEventListener('change', event => {
 });
 function saveLoadout(next) { loadout = validateLoadout(next); try { localStorage.setItem('stealth-loadout-v1', JSON.stringify(loadout)); } catch { /* Optional persistence. */ } }
 let menuWasActive = false, menuPaused = false;
+woodBackdrop();
 const kitMenu = createKitMenu({
   getState: () => state, getRules: () => planned().rules, getPlan: planned, getLoadout: () => loadout, saveLoadout, deploy,
-  getMaps: () => maps, getPlannedMap: () => plannedMap,
-  changeMap: id => {
-    if (!Object.hasOwn(maps, id)) return;
-    plannedMap = id;
-    try { localStorage.setItem('stealth-map-v1', id); } catch { /* Optional storage. */ }
-  },
-  changeRule: (key, value) => { rules[key] = value; syncRules(); saveRules(); },
   onOpen: mode => {
     if (mapOpen) toggleMap();
     menuVisible = true; menuWasActive = state.status === 'active'; menuPaused = mode === 'planning' || rules.inventoryPause;
@@ -552,11 +549,20 @@ function showMissions() {
 function refreshScreen() {
   if (screens.current() === 'briefing') showBriefing({ keepFloor: true });
   if (screens.current() === 'missions') showMissions();
+  if (screens.current() === 'setup') showSetup();
+}
+// Your own mission: which building, what for, and against whom. The designed ones set all this themselves.
+function showSetup() { screens.setup({ maps, chosen: plannedMap, map: planned().map, rules }); }
+function changeMap(id) {
+  if (!Object.hasOwn(maps, id)) return;
+  plannedMap = id;
+  try { localStorage.setItem('stealth-map-v1', id); } catch { /* Optional storage. */ }
+  showSetup();
 }
 function chooseMission(id) {
   plannedMission = Object.hasOwn(missions, id) ? id : null;
   try { localStorage.setItem('stealth-mission-v1', plannedMission ?? 'custom'); } catch { /* Optional storage. */ }
-  showBriefing();
+  if (plannedMission) showBriefing(); else showSetup();
 }
 let challengesDrawn = '';
 function drawChallenges() {
@@ -583,7 +589,7 @@ const settingsMenu = createSettingsMenu({
   onClose: () => { menuVisible = false; if (settingsWasActive && state.status === 'paused') state.status = 'active'; if (screens.current()) refreshScreen(); else canvas.focus(); },
 });
 Object.assign(screenActions, {
-  start: showMissions, choose: chooseMission, changeRoute, redraw: () => showBriefing({ keepFloor: true }), next: () => chooseMission(nextMission(map.mission?.id)), changeMission: (key, value) => { rules[key] = value; syncRules(); saveRules(); showBriefing({ keepFloor: true }); }, settings: () => settingsMenu.open(), menu: () => screens.menu(), planning: () => kitMenu.open('planning'), deploy: () => deploy(), retry: () => deploy({ again: true }), resume,
+  start: showMissions, choose: chooseMission, setup: showSetup, briefing: () => showBriefing(), changeMap, changeSetup: (key, value) => { rules[key] = value; syncRules(); saveRules(); showSetup(); }, changeRoute, redraw: () => showBriefing({ keepFloor: true }), next: () => chooseMission(nextMission(map.mission?.id)), changeMission: (key, value) => { rules[key] = value; syncRules(); saveRules(); showBriefing({ keepFloor: true }); }, settings: () => settingsMenu.open(), menu: () => screens.menu(), planning: () => kitMenu.open('planning'), deploy: () => deploy(), retry: () => deploy({ again: true }), resume,
   loadout: () => kitMenu.open('inventory'),
   abort: () => { releaseMouse(); state.status = 'planning'; screens.menu('Mission aborted.'); },
 });
@@ -775,7 +781,7 @@ function frame(now) {
   $('#health-status').textContent = state.health <= 0 ? 'DOWNED' : state.health <= 25 ? 'CRITICAL · USE A MED KIT' : state.health <= 50 ? 'LOW HEALTH · FIND COVER' : state.health < 100 ? 'INJURED' : 'HEALTHY';
   const equipped = state.inventory.equipped;
   $('#equipped-name').textContent = (equippedWeapon(state)?.name ?? items[equipped]?.name ?? 'EMPTY HANDS').toUpperCase();
-  document.body.classList.toggle('on-screen', !!screens.current() && screens.current() !== 'pause');
+  document.body.classList.toggle('on-screen', !!screens.current() && screens.current() !== 'pause'); document.body.classList.toggle('on-title', screens.current() === 'menu');
   const hudAlert = alertState(state);
   $('#alert-pill').textContent = hudAlert.label; $('#alert-pill').dataset.level = String(hudAlert.level);
   const heading = headingDegrees(state.facing, map.planUpHeading);

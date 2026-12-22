@@ -1,5 +1,5 @@
-/* Interface foundation, in-mission HUD, screens and the settings dialog.
-   Tokens first; the older stylesheet (style.css) still carries the map banner and kit menu. */
+/* Interface foundation, in-mission HUD and the settings dialog. Tokens first. The menus are in
+   screens.css and kit.css; the older stylesheet (style.css) still carries the map banner. */
 :root {
   --ui-bg: #101a19; --ui-panel: #13221ef0; --ui-solid: #14221d; --ui-raised: #1d3025; --ui-line: #43573b;
   --ui-text: #e6e9df; --ui-dim: #9fb391; --ui-faint: #6f8266; --ui-accent: #c6dca8; --ui-warn: #ffd16d; --ui-danger: #ff7770; --ui-ok: #7eed9f;
@@ -89,127 +89,44 @@ html { font-size: clamp(14px, 0.35vw + 11px, 20px); }
 .mission-card .mission-line { padding-top: 8px; }
 .hud-minimal .mission-card { display: none; }
 
-/* ---- Screens ---- */
-#screens { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
-.screen { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--sp-4); overflow-y: auto; pointer-events: auto; background: radial-gradient(ellipse at 50% 40%, #14261fd9, #07110df2); }
-.screen.is-light { background: #07110d99; backdrop-filter: blur(3px); }
-.screen-card { width: min(920px, 100%); padding: var(--sp-5); background: var(--ui-panel); border: 1px solid #85977370; border-radius: 6px; box-shadow: 0 16px 70px #0a171b66; }
-.screen-card.narrow { width: min(420px, 100%); }
-.screen-card h2 { font: var(--fs-xl)/1.06 var(--ui-serif); margin: var(--sp-3) 0; letter-spacing: -0.5px; }
-.screen-card p { font-size: var(--fs-sm); line-height: 1.7; color: #c1cbbb; margin: 0 0 var(--sp-3); }
-.screen-card .muted { color: #8e9e8c; }
-.screen-actions { display: grid; gap: var(--sp-2); margin-top: var(--sp-4); }
-.screen-actions.row { grid-auto-flow: column; grid-auto-columns: 1fr; }
-.screen .primary, .screen .secondary { margin-top: 0; }
-.title-mark { font: 700 var(--fs-xs) var(--ui-mono); letter-spacing: 3px; color: var(--ui-dim); }
-.title-line { font: var(--fs-xl)/1 var(--ui-serif); letter-spacing: 4px; margin: var(--sp-2) 0 var(--sp-1); }
-.briefing-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--sp-5); margin-top: var(--sp-3); }
-.plan-box { background: #0b1914; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); padding: var(--sp-2); }
-.plan-box canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; }
-.plan-floors { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.plan-floors button { padding: 6px 12px; font-size: var(--fs-xs); background: #1b3029; color: var(--ui-text); border: 1px solid var(--ui-line); width: auto; }
-.plan-floors button[aria-pressed="true"] { background: var(--ui-accent); color: #1d2b21; }
-.fact-list { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-4); margin: 0 0 var(--sp-3); font-size: var(--fs-sm); }
-.fact-list dt { color: var(--ui-dim); font: var(--fs-xs) var(--ui-mono); letter-spacing: 1px; padding-top: 2px; }
-.fact-list dd { margin: 0; color: var(--ui-text); }
-.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0; }
-.stat { padding: var(--sp-3); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: #0b1914cc; }
-.stat strong { display: block; font: 700 var(--fs-lg) var(--ui-mono); color: var(--ui-text); }
-.stat span { font: var(--fs-xs) var(--ui-mono); color: var(--ui-dim); letter-spacing: 1px; }
-.timeline { list-style: none; margin: 0; padding: 0 var(--sp-2) 0 0; max-height: 26vh; overflow-y: auto; border-left: 2px solid var(--ui-line); }
-.timeline li { display: flex; gap: var(--sp-3); padding: 5px 0 5px var(--sp-3); font-size: var(--fs-sm); color: #c1cbbb; }
-.timeline time { font: var(--fs-xs) var(--ui-mono); color: var(--ui-dim); padding-top: 2px; min-width: 3.2em; }
-.timeline li[data-kind="danger"] { color: var(--ui-danger); }
-.timeline li[data-kind="warn"] { color: var(--ui-warn); }
-.timeline li[data-kind="objective"] { color: var(--ui-ok); }
-.outcome-success h2 { color: var(--ui-ok); }
-.outcome-failure h2 { color: var(--ui-danger); }
-.loading-stages { list-style: none; margin: var(--sp-4) 0; padding: 0; display: grid; gap: var(--sp-2); font: var(--fs-sm) var(--ui-mono); color: var(--ui-faint); }
-.loading-stages li::before { content: '○'; margin-right: var(--sp-3); }
-.loading-stages li.is-active { color: var(--ui-text); }
-.loading-stages li.is-active::before { content: '◐'; }
-.loading-stages li.is-done { color: var(--ui-dim); }
-.loading-stages li.is-done::before { content: '●'; color: var(--ui-ok); }
-.loading-bar { height: 6px; background: #020a08; border: 1px solid var(--ui-line); border-radius: 4px; overflow: hidden; }
-.loading-bar div { height: 100%; width: 0; background: var(--ui-accent); transition: width 200ms ease-out; }
-@media (max-width: 800px) { .briefing-grid { grid-template-columns: 1fr; } .stat-grid { grid-template-columns: 1fr 1fr; } .screen-actions.row { grid-auto-flow: row; } }
-
 /* ---- Settings dialog ---- */
-#settings-menu { width: min(960px, calc(100% - 40px)); height: min(760px, 92dvh); padding: 0; border: 1px solid #74865f; border-radius: 8px; background: var(--ui-solid); color: #dce5ce; box-shadow: 0 24px 100px #030d09b3; overflow: hidden; }
+#settings-menu { --ui-solid: #1d1814; --ui-raised: #2b241e; --ui-line: #ffffff24; --ui-text: #f3ece0; --ui-dim: #b6a998; --ui-faint: #a08f7b; --ui-accent: #e0a64a; --ui-serif: 'Segoe UI', system-ui, sans-serif; --fs-xs: max(12px, 0.8rem); --fs-sm: max(13px, 0.875rem); }
+#settings-menu { width: min(960px, calc(100% - 40px)); height: min(760px, 92dvh); padding: 0; border: 0; border-radius: 2px; background: var(--ui-solid); color: var(--ui-text); box-shadow: 0 24px 100px #000b; overflow: hidden; }
 #settings-menu[open] { display: flex; flex-direction: column; }
-#settings-menu::backdrop { background: #07110dd9; backdrop-filter: blur(5px); }
+#settings-menu::backdrop { background: #120e0ab3; backdrop-filter: blur(5px); }
 .settings-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5) 0; }
 .settings-head h2 { font: var(--fs-lg) var(--ui-serif); margin: 0; }
 .settings-head button { width: auto; padding: 8px 14px; }
 .settings-tabs { display: flex; gap: var(--sp-1); padding: var(--sp-3) var(--sp-5) 0; border-bottom: 1px solid var(--ui-line); overflow-x: auto; }
 .settings-tabs [role=tab] { padding: 9px 16px; background: transparent; color: var(--ui-dim); border-radius: 4px 4px 0 0; border-bottom: 2px solid transparent; font-size: var(--fs-sm); white-space: nowrap; }
 .settings-tabs [role=tab][aria-selected="true"] { color: var(--ui-text); border-bottom-color: var(--ui-accent); background: var(--ui-raised); }
-.settings-panels { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-4) var(--sp-5) var(--sp-5); scrollbar-width: thin; scrollbar-color: #506747 transparent; }
+.settings-panels { flex: 1; min-height: 0; overflow-y: auto; padding: var(--sp-4) var(--sp-5) var(--sp-5); scrollbar-width: thin; scrollbar-color: #6b5d4c transparent; }
 .settings-panels [role=tabpanel] { max-width: 640px; }
 .settings-panels [role=tabpanel][hidden] { display: none; }
 .settings-note { color: var(--ui-faint); font-size: var(--fs-xs); line-height: 1.7; margin: var(--sp-3) 0; }
 .bind-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-5); }
-.bind-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: #b9c6b0; }
-.bind-row button { min-width: 7.5em; padding: 6px 10px; font: 600 var(--fs-xs) var(--ui-mono); background: #202f25; color: var(--ui-text); border: 1px solid #475640; }
+.bind-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); font-size: var(--fs-sm); color: var(--ui-text); }
+.bind-row button { min-width: 7.5em; padding: 6px 10px; font: 600 var(--fs-xs) var(--ui-mono); background: var(--ui-raised); color: var(--ui-text); border: 1px solid var(--ui-line); }
 .bind-row button.is-listening { border-color: var(--ui-accent); color: var(--ui-accent); animation: hud-pulse 1s ease-in-out infinite; }
 .bind-row button.is-conflict { border-color: var(--ui-danger); }
 .bind-message { min-height: 1.4em; font: var(--fs-xs) var(--ui-mono); color: var(--ui-warn); margin: var(--sp-3) 0; }
 .settings-actions { display: flex; gap: var(--sp-3); margin: var(--sp-3) 0; flex-wrap: wrap; }
 .settings-actions button { width: auto; padding: 8px 14px; }
+#settings-menu .secondary { justify-content: center; background: transparent; border: 1px solid #ffffff40; color: var(--ui-text); font-size: var(--fs-sm); }
+#settings-menu :is(.setting, .preset-label, .muted, .rules-note p, .share-row button, #rules-message) { font-size: var(--fs-sm); color: var(--ui-text); } #settings-menu :is(.muted, .rules-note, .rules-note p) { color: var(--ui-dim); }
+#settings-menu :is(select, .setting select) { font-size: var(--fs-sm); padding: 6px 8px; background: var(--ui-raised); color: var(--ui-text); border-color: var(--ui-line); border-radius: 2px; }
+#settings-menu .setting output { font-size: var(--fs-xs); color: var(--ui-dim); } #settings-menu h3 { font: 600 var(--fs-md) var(--ui-serif); letter-spacing: 0; text-transform: none; color: var(--ui-accent); } #settings-menu .settings-group { border-color: var(--ui-line); }
+#settings-menu .setting input[type=checkbox] { background: #4a4038; border-color: transparent; } #settings-menu .setting input[type=checkbox]::after { background: var(--ui-dim); } #settings-menu .setting input:checked { background: var(--ui-accent); } #settings-menu .setting input:checked::after { background: #1b1407; }
+#settings-menu :focus-visible { outline-color: var(--ui-accent); outline-offset: 2px; } #settings-menu input[type=range] { accent-color: var(--ui-accent); } #settings-menu .setup-mark { color: var(--ui-accent); }
 @media (max-width: 700px) { .bind-grid { grid-template-columns: 1fr; } }
 
 /* Menus and briefings cover the HUD; the pause screen leaves it faintly visible. */
 .on-screen .hud, .on-screen .mission-card, .on-screen .map-stamp { visibility: hidden; }
 
-/* Chest hits to drop a guard, on each weapon card in the loadout. */
-.stopping { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; margin: 0 0 14px; font-size: 11px; }
-.stopping .stopping-title { grid-column: 1 / -1; font-size: 9px; letter-spacing: 0.12em; color: #a9b79c; }
-.stopping > div:not(.stopping-title) { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 8px; border-left: 3px solid #8b6746; background: #0f1a1566; }
-.stopping dt { color: #b8c4ad; } .stopping dd { margin: 0; font-weight: 700; color: #e6eddc; }
-.stopping > div[data-hits='good'] { border-color: #7fd39a; } .stopping > div[data-hits='fair'] { border-color: #ffd278; } .stopping > div[data-hits='poor'] { border-color: #ff7a5c; }
-
-/* Goal and challenges on the briefing; results and challenges on the debrief. */
-.fact-list dd small { display: block; margin-top: 4px; color: var(--ui-dim); font-size: var(--fs-xs); line-height: 1.5; }
-.fact-list select { width: 100%; padding: 6px 8px; font-size: var(--fs-sm); background: #1b3029; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); }
-.challenge-picks { display: grid; gap: 6px; }
-.challenge-picks label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
-.challenge-picks input { width: auto; margin: 0; accent-color: var(--ui-accent); }
-.challenge-picks select { width: auto; margin-left: auto; }
-.stat-grid.results { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.stat em { display: block; margin-top: 4px; font: normal var(--fs-xs) var(--ui-mono); color: var(--ui-dim); }
-.stat.is-best { border-color: var(--ui-ok); } .stat.is-best em { color: var(--ui-ok); }
-.challenge-results { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); color: #c1cbbb; }
-.challenge-results b { margin-left: 8px; color: var(--ui-danger); } .challenge-results li[data-met='true'] b { color: var(--ui-ok); }
 #challenges { display: flex; gap: 14px; font: 11px var(--ui-mono); color: #d3e3bd; text-shadow: 0 1px 4px #000; }
 #challenges [data-broken='true'] { color: #ff9c86; text-decoration: line-through; }
 .hud-minimal #challenges { display: none; }
-@media (max-width: 800px) { .stat-grid.results { grid-template-columns: 1fr 1fr; } }
 
-/* Choosing a mission, and what the briefing knows about it. */
-.mission-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0; }
-.mission-pick { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: var(--sp-4); text-align: left; background: #0b1914cc; color: #c1cbbb; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); font-size: var(--fs-sm); line-height: 1.5; cursor: pointer; }
-.mission-pick:hover, .mission-pick:focus-visible { border-color: var(--ui-accent); background: #1b3029; }
-.mission-pick strong { font: var(--fs-lg)/1.1 var(--ui-serif); color: var(--ui-text); }
-.mission-pick small { margin-top: auto; padding-top: 8px; font: var(--fs-xs) var(--ui-mono); color: var(--ui-dim); }
-.mission-pick em { font: normal var(--fs-xs) var(--ui-mono); color: var(--ui-dim); }
-.mission-pick.is-done em { color: var(--ui-ok); }
-.mission-pick.is-custom { gap: 4px; }
-.intel { margin: 6px 0 var(--sp-3); padding-left: 1.1em; font-size: var(--fs-sm); line-height: 1.5; color: #c1cbbb; } .intel li { margin-bottom: 6px; }
-.plan-strip :disabled { opacity: 0.55; cursor: not-allowed; }
-@media (max-width: 800px) { .mission-list { grid-template-columns: 1fr; } }
-
-/* Drawing a route on the briefing plan, and comparing it afterwards (src/route-editor.js). */
-.plan-box canvas { touch-action: none; }
-.route-bar { margin-top: var(--sp-2); }
-.screen-card .route-status { margin: var(--sp-2) 0; min-height: 3.2em; font-size: var(--fs-xs); line-height: 1.6; color: #c1cbbb; }
-.route-status b { font-weight: 600; }
-.route-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ui-dim); }
-.route-tools label { display: flex; align-items: center; gap: var(--sp-2); margin-right: auto; }
-.route-tools select, .route-tools button { width: auto; padding: 6px 10px; font-size: var(--fs-xs); background: #1b3029; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); }
-.route-tools :disabled { opacity: 0.45; }
-.debrief-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-4); margin-bottom: var(--sp-3); }
-.debrief-grid .timeline { max-height: 40vh; } .debrief-grid .plan-box { align-self: start; } .screen-card .debrief-grid .route-status { min-height: 0; }
-@media (max-width: 800px) { .debrief-grid { grid-template-columns: 1fr; } }
 #map-route { margin: 12px 0; padding: 10px; border: 1px solid #f08fc080; border-radius: 3px; } #map-route p { margin: 0 0 8px; color: #ffd0e6; font-size: 11px; line-height: 1.5; }
 #map-banner #route-skip { font-size: 10px; }
 
@@ -222,5 +139,3 @@ html { font-size: clamp(14px, 0.35vw + 11px, 20px); }
 .mate-panel[data-tier="hurt"] #mate-health { color: var(--ui-warn); }
 .mate-panel[data-tier="critical"], .mate-panel[data-tier="down"] { border-color: var(--ui-danger); } .mate-panel[data-tier="critical"] #mate-health, .mate-panel[data-tier="down"] :is(#mate-health, #mate-status) { color: var(--ui-danger); }
 #map-mate { margin: 0 0 12px; padding: 10px; border: 1px solid #6fc3ff80; border-radius: 3px; color: #cfeaff; font-size: 11px; line-height: 1.5; }
-.route-people { margin: var(--sp-2) 0 0; }
-.mate-fate { color: #cfeaff; } .mate-fate[data-fate="lost"], .mate-fate[data-fate="left"] { color: var(--ui-danger); }

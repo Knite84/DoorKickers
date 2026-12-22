@@ -110,7 +110,7 @@ These are traps that have already cost time. Follow them on every rendering chan
 | 7.1 | Interface foundation | ◐ | Not proposed first, by the owner's instruction to build 7.2 to 7.4. Only tokens and a window-relative scale exist (`src/ui.css`); the older `style.css` still carries the map banner and kit menu | Opus to propose |
 | 7.2 | In-mission HUD | ◐ | Owner look at the HUD at several window sizes; damage arrow and window-climb prompt not seen in play; minimal mode and HUD scale not seen | Sonnet |
 | 7.3 | Settings screen | ◐ | Mouse sensitivity, invert and master volume not tried in play; rebound keys not played with (slots 6 to 8 and wheel switching added 2026-11-12, tried in play) | Sonnet |
-| 7.4 | Loading, briefing, planning and debrief screens | ◐ | Debrief seen only with test data, not at the end of a real mission; kit menu not restyled; the planning screen is still the existing dialog | Sonnet |
+| 7.4 | Loading, briefing, planning and debrief screens | ◐ | All rebuilt 2026-12-22 (improvement plan, effort 6), awaiting owner check. Debrief not seen at the end of a real mission | Sonnet |
 | 8 | Compound-assault game loop (design questions) | ☐ | Owner decisions | Opus, with the owner |
 
 ## What the reference game does

@@ -36,9 +36,23 @@ export function siteBounds(map, level) {
   return bounds;
 }
 
+// Where room names go: on two lines when the room is narrow, and the biggest rooms first, so a
+// name that would run into another is left out rather than printed over it.
+export function roomNames(rooms, fit, letter = 8.2, line = 13) {
+  const placed = [], area = room => (room.size?.[0] ?? 0) * (room.size?.[1] ?? 0);
+  for (const room of [...rooms].sort((a, b) => area(b) - area(a))) {
+    const name = room.name.replace(/ \(.*/, ''), words = name.split(' '), space = (room.size?.[0] ?? Infinity) * fit.scale;
+    const cut = Math.ceil(words.length / 2), lines = name.length * letter > space && words.length > 1 ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [name];
+    const w = Math.max(...lines.map(text => text.length)) * letter / 2, h = lines.length * line / 2, x = fit.x(room.center[0]), z = fit.z(room.center[1]);
+    if (w * 2 > space * 1.25 || placed.some(other => Math.abs(other.x - x) < other.w + w && Math.abs(other.z - z) < other.h + h)) continue;
+    placed.push({ lines, x, z, w, h });
+  }
+  return placed;
+}
+
 // Draw one floor. `colors` lets the caller match the page theme.
 // `marks` are the places to ring: the archive, or every room a captive may be in.
-// `entryPoint` is the way in that is chosen; the others are drawn small.
+// `colors.label` null leaves the names out. `entryPoint` is the way in that is chosen; the others are drawn small.
 export function drawPlan(ctx, map, level, width, height, colors = {}, marks = map.objective ? [map.objective] : [], entryPoint = null) {
   const c = { wall: '#b8c7a8', rail: '#6f8266', door: '#e5c98a', window: '#7fc2d0', stair: '#8a9a7c', mark: '#f3bb7c', label: '#9fb391', exit: '#8fe3a8', ...colors };
   const fit = planFit(siteBounds(map, level), width, height);
@@ -56,13 +70,13 @@ export function drawPlan(ctx, map, level, width, height, colors = {}, marks = ma
   }
   ctx.fillStyle = c.window; for (const w of map.windows ?? []) if (levelOf(w.elevation) === level) rect(w, 0.5);
   ctx.fillStyle = c.door; for (const d of map.doors ?? []) if (levelOf(d.elevation) === level) rect(d, 0.5);
-  ctx.font = '10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = c.label;
-  for (const room of map.rooms ?? []) if (levelOf(room.elevation) === level) ctx.fillText(room.name.replace(/ \(.*/, ''), fit.x(room.center[0]), fit.z(room.center[1]));
+  ctx.font = '600 12px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c.label ?? c.wall;
+  if (c.label) for (const { lines, x, z } of roomNames((map.rooms ?? []).filter(room => levelOf(room.elevation) === level), fit)) lines.forEach((line, i) => ctx.fillText(line, x, z + 4 + (i - (lines.length - 1) / 2) * 13));
   const exit = map.extraction;
   if (exit && levelOf(exit.elevation) === level) {
     ctx.strokeStyle = c.exit; ctx.lineWidth = 2; ctx.beginPath();
     ctx.arc(fit.x(exit.position[0]), fit.z(exit.position[1]), Math.max(9, exit.radius * fit.scale), 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = c.exit; ctx.fillText('EXIT', fit.x(exit.position[0]) + 30, fit.z(exit.position[1]) + 3);
+    ctx.fillStyle = c.exit; if (c.label) ctx.fillText('EXIT', fit.x(exit.position[0]) + 30, fit.z(exit.position[1]) + 3);
   }
   for (const [id, entry] of Object.entries(map.entries ?? {})) {
     if (!entry.position || levelOf(entry.elevation) !== level) continue;

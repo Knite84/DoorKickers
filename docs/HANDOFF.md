@@ -10,6 +10,7 @@ Updated 2026-12-22. This is the current state of the project for a fresh session
 
 ## Where things stand
 
+- **The loadout and menu screens were rebuilt on 2026-12-22, awaiting owner check** (improvement plan, effort 6, steps 2 to 5; the owner chose "workbench + armoury" from three sketches). The kit lies on a bench (`src/bench-layout.js`, `src/kit-view.js`), guns are compared in an armoury (`src/kit-stats.js`), mission settings are a screen of their own (`setup` in `src/screens.js`), and the other screens are paper on the same table (`src/screens.css`). The HUD (step 1) and the game's name (step 6) are untouched.
 - **Polish steps 0.1 to 3.4 are built.** The [status table](POLISH_PLAN.md#status) gives each step's state and the checks still open. Steps marked ◐ are waiting on the owner. Don't treat them as finished, and don't redo them.
 - **Step 4.1 (baseboards, casings, door frames) is built, awaiting owner check** (`src/trim.js`). Step 4.2 (stairs, railings, fireplaces, arches) is also built, awaiting owner check. Step 4.3 (roof, side-yard slopes, deck, trees, and now the fence, shrubs, driveway curbs and open deck treads) is **built, awaiting owner check**: `src/roof.js`, `src/site.js` and their `*-mesh.js` glue. See the 4.3 notes for what is open. Step 4.4 (great-room windows, lowered garage) is also built, awaiting owner check. The remaining plan steps are tagged for Opus (5.1, 6.1, 6.2, 6.4); see the status table. The Martelli HUD compass now reads S toward the lake (`map.planUpHeading`). Passage openings now have plain drywall returns instead of casings (the owner says the real ones have none); see the 4.1 note. Steps 7.1 to 7.4 are built together and await the owner's check: HUD (`src/hud-model.js`, `src/ui.css`), settings dialog (`src/settings.js`, `src/settings-menu.js`), screens (`src/screens.js`, `src/debrief.js`, `src/plan-view.js`). 7.1 was not proposed first. Step 5.2 (firearm models and hands) is also waiting on the owner. Pending owner checks don't block the next step.
 - **Door changes (2026-11-12, committed in b45fa24 and earlier):**
@@ -92,7 +93,7 @@ These need the owner's machine or knowledge, so a session can't finish them. Rem
 - `npm run dev` starts the game; `npm test` runs the suite; `npm run score` and `npm run views` measure the game (see `IMPROVEMENT_PLAN.md`, effort 2); `npm run build` must still succeed (its chunk-size warning is known).
 - `.claude/launch.json` defines a `dev` server on port 5173 for the in-app browser preview.
 - **Game:**
-  - To play Martelli: Start a mission → Loadout & planning → Map → Martelli House → Deploy with this kit. The briefing screen also has a direct **Deploy**.
+  - To play Martelli: Start a mission → Custom mission → Building → Martelli House → Continue to the briefing → Deploy. The designed missions are there too.
   - **M** opens the map and **F** switches floors.
   - "Live guard tracking" and "Reveal patrol routes" in Settings → Game show the guards and their rounds.
 - **Preview pages** (`scripts/*.html`, open under `/scripts/...` on the dev server):

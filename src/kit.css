@@ -1,0 +1,94 @@
+/* The loadout: a bench with everything you carry, and an armoury for swapping a gun (src/menus.js).
+   Warm and lamp-lit, like the bench itself. Nothing here is smaller than 12px. */
+:root { --lamp: #e0a64a; --lamp-ink: #1b1407; --bench: #1d1814; --bench-raised: #2b241e; --bench-line: #ffffff24; --bench-text: #f3ece0; --bench-dim: #b6a998; --card: #f1e8d6; --card-ink: #2b241c; --card-dim: #6b5d4c; --good: #8fd6a0; --bad: #f0937c; }
+#kit-menu { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; overflow: hidden; background: var(--bench); color: var(--bench-text); font-size: max(13px, 0.875rem); line-height: 1.45; }
+#kit-menu::backdrop { background: var(--bench); }
+#kit-menu[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 23vw, 420px); }
+#kit-menu h1, #kit-menu h2, #kit-menu h3 { font-family: inherit; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; margin: 0; }
+#kit-menu h1 { font-size: 1.55rem; } #kit-menu h2 { font-size: 1.65rem; line-height: 1.15; }
+#kit-menu h3 { font-size: max(12px, 0.8125rem); color: var(--bench-dim); margin: 1.1rem 0 0.5rem; }
+#kit-menu p { margin: 0; color: var(--bench-dim); }
+#kit-menu button { border-radius: 2px; }
+#kit-menu button:focus-visible, #kit-menu input:focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+#kit-menu .primary, #kit-menu .secondary { justify-content: center; margin: 0.6rem 0 0; padding: 0.7rem 1rem; font-size: max(13px, 0.875rem); }
+#kit-menu .primary { background: var(--lamp); color: var(--lamp-ink); font-size: 1.05rem; font-weight: 700; }
+#kit-menu .secondary { background: transparent; border: 1px solid #ffffff40; color: var(--bench-text); }
+.kit-parts { display: contents; }
+.kit-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+
+/* The stage holds the one canvas; the bench fills it, the armoury gives it the middle. */
+.kit-stage { position: relative; grid-area: 1 / 1; min-width: 0; min-height: 0; overflow: hidden; }
+.kit-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.kit-head { grid-area: 1 / 1; align-self: start; justify-self: start; position: relative; z-index: 2; display: flex; align-items: center; gap: 1.1rem; padding: 1rem 1.3rem; pointer-events: none; }
+.kit-head > * { pointer-events: auto; }
+.kit-head p { font-size: max(12px, 0.875rem); }
+#kit-menu[data-view=bench] .kit-head > div { padding: 0.35rem 0.9rem 0.45rem; background: #1d1814d9; border-radius: 2px; }
+#kit-menu[data-view=bench] .kit-head h1 { font-size: 1.15rem; }
+.kit-back { padding: 0.55rem 0.9rem; font-weight: 600; background: #1d1814d9; color: var(--bench-text); }
+
+/* Names on the bench: paper tags under each thing. */
+.bench-labels button { position: absolute; transform: translate(-50%, -50%); padding: 0.2rem 0.6rem 0.28rem; font-size: max(12px, 0.84rem); font-weight: 600; white-space: nowrap; background: var(--card); color: var(--card-ink); box-shadow: 0 3px 7px #0007; }
+.bench-labels button span { margin-left: 0.25rem; font-weight: 500; color: var(--card-dim); }
+.bench-labels .is-none { background: #f1e8d6b0; box-shadow: none; }
+.bench-labels .is-near { background: #fff7e6; }
+.bench-labels button[aria-pressed=true] { background: var(--lamp); color: var(--lamp-ink); } .bench-labels button[aria-pressed=true] span { color: #4b3510; }
+
+.kit-panel { grid-area: 1 / 2; min-height: 0; display: flex; flex-direction: column; padding: 1.4rem 1.5rem; background: var(--bench); box-shadow: -8px 0 24px #0006; z-index: 1; }
+.kit-panel-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b5d4c transparent; padding: 0 2px; }
+#kit-menu .kit-panel-body > h2 + p { margin: 0.4rem 0 0.9rem; line-height: 1.5; }
+.kit-panel-foot { padding-top: 0.6rem; }
+#kit-status:empty { display: none; }
+.kit-choice { margin-top: 0.7rem; } .kit-choice > span { display: block; margin-bottom: 0.3rem; font-size: max(12px, 0.8125rem); color: var(--bench-dim); }
+.kit-choice > div { display: flex; gap: 3px; }
+.kit-choice button { flex: 1 1 auto; padding: 0.45rem 0.4rem; font-size: max(12px, 0.8125rem); background: var(--bench-raised); color: var(--bench-dim); }
+.kit-choice button[aria-pressed=true] { background: var(--card); color: var(--card-ink); font-weight: 600; }
+.kit-switch { display: flex; justify-content: space-between; align-items: center; margin-top: 0.8rem; padding: 0.55rem 0; border-top: 1px solid var(--bench-line); border-bottom: 1px solid var(--bench-line); cursor: pointer; }
+.kit-switch + .kit-switch { margin-top: 0; border-top: 0; }
+.kit-switch input { appearance: none; width: 2.6rem; height: 1.4rem; margin: 0; border-radius: 1rem; background: #4a4038; position: relative; cursor: pointer; }
+.kit-switch input::after { content: ''; position: absolute; top: 0.2rem; left: 0.2rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--bench-dim); transition: left 120ms; }
+.kit-switch input:checked { background: var(--lamp); } .kit-switch input:checked::after { left: 1.4rem; background: var(--lamp-ink); }
+.kit-switch input:disabled { opacity: 0.5; cursor: default; }
+.kit-hits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.kit-hits > div { display: flex; flex-direction: column; padding: 0.45rem 0.7rem 0.5rem; background: #0000004d; }
+.kit-hits dd { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; } .kit-hits dt { font-size: max(12px, 0.8rem); color: var(--bench-dim); }
+.kit-through { list-style: none; margin: 0; padding: 0; font-size: max(12px, 0.8125rem); }
+.kit-through li { display: flex; justify-content: space-between; padding: 0.24rem 0; border-bottom: 1px solid #ffffff14; }
+.kit-through b { font-weight: 600; } .kit-through [data-through=false] { color: var(--bench-dim); } .kit-through [data-through=false] b { color: var(--bad); font-weight: 500; }
+.kit-step { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.6rem; padding: 0.8rem 0; border-top: 1px solid var(--bench-line); border-bottom: 1px solid var(--bench-line); }
+.kit-step > div { display: flex; align-items: center; margin-left: auto; } .kit-step small { font-size: max(12px, 0.8rem); color: var(--bench-dim); }
+.kit-step output { width: 3rem; text-align: center; font-size: 1.5rem; font-weight: 700; }
+.kit-step button { width: 2.5rem; height: 2.5rem; font-size: 1.3rem; background: var(--bench-raised); color: var(--bench-text); }
+.kit-amount { font-size: 1rem; } .kit-amount b { font-size: 1.6rem; color: var(--bench-text); }
+
+/* The armoury: guns on the left, the one you are looking at in the middle, figures on the right. */
+#kit-menu[data-view=armoury] { background: radial-gradient(ellipse 56vw 60vh at 48% 42%, #45392f, #1f1915 68%, #15110e); }
+#kit-menu[data-view=armoury][open] { grid-template: auto minmax(0, 1fr) auto / clamp(240px, 21vw, 360px) minmax(0, 1fr) clamp(280px, 22vw, 400px); }
+[data-view=armoury] .kit-head { grid-area: 1 / 1 / 2 / 4; justify-self: stretch; padding-bottom: 0.6rem; } [data-view=armoury] .kit-back { background: #0000004d; }
+[data-view=armoury] .kit-stage { grid-area: 2 / 2; } [data-view=armoury] .kit-stage canvas:active { cursor: grabbing !important; }
+.kit-kinds { display: flex; flex-wrap: wrap; margin-left: auto; }
+.kit-kinds button { padding: 0.5rem 0.8rem; font-size: max(12px, 0.875rem); font-weight: 600; background: none; color: var(--bench-dim); }
+.kit-kinds button[aria-pressed=true] { color: var(--bench-text); box-shadow: 0 2px 0 var(--lamp); }
+.kit-list { grid-area: 2 / 1 / 4 / 2; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b5d4c transparent; padding: 0.4rem 0.4rem 1.2rem 1.3rem; }
+.kit-list button { display: flex; align-items: center; gap: 0.8rem; width: 100%; margin-bottom: 6px; padding: 0.7rem 0.8rem; text-align: left; background: #0000003d; color: var(--bench-text); border-left: 3px solid transparent; }
+.kit-list button[aria-pressed=true] { background: #ffffff1c; border-color: var(--lamp); }
+.kit-list img { flex: none; width: 42%; max-width: 132px; height: auto; } .kit-list span { font-weight: 600; line-height: 1.25; }
+.kit-list small { display: block; margin-top: 0.15rem; font-size: max(12px, 0.8rem); font-weight: 400; color: var(--bench-dim); }
+.kit-gun { grid-area: 3 / 2; padding: 0 2rem 1.6rem; } .kit-gun h2 { font-size: 2rem !important; }
+.kit-setup { display: flex; flex-wrap: wrap; align-items: end; gap: 0.4rem 1.6rem; margin-top: 0.4rem; } .kit-setup button { padding: 0.5rem 0.8rem; } .kit-setup .kit-switch { gap: 0.8rem; border: 0; margin: 0; }
+.kit-compare { grid-area: 2 / 3 / 4 / 4; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b5d4c transparent; padding: 0.2rem 1.5rem 1.4rem 0.4rem; }
+.kit-compare > h3:first-child { margin-top: 0.4rem; } .kit-compare h3 b { color: var(--lamp); }
+.kit-bar { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem; margin-bottom: 0.6rem; } .kit-bar b { font-weight: 600; } .kit-bar small { margin-left: 0.5rem; font-size: max(12px, 0.78rem); font-weight: 400; color: var(--bench-dim); }
+.kit-bar i { grid-column: 1 / -1; position: relative; height: 5px; background: #0000005c; } .kit-bar u { position: absolute; inset: 0 auto 0 0; background: var(--bench-text); } .kit-bar s { position: absolute; top: -3px; width: 2px; height: 11px; background: var(--lamp); }
+.kit-bar[data-verdict=better] b { color: var(--good); } .kit-bar[data-verdict=worse] b { color: var(--bad); }
+.kit-carry { margin-top: auto; padding-top: 0.8rem; } .kit-carry p { font-size: max(12px, 0.8125rem); }
+
+/* Low windows: the same things, closer together. */
+@media (max-height: 800px) { .kit-panel { padding: 0.9rem 1.2rem; } #kit-menu h3 { margin: 0.7rem 0 0.35rem; } .kit-through li { padding: 0.1rem 0; } .kit-bar { margin-bottom: 0.4rem; } .kit-hits > div { padding: 0.25rem 0.6rem 0.3rem; } .kit-choice { margin-top: 0.45rem; } }
+
+/* Without WebGL: just the names. */
+.no-bench canvas { display: none; } .no-bench .bench-labels { display: flex; flex-wrap: wrap; gap: 8px; padding: 6rem 1.3rem; } .no-bench .bench-labels button { position: static; transform: none; }
+@media (max-width: 900px) {
+  #kit-menu[open], #kit-menu[data-view=armoury][open] { grid-template: auto 46dvh auto / minmax(0, 1fr); overflow-y: auto; }
+  .kit-head { grid-area: 1 / 1 !important; flex-wrap: wrap; } .kit-stage { grid-area: 2 / 1 !important; } .kit-panel, .kit-gun { grid-area: 3 / 1; } .kit-kinds { margin: 0; }
+  .kit-list { grid-area: 5 / 1; } .kit-compare { grid-area: 4 / 1; padding-left: 1.5rem; } .bench-labels button { padding: 0.1rem 0.35rem; }
+}
