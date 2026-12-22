@@ -12,9 +12,11 @@ export const settingsSchema = {
   moveSmoothing: { label: 'Movement smoothing', group: 'Controls', value: true },
   footstepSounds: { label: 'Footstep sounds', group: 'Audio', value: true },
   hudScale: { label: 'HUD scale', group: 'Interface', min: 0.75, max: 1.5, step: 0.05, value: 1, unit: '×' },
-  minimalHud: { label: 'Minimal HUD', group: 'Interface', value: false },
+  hud: { label: 'HUD', group: 'Interface', options: ['quiet', 'always on'], value: 'quiet' },
+  noticeMarks: { label: 'Show which way a guard is noticing you from', group: 'Interface', value: true },
+  goalMark: { label: 'Mark the goal on the compass', group: 'Interface', value: true },
   crosshair: { label: 'Crosshair', group: 'Interface', options: ['plus', 'dot', 'ring', 'none'], value: 'plus' },
-  showHints: { label: 'Show control hints', group: 'Interface', value: true },
+  showHints: { label: 'Show the main keys for the first minute', group: 'Interface', value: true },
 };
 export const defaultSettings = Object.fromEntries(Object.entries(settingsSchema).map(([key, field]) => [key, field.value]));
 
@@ -24,7 +26,7 @@ export const bindingLabels = {
   run: 'Run (hold)', creep: 'Creep (hold)', crouch: 'Crouch', jump: 'Jump', interact: 'Interact',
   shove: 'Kick door / shove furniture (tap: tip over)', mateGo: 'Teammate: go / hold', mateFollow: 'Teammate: follow me',
   reload: 'Reload', aim: 'Aim / scope', holster: 'Holster', cover: 'Take cover', peek: 'Peek (hold)', detonate: 'Detonate charges',
-  nightvision: 'Night vision', thermal: 'Thermals', view: 'Change view', map: 'Tactical map', floor: 'Switch floor', pause: 'Pause',
+  nightvision: 'Night vision', thermal: 'Thermals', view: 'Change view', map: 'Tactical map', floor: 'Switch floor', pause: 'Pause', showHud: 'Show everything (hold)',
   weapon1: 'Primary weapon', weapon2: 'Alternate weapon', weapon3: 'Frag grenade', weapon4: 'Flashbang', weapon5: 'Molotov',
   weapon6: 'Equipment (again: next)', weapon7: 'Knife', weapon8: 'Med kit',
 };
@@ -33,7 +35,7 @@ export const defaultBindings = {
   run: 'ShiftLeft', creep: 'ControlLeft', crouch: 'KeyC', jump: 'Space', interact: 'KeyE',
   shove: 'KeyU', mateGo: 'KeyG', mateFollow: 'KeyY',
   reload: 'KeyR', aim: 'KeyZ', holster: 'KeyH', cover: 'KeyQ', peek: 'KeyX', detonate: 'KeyB',
-  nightvision: 'KeyN', thermal: 'KeyT', view: 'KeyV', map: 'KeyM', floor: 'KeyF', pause: 'KeyP',
+  nightvision: 'KeyN', thermal: 'KeyT', view: 'KeyV', map: 'KeyM', floor: 'KeyF', pause: 'KeyP', showHud: 'Backquote',
   weapon1: 'Digit1', weapon2: 'Digit2', weapon3: 'Digit3', weapon4: 'Digit4', weapon5: 'Digit5',
   weapon6: 'Digit6', weapon7: 'Digit7', weapon8: 'Digit8',
 };
@@ -80,7 +82,7 @@ export function rebind(bindings, action, code) {
 
 const keyNames = {
   ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt',
-  Space: 'Space', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: '\'', Comma: ',',
+  Space: 'Space', Backquote: '~ `', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: '\'', Comma: ',',
   Period: '.', Slash: '/', Backslash: '\\', Escape: 'Esc', CapsLock: 'Caps Lock',
 };
 export function keyLabel(code) {

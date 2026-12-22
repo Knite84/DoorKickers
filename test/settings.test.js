@@ -16,13 +16,16 @@ test('defaults are valid and every action has a label and one distinct key', () 
 });
 
 test('settings are clamped, and wrong types fall back to defaults', () => {
-  const result = validateSettings({ masterVolume: 9, sensitivity: -1, invertY: 'yes', hudScale: 1.2, crosshair: 'laser', minimalHud: true, showHints: 3 });
+  const result = validateSettings({ masterVolume: 9, sensitivity: -1, invertY: 'yes', hudScale: 1.2, crosshair: 'laser', hud: 'always on', noticeMarks: false, goalMark: 'no', showHints: 3 });
   assert.equal(result.masterVolume, 1);
   assert.equal(result.sensitivity, 0.25);
   assert.equal(result.invertY, false);
   assert.equal(result.hudScale, 1.2);
   assert.equal(result.crosshair, 'plus');
-  assert.equal(result.minimalHud, true);
+  assert.equal(result.hud, 'always on');
+  assert.equal(validateSettings({ hud: 'huge', minimalHud: true }).hud, 'quiet', 'an old or unknown choice falls back');
+  assert.equal(result.noticeMarks, false);
+  assert.equal(result.goalMark, true);
   assert.equal(result.showHints, true);
   assert.deepEqual(validateSettings(null), defaultSettings);
 });

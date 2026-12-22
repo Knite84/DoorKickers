@@ -49,7 +49,8 @@ The build currently produces a JavaScript chunk above Vite's size-warning thresh
 | --- | --- |
 | `index.html` | HTML entry point and app mount |
 | `src/main.js` | Input, HUD, persistence, deployment, menus, animation loop, wiring simulation to rendering |
-| `src/style.css` | HUD, menus, responsive layouts, visual overlays |
+| `src/style.css` | Base page styles and the full-screen overlays (scope, hurt, flash) |
+| `src/hud.js`, `src/hud-model.js`, `src/hud-pictures.js`, `src/hud.css` | In-mission HUD: drawing, the tested rules for what shows and when, small pictures of the kit made from its models, styles (with the tactical map's panel) |
 | `src/scene.js` | Three.js scene/cameras, instanced structure, procedural actors/items/scenery, effects, floor cutaways, resource disposal |
 | `src/simulation.js` | Mission lifecycle, player movement/collision, crouch, vision helpers, interaction, collection/extraction |
 | `src/world.js` | Elevation, eye/body dimensions, door/window bounds, stair height, remaining floor support |
@@ -78,7 +79,7 @@ The build currently produces a JavaScript chunk above Vite's size-warning thresh
 | `src/roof.js`, `src/site.js` and their `*-mesh.js` files | Drawn-only roof, lawn slopes, retaining walls, porch screens and trees |
 | `src/scene-lighting.js`, `src/scene-sky.js`, `src/scene-shadows.js`, `src/scene-post.js`, `src/contact-shading.js`, `src/light-rebake.js`, `src/graphics.js` | Light field and material patch, sky, sun shadows, post-processing, baked contact shading, rebakes after damage, quality presets |
 | `src/guard-traits.js`, `src/guard-posts.js`, `src/guard-wounds.js`, `src/guard-weapon.js`, `src/guard-radio.js` | Guard variety systems; see `docs/HANDOFF.md` |
-| `src/settings.js`, `src/settings-menu.js`, `src/screens.js`, `src/hud-model.js`, `src/debrief.js`, `src/plan-view.js`, `src/ui.css` | Settings and key bindings, menu screens, HUD rules, debrief timeline, briefing floor plan |
+| `src/settings.js`, `src/settings-menu.js`, `src/screens.js`, `src/debrief.js`, `src/plan-view.js`, `src/ui.css` | Settings and key bindings, menu screens, debrief timeline, briefing floor plan |
 | `src/weapon-models.js` | First-person firearm models as data |
 | `src/maps/` | Authored map data and map selection registry |
 | `test/` | Pure gameplay/geometry/input regression tests |

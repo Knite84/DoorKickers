@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { maps, resolveMap } from '../src/maps/index.js';
 import { defaults, presets, validateRules } from '../src/rules.js';
 import { createMission, distance, interact, jump, stepMission } from '../src/simulation.js';
-import { assistedBy, captivePlaces, challengeStatus, goalText, interactionTarget, missionTypes, objectiveMarks, readyToExtract } from '../src/objectives.js';
+import { assistedBy, captivePlaces, challengeStatus, goalPoint, goalText, interactionTarget, missionTypes, objectiveMarks, readyToExtract } from '../src/objectives.js';
 import { findGuardPath } from '../src/navigation.js';
 import { fireWeapon } from '../src/weapons.js';
 import { damageGuard, damagePlayer } from '../src/combat.js';
@@ -194,4 +194,14 @@ test('results with the guards taken out of the game are kept apart', () => {
     assert.equal(assistedBy({ ...defaults, ...change }), true);
     const m = mission('archive', change); wait(m, 0.1); assert.equal(m.state.assisted, true);
   }
+});
+
+test('the compass marks where to go, but never what you are meant to find', () => {
+  const take = mission('archive'), hunt = mission('clear', { guardCount: 2 }), rescue = mission('rescue');
+  assert.deepEqual(goalPoint(take.state, take.map).position, open.objective.position);
+  take.state.collected = true; assert.deepEqual(goalPoint(take.state, take.map).position, open.extraction.position);
+  assert.equal(goalPoint(hunt.state, hunt.map), null, 'the last guards are for you to find');
+  assert.equal(goalPoint(rescue.state, rescue.map), null, 'and so is the captive');
+  rescue.state.captive.status = 'following'; assert.deepEqual(goalPoint(rescue.state, rescue.map).position, open.extraction.position);
+  rescue.state.captive.status = 'waiting'; assert.deepEqual(goalPoint(rescue.state, rescue.map).position, rescue.state.captive.position, 'you left them there yourself');
 });

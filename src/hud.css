@@ -1,0 +1,88 @@
+/* The in-mission HUD (src/hud.js) and the tactical map's panel. Same dark plates and amber as
+   the loadout. Sizes are for a 1280x720 window; each cluster scales up with the window. */
+:root { --hud-auto: 1; --hud-user: 1; --hud-scale: calc(var(--hud-auto) * var(--hud-user)); --plate: #1d1814e0; --cream: #f3ece0; --cream-dim: #c4b8a7; --amber: #e0a64a; --alarm: #ff6a50; }
+.hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; font: 13px/1.35 'Segoe UI', system-ui, sans-serif; color: var(--cream); }
+.on-screen :is(.hud, .stats) { visibility: hidden; }
+.map-open .hud > :not(.hud-bottom), .map-open #hints { display: none; }
+.hud-plate { margin: 0; background: var(--plate); border-radius: 2px; }
+.hud strong { font-weight: 600; }
+.hud kbd { display: inline-block; min-width: 19px; margin: 0 6px 0 0; padding: 0 5px; border: 0; border-radius: 3px; background: var(--cream); color: #1d1814; font: 700 12px/18px 'Segoe UI', system-ui, sans-serif; text-align: center; }
+.hud-bar { display: block; height: 5px; background: #ffffff2e; overflow: hidden; } .hud-bar b { display: block; height: 100%; width: 0; background: var(--cream); }
+
+/* Parts that come and go. They keep their place, so nothing else moves when they do. */
+[data-hud] { visibility: hidden; opacity: 0; transition: opacity 260ms, visibility 0s 260ms; }
+[data-hud][data-on='true'] { visibility: inherit; opacity: 1; transition: opacity 90ms; }
+
+.hud-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) scale(var(--hud-scale)); transform-origin: top center; display: grid; justify-items: center; gap: 7px; width: 460px; text-align: center; }
+#compass { position: relative; width: 340px; height: 24px; overflow: hidden; background: var(--plate); -webkit-mask-image: linear-gradient(90deg, #0000, #000 18%, #000 82%, #0000); mask-image: linear-gradient(90deg, #0000, #000 18%, #000 82%, #0000); }
+#compass span { position: absolute; top: 3px; transform: translateX(-50%); color: var(--cream-dim); } #compass .cardinal { font-weight: 700; color: #fff; }
+#compass .goal { top: 7px; width: 9px; height: 9px; background: var(--amber); transform: translateX(-50%) rotate(45deg); box-shadow: 0 0 0 1px #0009; }
+#compass::after { content: ''; position: absolute; left: 50%; bottom: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom-color: var(--cream); }
+#hud-goal { display: grid; justify-items: center; gap: 2px; padding: 4px 12px; background: var(--plate); border-radius: 2px; } #objective { font-size: 14px; }
+#challenges { display: flex; gap: 14px; color: var(--cream-dim); } #challenges:empty { display: none; } #challenges [data-broken='true'] { color: #ff9c86; text-decoration: line-through; }
+#alert { min-width: 90px; padding: 3px 12px; background: var(--plate); border-radius: 2px; font-weight: 600; } #alert .hud-bar { margin: 3px 0 2px; } #alert .hud-bar b { background: var(--amber); }
+#alert[data-level='1'] { color: #ffd08a; } #alert[data-level='2'] { background: #8a5a12ee; } #alert[data-level='3'] { background: #a8321fee; color: #fff; }
+
+.hud-corner { position: absolute; top: 16px; left: 18px; width: 290px; transform: scale(var(--hud-scale)); transform-origin: top left; }
+#guard-radio { display: inline-block; margin: 0; padding: 6px 12px; border-left: 3px solid var(--amber); background: var(--plate); } #guard-radio span { display: block; color: var(--cream-dim); font-size: 12px; } #guard-radio q { quotes: '“' '”'; }
+
+/* Under the crosshair: the one place for anything you can do right now. */
+.hud-middle { position: absolute; left: 50%; top: 60%; transform: translateX(-50%) scale(var(--hud-scale)); transform-origin: top center; display: grid; justify-items: center; gap: 6px; width: max-content; }
+#interaction-prompt, #capture-mouse { display: flex; gap: 14px; padding: 6px 11px; font-size: 14px; color: var(--cream); white-space: nowrap; }
+#capture-mouse { pointer-events: auto; font-family: inherit; } #capture-mouse:hover { background: #3a3027; filter: none; }
+#detainment-banner { max-width: 420px; padding: 9px 14px; border-top: 3px solid var(--alarm); background: #3a1712ee; text-align: center; font-size: 14px; } #detainment-banner strong { display: block; font-size: 17px; } #detainment-banner .hud-bar { height: 6px; margin-top: 8px; } #detainment-banner b { background: var(--alarm); }
+
+.hud-left, .hud-right { position: absolute; bottom: 18px; display: grid; gap: 7px; }
+.hud-left { left: 18px; justify-items: start; transform: scale(var(--hud-scale)); transform-origin: bottom left; }
+.hud-right { right: 18px; justify-items: end; transform: scale(var(--hud-scale)); transform-origin: bottom right; }
+#health-panel, #mate-panel { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+#health, #ammo { font-size: 26px; line-height: 1; } #health-meter { width: 116px; height: 7px; } #health-note { margin-top: 5px; } #health-note:empty { display: none; }
+#health-panel:is([data-tier='low'], [data-tier='critical']) #health { color: #ff8a72; } #health-panel:is([data-tier='low'], [data-tier='critical']) #health-meter b { background: var(--alarm); }
+#health-panel[data-hurt='true'] { background: #5a1c12ee; } #health-panel[data-tier='critical'] { background: #3a1712ee; }
+#mate-health { font-size: 19px; line-height: 1; color: #bfe3ff; } #mate-panel { border-left: 3px solid #6fc3ff; } #mate-keys { display: flex; gap: 12px; margin-top: 4px; } #mate-keys:empty { display: none; }
+#mate-panel[data-tier='hurt'] #mate-health { color: #ffd08a; } #mate-panel:is([data-tier='critical'], [data-tier='down']) { border-color: var(--alarm); } #mate-panel:is([data-tier='critical'], [data-tier='down']) #mate-health { color: #ff8a72; }
+
+#ammo-panel { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 12px; } #ammo-note { color: var(--cream-dim); white-space: nowrap; } #ammo-note:has(kbd) { color: var(--cream); } #ammo:empty { display: none; } #ammo { min-width: 1.15em; text-align: right; }
+#rounds { display: flex; gap: 2px; } #rounds i { width: 4px; height: 15px; border-radius: 2px 2px 0 0; background: #ffffff30; } #rounds [data-full='true'] { background: var(--cream); }
+#ammo-panel[data-low='true'] #ammo { color: var(--amber); } #ammo-panel[data-low='true'] #rounds [data-full='true'] { background: var(--amber); }
+#kit-strip { display: flex; } #kit-strip > div { display: grid; justify-items: center; gap: 4px; padding: 7px 9px 5px; color: var(--cream-dim); font-size: 12px; opacity: 0.8; } #kit-strip b { color: var(--cream); font-weight: 600; } #kit-strip img { display: block; }
+#kit-strip [data-in-hand='true'] { opacity: 1; background: #3f342a; box-shadow: inset 0 3px var(--amber); color: var(--cream); } #kit-strip [data-have='false'] img { opacity: 0.22; }
+
+/* News sits above the kit strip's height, so the two can never meet. */
+.hud-bottom { position: absolute; left: 50%; bottom: calc(18px + 116px * var(--hud-scale)); transform: translateX(-50%) scale(var(--hud-scale)); transform-origin: bottom center; display: grid; justify-items: center; gap: 8px; width: 560px; } .hud-bottom.low { bottom: 18px; }
+#message { max-width: 440px; padding: 6px 12px; text-align: center; } #hints { display: flex; gap: 14px; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 8px #000c; } #hints span { padding: 3px 0; }
+.hud-keys { position: absolute; left: 18px; top: 50%; transform: translateY(-50%) scale(var(--hud-scale)); transform-origin: left center; display: grid; grid-template-columns: auto auto auto auto; gap: 5px 12px; padding: 12px 14px; font-size: 12px; } .hud-keys kbd { margin-right: 3px; }
+
+/* Who is noticing you, and where a hit came from. */
+.hud-centre { position: absolute; left: 50%; top: 50%; overflow: visible; transform: scale(var(--hud-scale)); transform-origin: 0 0; }
+.notice path { fill: none; stroke-linecap: round; } .notice .under { stroke: #0009; stroke-width: 8.5; } .notice .track { stroke: #ffffff59; stroke-width: 4.5; } .notice .fill { stroke: var(--amber); stroke-width: 4.5; stroke-linecap: butt; } .notice[data-sure='true'] .fill { stroke: var(--alarm); }
+#damage-arrow { width: 0; height: 0; opacity: 0; } #damage-arrow i { position: absolute; transform: rotate(var(--bearing, 0deg)) translate(-21px, -122px); transform-origin: 0 0; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000a); }
+#damage-arrow i::before { content: ''; display: block; width: 42px; height: 26px; background: #ff5a40; clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%); }
+
+/* Crosshair styles, set with data-style on #crosshair. */
+#crosshair { width: 22px; height: 22px; font-size: 0; color: transparent; }
+#crosshair::before, #crosshair::after { content: ''; position: absolute; background: #fff; box-shadow: 0 0 3px #000; }
+#crosshair[data-style='plus']::before { left: 10px; top: 2px; width: 2px; height: 18px; } #crosshair[data-style='plus']::after { top: 10px; left: 2px; height: 2px; width: 18px; }
+#crosshair[data-style='dot']::before { left: 9px; top: 9px; width: 4px; height: 4px; border-radius: 50%; } #crosshair[data-style='dot']::after, #crosshair[data-style='ring']::after { display: none; }
+#crosshair[data-style='ring']::before { left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: transparent; border: 2px solid #fff; }
+#crosshair[data-style='none'] { display: none; }
+
+/* Drawing speed, when the setting asks for it. */
+.stats { position: absolute; z-index: 3; top: 6px; right: 8px; padding: 2px 8px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, Consolas, monospace; pointer-events: none; } .stats:not(:has(> :not([hidden]))) { display: none; }
+
+/* The tactical map's panel. */
+#map-banner { position: absolute; z-index: 5; top: 18px; right: 18px; width: 290px; max-width: calc(100% - 36px); max-height: calc(100% - 36px); overflow-y: auto; padding: 16px 18px; background: #1d1814f2; border-radius: 2px; color: var(--cream); font: 13px/1.5 'Segoe UI', system-ui, sans-serif; scrollbar-width: thin; }
+#map-banner > strong { display: block; font-size: 17px; line-height: 1.3; } #map-banner > span, #map-banner p { color: var(--cream-dim); } #map-banner p { margin: 6px 0 0; font-size: 12px; }
+.map-facts { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; margin: 12px 0; padding: 9px 0; border: solid #ffffff24; border-width: 1px 0; } .map-facts strong { font-weight: 600; text-align: right; }
+.map-floor-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; } .map-floor-controls label { width: 100%; color: var(--cream-dim); }
+#map-floor { flex: 1; min-width: 0; padding: 7px 9px; border: 1px solid #ffffff30; border-radius: 2px; background: #2b241e; color: var(--cream); }
+#map-banner button { padding: 8px 12px; border: 1px solid #ffffff40; border-radius: 2px; background: transparent; color: var(--cream); } #map-banner button:hover { background: #ffffff14; }
+#map-banner :is(#scan, #cut-power) { display: flex; justify-content: space-between; width: 100%; margin-top: 12px; } #scan span { color: var(--amber); }
+#map-banner #map-route { margin: 0 0 12px; padding: 9px 11px; border-left: 3px solid #f08fc0; background: #ffffff0d; } #map-route p { margin: 0 0 8px; } #map-mate { padding: 9px 11px; border-left: 3px solid #6fc3ff; background: #ffffff0d; } #map-banner :focus-visible { outline-color: var(--amber); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { [data-hud], [data-hud][data-on='true'] { transition: none; } }
+/* When the parts are large for the window (main.js fitHud), they make way for each other. */
+.hud-tight #hints { display: none; } .hud-tight .hud-corner { top: calc(16px + 112px * var(--hud-scale)); }
+.hud-tight .hud-keys { top: 12px; transform: scale(var(--hud-scale)); transform-origin: top left; } .hud-tight .hud:has(#hud-keys[data-on='true']) :is(.hud-middle, .hud-top, .hud-corner, .hud-bottom) { visibility: hidden; }
+.hud-tight .hud:has(#detainment-banner:not([hidden])) #kit-strip { visibility: hidden; }
+.hud-tight .hud-bottom { width: max-content; } .hud-tight #message { max-width: calc(92vw / var(--hud-scale)); }

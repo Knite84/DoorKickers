@@ -83,7 +83,7 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
   state.detainingGuardId = null;
   const candidates = state.guards.some(g => g.health > 0 && state.elapsed >= (g.nextEvidenceAt ?? 0)) ? evidence(state, map) : [];
   for (const guard of state.guards) {
-    guard.aimTarget = null;
+    guard.aimTarget = null; guard.seesPlayer = false;
     guard.recoil = Math.max(0, (guard.recoil ?? 0) - delta * 7);
     stepWounds(state, guard);
     if (guardDisabled(guard)) { guard.suspicion = 0; guard.mode = guard.health <= 0 ? 'incapacitated' : guard.incapacitated ? 'wounded' : 'surrender'; continue; }
@@ -106,6 +106,7 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
     const visible = people.filter(person => canSee(guard, person.position, rules, [], { state, map, rangeFactor: person.rangeFactor, person }) && coverClear(state, map, eye(guard), person.eye));
     const foe = choose(guard, people, visible), seen = visible.length > 0, { armed } = foe, playerGap = gap(guard.position, foe.position);
     if (seen) guard.foe = foe.who;
+    guard.seesPlayer = visible.some(person => person.who === 'player');   // the HUD's noticing marks read this
     stepWeapon(state, guard, seen);
     const gain = { creep: 0.15, crouch: 0.3, run: 0.9 }[foe.gait] ?? 0.6;
     guard.suspicion = Math.max(0, Math.min(1, guard.suspicion + delta * (seen ? rules.awareness * gain * suspicionFactor(guard) * recognition(guard, playerGap, rules) : -0.3)));

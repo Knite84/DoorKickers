@@ -1,9 +1,9 @@
-import { shoveTarget } from './shove.js';
 import { STEP, createClock, drawBetween, remember } from './steady.js';
 import './style.css';
 import './ui.css';
 import './screens.css';
 import './kit.css';
+import './hud.css';
 import { woodBackdrop } from './wood.js';
 import { schema, defaults, presets, restoreSavedRules } from './rules.js';
 import { maps, resolveMap } from './maps/index.js';
@@ -25,13 +25,13 @@ import { bindCombatMouse } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
 import { cutPower } from './lighting.js';
 import { exposureRange, graphicsPresets, loadGraphics, saveGraphics } from './graphics.js';
-import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, interactionPrompt, shovePrompt, formatClock, noticeText } from './hud-model.js';
+import { formatClock } from './hud-model.js';
+import { createHud, hudMarkup } from './hud.js';
 import { loadSettings, saveSettings, loadBindings, saveBindings, actionLookup, keyLabel } from './settings.js';
 import { createSettingsMenu } from './settings-menu.js';
 import { createScreens } from './screens.js';
 import { createTimeline, missionResult, observeMission } from './debrief.js';
-import { holdWarning } from './arrest.js';
-import { assistedBy, challengeStatus, goalText, interactionTarget, missionType } from './objectives.js';
+import { assistedBy, challengeStatus, interactionTarget, missionType } from './objectives.js';
 import { loadRecords, measures, recordKey, recordResult, saveRecords } from './records.js';
 import { missions, missionMap, missionRules, nextMission } from './missions.js';
 import { finishRun, followRoute, loadRoutes, mateNow, routeKey, routeNotes, saveRoutes, skipPoint, startRun, trackRun, validateRoute } from './route.js';
@@ -39,45 +39,24 @@ import { giveRoute, mateLine, orderMate } from './teammate.js';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Stealth sandbox home"><span class="brand-mark">⌑</span><span>UNTITLED<span class="brand-sub">A STEALTH SANDBOX</span></span></a>
-    <span class="build-tag">FIELD LAB <span> / </span> 003</span>
-    <div class="view-tools"><button id="inventory-toggle" class="quiet">Tab · Inventory / kit</button><button id="view-toggle" class="quiet">V · First person</button><button id="map-toggle" class="quiet" aria-pressed="false">M · Map</button></div>
-    <button id="open-settings" class="quiet">Settings <span>⚙</span></button>
-  </header>
   <main>
     <section class="viewport" aria-label="Playable mission">
       <canvas id="world" tabindex="0" aria-label="3D mission. Movement, view, inventory and the other controls are listed in the control hints and can be changed in Settings."></canvas>
-      <div id="cover-status" hidden role="status"></div>
       <div id="crosshair" data-style="plus" aria-hidden="true"></div><div id="hit-marker" aria-hidden="true">×</div>
       <div id="scope-overlay" hidden aria-label="Scope"><div class="scope-reticle"></div><span id="scope-zoom">4×</span></div><div id="damage-overlay" aria-hidden="true"></div><div id="flash-overlay" aria-hidden="true"></div>
-      <div id="damage-arrow" aria-hidden="true"><i></i></div>
-      <button id="capture-mouse" class="capture-hint">Click here to aim · Esc releases mouse</button>
-      <div id="detainment-banner" hidden role="status"></div>
       <section id="map-banner" hidden aria-label="Tactical map controls">
-        <strong>TACTICAL MAP · PAUSED</strong><span>M to return to play</span>
-        <div class="map-kills">ENEMIES KILLED <strong id="map-kills">0/0</strong></div>
-        <div class="map-floor-controls"><label for="map-floor">Viewing floor</label><select id="map-floor"></select><button id="floor-toggle" class="quiet" title="Cycle the displayed floor">F · Next floor</button></div>
+        <strong>Tactical map</strong><span id="map-help"></span>
+        <div class="map-facts"><span>Guards down</span><strong id="map-kills">0 of 0</strong><span>Support funds</span><strong id="funds">$1,000</strong><span>Up on the map</span><strong id="map-up">North</strong></div>
+        <div class="map-floor-controls"><label for="map-floor">Viewing floor</label><select id="map-floor"></select><button id="floor-toggle" title="Cycle the displayed floor">Next floor</button></div>
         <div id="map-route" hidden><p id="route-next" role="status"></p><button id="route-skip">Skip this point</button></div>
         <p id="map-mate" hidden></p>
         <button id="scan" title="Spend $250 to track every guard for 10 mission seconds">Intel pulse <span>$250</span></button>
         <p id="scan-status" role="status" aria-live="polite">Reveal guards on every floor for 10 mission seconds.</p>
         <button id="cut-power">Cut building power</button><p id="power-status" role="status">Building electricity on.</p>
       </section>
-      <div class="mission-card"><div class="eyebrow">OPERATION / 01</div><h1>The quiet house</h1><p id="objective-card">Retrieve the archive and extract.</p><div class="mission-line"><span class="status-dot"></span><span id="phase">PLANNING</span><span id="clock">00:00</span></div><div id="render-stats" hidden aria-label="Rendering performance"></div></div>
-      <div class="map-stamp">N ↑<br><span>COURTYARD RESIDENCE<br>1 UNIT = 1 METRE</span></div>
-      <div class="hud" id="hud">
-        <div class="hud-top"><div id="compass" aria-hidden="true"></div><div id="compass-heading" aria-hidden="true">N 000°</div><div id="alert-pill" data-level="0" role="status" aria-label="Guard alert state">UNDETECTED</div><div id="objective">Retrieve the archive and extract.</div><div id="challenges"></div></div>
-        <div class="hud-radio"><p id="guard-radio" hidden role="status" aria-live="polite"></p></div>
-        <div id="interaction-prompt" hidden role="status"></div>
-        <div class="hud-left">
-          <p id="message" role="status" aria-live="polite">Choose your kit and plan your approach.</p>
-          <div class="hud-panel mate-panel" id="mate-panel" hidden><span class="eyebrow">TEAMMATE</span><strong id="mate-health"></strong><span id="mate-status" role="status"></span><p id="mate-keys"></p></div>
-          <div class="hud-panel health-panel"><span class="eyebrow">HEALTH</span><div class="health-value"><strong id="health">100</strong><span>/ 100</span></div><div id="health-meter" role="meter" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill"></div></div><span id="health-status">HEALTHY</span><div class="stance-line"><span id="gait">WALK</span></div><div class="exposure-row"><span class="eyebrow">EXPOSURE</span><div class="meter"><div id="exposure"></div></div></div></div>
-        </div>
-        <div class="hud-right"><div class="hud-panel weapon-hud"><span class="name" id="equipped-name">ASSAULT RIFLE</span><strong id="ammo">30 / ∞</strong><div class="vision-line"><strong id="vision-status">DAY · NORMAL</strong></div><div><span class="eyebrow">FUNDS</span> <strong id="funds">$1,000</strong></div></div></div>
-        <div class="hud-hints" id="hints" aria-label="Control hints"></div>
-      </div>
+      <h1 class="sr-only" id="mission-name"></h1>
+      <div class="stats"><div id="render-stats" hidden aria-label="Rendering performance"></div></div>
+      ${hudMarkup}
       <div id="screens"></div>
     </section>
   </main>
@@ -117,9 +96,8 @@ try { const saved = localStorage.getItem('stealth-mission-v1'); if (saved === 'c
 const planned = () => ({ mission: plannedMission, map: plannedMission ? missionMap(plannedMission) : resolveMap(plannedMap), rules: missionRules(rules, plannedMission) });
 let map = planned().map;
 function updateMapLabels() {
-  $('.mission-card h1').textContent = map.mission?.name ?? map.name;
-  $('.map-stamp').firstChild.textContent = map.id === 'martelli-01' ? 'LAKE / S ↑' : 'N ↑';
-  $('.map-stamp span').textContent = `${map.stamp ?? 'COURTYARD RESIDENCE'} · 1 UNIT = 1 METRE`;
+  $('#mission-name').textContent = map.mission?.name ?? map.name;
+  $('#map-up').textContent = map.id === 'martelli-01' ? 'South, the lake' : 'North';
   const floors = map.levels ?? [{ name: 'Ground floor', elevation: 0 }];
   $('#map-floor').replaceChildren(...floors.map((floor, index) => new Option(floor.name, String(index))));
   $('#map-floor').disabled = floors.length < 2;
@@ -132,9 +110,7 @@ const seeded = plan => {
   const seed = plan.missionSeed || 1 + Math.floor(Math.random() * 999999);
   return { ...plan, missionSeed: plan.guardVariation ? seed : 0, captiveSeed: seed };
 };
-const showSeed = () => { $('.mission-card .eyebrow').textContent = state.missionSeed ? `OPERATION / 01 · SEED ${state.missionSeed}` : 'OPERATION / 01'; };
 let state = createMission(map, seeded(planned().rules), loadout);
-showSeed();
 const graphics = loadGraphics();
 const exposureControl = $('#graphics-exposure');
 const exposureValue = $('#graphics-exposure-value');
@@ -226,34 +202,35 @@ $('#preset').addEventListener('change', event => {
 });
 // Long enough to read the map's description once, then it gets out of the way.
 const briefingSeconds = 15;
-let notice = null;
-// `seconds` of mission time to show the message for; without it, it stays until the next one.
-function message(text, seconds) {
-  notice = seconds ? { text, until: state.elapsed + seconds } : { text };
-  $('#message').textContent = text;
-}
+const hud = createHud($('#hud'));
+const message = (text, seconds) => hud.say(text, seconds);
 const held = new Set();
 const audio = createGunAudio();
 const feelState = createMotion();   // movement feel: acceleration, bob and footsteps (src/player-motion.js)
 function applySettings() {
   document.documentElement.style.setProperty('--hud-user', String(playerSettings.hudScale));
-  document.body.classList.toggle('hud-minimal', playerSettings.minimalHud);
-  $('#crosshair').dataset.style = playerSettings.crosshair;
-  $('#hints').hidden = !playerSettings.showHints;
+  $('#crosshair').dataset.style = playerSettings.crosshair; fitHud();
   scene?.setLook({ sensitivity: playerSettings.sensitivity, invertY: playerSettings.invertY });
   audio.setMaster(playerSettings.masterVolume);
   audio.setVolumes({ effects: playerSettings.effectsVolume, ambience: playerSettings.ambienceVolume });
 }
 function fitHud() {
   const box = $('.viewport').getBoundingClientRect();
-  document.documentElement.style.setProperty('--hud-auto', Math.max(0.8, Math.min(2, Math.min(box.width / 1280, box.height / 720))).toFixed(3));
+  const scale = Math.max(0.8, Math.min(2, Math.min(box.width / 1280, box.height / 720)));
+  document.documentElement.style.setProperty('--hud-auto', scale.toFixed(3));
+  // Side by side, the parts along the bottom need about this much room at their normal size.
+  document.body.classList.toggle('hud-tight', box.width / (scale * playerSettings.hudScale) < 1180);
 }
 new ResizeObserver(fitHud).observe($('.viewport')); fitHud();
-const hint = (label, ...codes) => `<span>${codes.map(code => `<kbd>${keyLabel(code)}</kbd>`).join('')}${label}</span>`;
+// Every key by name, the few a newcomer needs, and the list the "show everything" key brings up.
 function renderHints() {
-  const b = bindings;
-  $('#hints').innerHTML = [hint('Move', b.forward, b.left, b.back, b.right), hint('Inventory', 'Tab'), hint('Interact', b.interact), hint('Kick / push', b.shove), ...(state.mate ? [hint('Teammate', b.mateGo, b.mateFollow)] : []), hint('Run', b.run), hint('Creep', b.creep), hint('Crouch', b.crouch), hint('Jump', b.jump),
-    hint('Fire', 'LMB'), hint('Aim', b.aim), hint('Reload', b.reload), hint('Holster', b.holster), hint('Cover', b.cover), hint('Peek', b.peek), hint('Map', b.map), hint('View', b.view), hint('Pause', b.pause)].join('');
+  const names = Object.fromEntries(Object.entries(bindings).map(([action, code]) => [action, keyLabel(code)])), row = (label, ...keys) => ({ label, keys });
+  const move = [names.forward, names.left, names.back, names.right];
+  hud.setKeys(names, [{ key: move.join(' '), label: 'Move' }, { key: names.interact, label: 'Use' }, { key: 'Tab', label: 'Your kit' }, { key: names.map, label: 'Map' }, { key: names.showHud, label: 'Hold to see everything' }], [
+    row('Move', ...move), row('Run', names.run), row('Creep', names.creep), row('Crouch', names.crouch), row('Jump', names.jump), row('Use', names.interact), row('Kick or push', names.shove), row('Take cover', names.cover), row('Lean out', names.peek),
+    row('Fire', 'Left click'), row('Aim', names.aim, 'Right click'), row('Reload', names.reload), row('Holster', names.holster), row('Night vision', names.nightvision), row('Thermals', names.thermal), row('Detonate', names.detonate),
+    ...(state.mate ? [row('Teammate: go or hold', names.mateGo), row('Teammate: follow', names.mateFollow)] : []), row('Your kit', 'Tab'), row('Map', names.map), row('View from above', names.view), row('Pause', names.pause)]);
+  $('#map-help').textContent = `Everything waits. ${names.map} goes back.`; $('#floor-toggle').textContent = `Next floor (${names.floor})`;
 }
 renderHints(); applySettings();
 let view = 'first', mapOpen = false, mapWasActive = false, firing = false, captureFailed = false, hitUntil = 0, menuVisible = false, aimed = false, scopeZoom = 4;
@@ -273,8 +250,7 @@ function captureMouse() {
 }
 function captureFallback() {
   captureFailed = true;
-  $('#capture-mouse').textContent = 'RMB drag / IJKL to look · Click to retry mouse capture';
-  message('Mouse capture unavailable. Hold right mouse to look, or use IJKL. Left mouse fires; E interacts; Tab opens inventory.');
+  message('The mouse could not be captured. Hold the right button to look around, or use I J K L.', 10);
 }
 $('#capture-mouse').addEventListener('click', () => { if (state.status === 'paused' && !mapOpen) pause(); captureMouse(); });
 canvas.addEventListener('contextmenu', event => event.preventDefault());
@@ -301,9 +277,8 @@ function toggleView() {
   aimed = false;
   view = view === 'first' ? 'overhead' : 'first'; scene?.setView(view);
   if (view === 'overhead') releaseMouse();
-  $('#view-toggle').textContent = `V · ${view === 'first' ? 'First person' : 'Overhead'}`;
   canvas.focus();
-  message(view === 'first' ? 'First person. Click to capture the mouse. IJKL also looks around.' : 'Overhead. Aim with your cursor and hold left mouse to fire.');
+  message(view === 'first' ? '' : 'Seen from above. Aim with the cursor and hold the left button to fire.');
 }
 function toggleMap() {
   if (menuVisible) return;
@@ -315,23 +290,18 @@ function toggleMap() {
   scene?.setMap(mapOpen);
   $('#map-banner').hidden = !mapOpen;
   $('.viewport').classList.toggle('map-open', mapOpen);
-  $('#map-toggle').setAttribute('aria-pressed', String(mapOpen));
   canvas.focus();
-  message(mapOpen ? 'Map open. Simulation paused. Intel rules control guard and route information.' : 'Map closed. Click to capture mouse for first person.');
+  message('');
 }
-$('#view-toggle').addEventListener('click', toggleView);
-$('#map-toggle').addEventListener('click', toggleMap);
 function toggleFloor() {
   if (!map.levels || !scene || menuVisible) return;
   if (view === 'first' && !mapOpen) toggleMap();
-  const name = scene.cycleFloor(); $('#map-floor').value = String(scene.getFloor());
-  message(`Viewing ${name}. F switches floors; M returns to play.`);
+  scene.cycleFloor(); $('#map-floor').value = String(scene.getFloor());
 }
 $('#floor-toggle').addEventListener('click', toggleFloor);
 $('#map-floor').addEventListener('change', event => {
   if (!mapOpen || !scene) return;
   scene.setFloor(Number(event.target.value));
-  message(`Viewing ${event.target.selectedOptions[0].textContent}. F switches floors; M returns to play.`);
 });
 function saveLoadout(next) { loadout = validateLoadout(next); try { localStorage.setItem('stealth-loadout-v1', JSON.stringify(loadout)); } catch { /* Optional persistence. */ } }
 let menuWasActive = false, menuPaused = false;
@@ -354,7 +324,6 @@ const kitMenu = createKitMenu({
   restock: () => restockEquipment(state),
 });
 function openKit() { kitMenu.open(['planning', 'complete', 'captured', 'arrested', 'failed'].includes(state.status) ? 'planning' : 'inventory'); }
-$('#inventory-toggle').addEventListener('click', openKit);
 function toggleAim() {
   if (view !== 'first' || mapOpen || menuVisible || state.status !== 'active' || !weapons[state.inventory.equipped]) return;
   aimed = !aimed;
@@ -377,7 +346,7 @@ function equipSlot(slot) {
   const key = slotOrder[slot - 1];
   if (!key) return;
   const id = equipKitSlot(state, slot);
-  if (id) { aimed = false; firing = false; if (key === 'equipment') message(`${items[id].name} · press ${slot} again for the next piece.`); return; }
+  if (id) { aimed = false; firing = false; return; }
   if (key === 'equipment') message(equipmentCycle.some(item => state.inventory.items[item] > 0) ? 'No other equipment left to take out.' : 'No equipment left. Add some in loadout planning.');
   else message(`${items[key]?.name ?? 'Weapon'} used up or not carried. Restock it from the Tab menu.`);
 }
@@ -438,7 +407,7 @@ function soundFrame(ears, dt) {
 let lastDryFire = 0;
 function shoot(now = performance.now()) {
   if (mapOpen || menuVisible || !scene) return;
-  if (state.inventory.equipped === 'unarmed') return message('Hands empty. H draws your last weapon; Tab opens inventory.');
+  if (state.inventory.equipped === 'unarmed') return message(`Your hands are empty. ${keyLabel(bindings.holster)} draws your weapon.`);
   // A switch must finish before the new item fires or throws (rule "Weapon switch takes time").
   if (!weaponReady(state, rules)) return;
   const aim = scene.aim(state);
@@ -465,7 +434,7 @@ function shoot(now = performance.now()) {
       const last = shot.pellets[0].impacts.at(-1);
       message(`${equippedWeapon(state).name} · ${ammoTypes[state.inventory.weapons[state.inventory.equipped].ammoType].name} · ${walls.size} interior wall(s) hit · final impact: ${last?.material ?? last?.kind ?? 'none'}.${shot.killed ? ' Guard down.' : ''} Tab changes ammo; New deployment restores walls.`);
     }
-  } else if (state.status === 'active' && state.ammo === 0 && !state.reloadUntil) message('Magazine empty. Press R to reload.');
+  }
 }
 let deploying = false;
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
@@ -486,17 +455,18 @@ async function deploy({ again = false } = {}) {
       updateMapLabels();
     }
     progress.stage(1); await nextFrame();
-    held.clear(); state = createMission(map, setup, loadout); showSeed(); resetStats();
+    held.clear(); state = createMission(map, setup, loadout); resetStats();
     timelineHolder.current = createTimeline(); run = startRun(state, map, routeFor(map));
     giveRoute(state, routeFor(map, 'mate')); if (state.mate && !state.mate.points.length) orderMate(state, 'follow'); mateRun = state.mate ? startRun(state, map, state.mate.points, 'mate') : null; mateSaid = null; renderHints();
     mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
-    $('#map-banner').hidden = true; $('#map-toggle').setAttribute('aria-pressed', 'false');
+    $('#map-banner').hidden = true;
     $('.viewport').classList.remove('map-open');
     progress.stage(2);
     for (const start = performance.now(); scene.capturingLight() && performance.now() - start < 4000;) await nextFrame();
     progress.finish(); await new Promise(resolve => setTimeout(resolve, 250));
     state.status = 'active'; screens.hide();
-    message(map.mission ? `${map.mission.name}. ${map.mission.goal}, then reach the green ring.` : state.goals.includes('archive') ? map.description ?? 'Mission live. Click to aim. V changes view; M opens map. Interior partition is breakable.' : missionType({ objective: state.goals[0] }).brief, briefingSeconds);
+    // The HUD opens with the goal; only say what it does not.
+    message(map.mission ? '' : state.goals.includes('archive') ? map.description ?? '' : missionType({ objective: state.goals[0] }).brief, briefingSeconds);
     $('#world').focus();
   } finally { deploying = false; }
 }
@@ -508,18 +478,15 @@ const routeFor = (site, owner) => validateRoute(routes[routeKey(site, owner)], s
 function changeRoute(points, owner = 'player') { routes[routeKey(planned().map, owner)] = { owner, points }; saveRoutes(routes); }
 function watchMate() {
   const { mate } = state, line = mateLine(state);
-  $('#mate-panel').hidden = $('#map-mate').hidden = !mate;
+  $('#map-mate').hidden = !mate;
   if (!mate) return;
-  const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  const key = (action, text) => text ? `${keyLabel(bindings[action])} · ${text}` : '';
-  set('#mate-health', String(Math.ceil(mate.health))); set('#mate-status', line.text); set('#mate-keys', [key('mateGo', line.go), key('mateFollow', line.follow)].filter(Boolean).join('   '));
-  set('#map-mate', `TEAMMATE · ${line.text}${line.go ? ` · ${key('mateGo', line.go)}` : ''}`);
-  $('#mate-panel').dataset.tier = mate.health <= 0 ? 'down' : mate.health <= 35 ? 'critical' : mate.health < 100 ? 'hurt' : 'ok';
+  const text = `Your teammate: ${line.text.toLowerCase()}${line.go ? `. ${keyLabel(bindings.mateGo)}: ${line.go.toLowerCase()}` : ''}`;
+  if ($('#map-mate').textContent !== text) $('#map-mate').textContent = text;
   if (mate.said && mate.said !== mateSaid) { mateSaid = mate.said; message(mate.said.text, 5); }
   if (mateRun) { mateRun.next = mateRun.reached = mate.next; if (state.status === 'active' && mate.health > 0) trackRun(mateRun, mateNow(state)); }
 }
 function drawRouteStatus() {
-  const point = run?.points[run.next], text = !run?.points.length ? '' : point ? `NEXT POINT ${run.next + 1} OF ${run.points.length} · ${routeNotes[point.note].label}` : 'ROUTE FINISHED';
+  const point = run?.points[run.next], text = !run?.points.length ? '' : point ? `Your route: point ${run.next + 1} of ${run.points.length}, ${routeNotes[point.note].label.toLowerCase()}` : 'Your route is finished';
   $('#map-route').hidden = !text; $('#route-skip').hidden = !point;
   if ($('#route-next').textContent !== text) $('#route-next').textContent = text;
 }
@@ -564,16 +531,10 @@ function chooseMission(id) {
   try { localStorage.setItem('stealth-mission-v1', plannedMission ?? 'custom'); } catch { /* Optional storage. */ }
   if (plannedMission) showBriefing(); else showSetup();
 }
-let challengesDrawn = '';
-function drawChallenges() {
-  const list = state.status === 'planning' ? [] : challengeStatus(state), left = (state.challenges?.minutes ?? 0) * 60 - state.elapsed;
-  const html = list.map(item => `<span data-broken="${item.broken}">${item.key.startsWith('time') && !item.broken ? `${formatClock(Math.ceil(left))} left` : item.label}</span>`).join('');
-  if (html !== challengesDrawn) { challengesDrawn = html; $('#challenges').innerHTML = html; }
-}
-function showPause() { screens.pause({ map, elapsed: formatClock(state.elapsed) }); }
+function showPause() { screens.pause({ map, elapsed: formatClock(state.elapsed), seed: state.missionSeed }); }
 function resume() {
   if (state.status !== 'paused' || mapOpen || menuVisible) return;
-  screens.hide(); state.status = 'active'; message('Mission resumed.'); captureMouse();
+  screens.hide(); state.status = 'active'; captureMouse();
 }
 let settingsWasActive = false;
 const settingsMenu = createSettingsMenu({
@@ -593,7 +554,6 @@ Object.assign(screenActions, {
   loadout: () => kitMenu.open('inventory'),
   abort: () => { releaseMouse(); state.status = 'planning'; screens.menu('Mission aborted.'); },
 });
-$('#open-settings').addEventListener('click', () => settingsMenu.open());
 $('#scan').addEventListener('click', () => {
   if (!mapOpen || state.status !== 'paused' || state.scanUntil > state.elapsed) return;
   if (state.budget < 250) return message('Not enough support funds. Change budget and deploy again, or enable free live tracking.');
@@ -663,11 +623,13 @@ window.addEventListener('keydown', event => {
   if (action === 'cover' && state.status === 'active' && !mapOpen) {
     const direction = scene?.aim(state).direction;
     if (direction) state.facing = [direction[0], direction[2]];
-    message(togglePlayerCover(state, map));
+    // The prompt under the crosshair says how cover works; only a refusal needs words.
+    const wasIn = !!state.playerCover, said = togglePlayerCover(state, map);
+    message(!wasIn && !state.playerCover ? said : '');
   }
   if (action === 'peek' && state.status === 'active' && !mapOpen) setPlayerPeek(state, map, true);
-  if (action === 'crouch' && state.status === 'active' && !mapOpen) message(toggleCrouch(state, map));
-  if (action === 'reload' && weaponReady(state, rules) && reload(state)) message('Reloading…');
+  if (action === 'crouch' && state.status === 'active' && !mapOpen) { const before = state.crouched, said = toggleCrouch(state, map); if (state.crouched === before) message(said); }
+  if (action === 'reload' && weaponReady(state, rules)) reload(state);
   if (action === 'aim') toggleAim();
   if (action === 'detonate') detonate();
   if (action?.startsWith('weapon')) equipSlot(Number(action.slice(6)));
@@ -684,13 +646,6 @@ document.addEventListener('visibilitychange', () => {
   resetStats();
   if (document.hidden && state.status === 'active') pause();
 });
-const compassTicks = [];
-for (let degrees = 0; degrees < 360; degrees += 15) {
-  const element = document.createElement('span');
-  element.className = degrees % 90 === 0 ? 'tick cardinal' : 'tick';
-  element.textContent = degrees % 45 === 0 ? compassPoint(degrees) : '·';
-  $('#compass').append(element); compassTicks.push({ degrees, element });
-}
 screens.menu(webglFailed ? '3D rendering is unavailable. This prototype needs a browser with WebGL2 and hardware acceleration enabled.' : '');
 let previous = performance.now(), oldStatus = state.status;
 const clock = createClock();
@@ -767,68 +722,31 @@ function frame(now) {
     }
   }
   if (scene) $('#map-floor').value = String(scene.getFloor());
-  $('#map-kills').textContent = `${state.kills}/${state.guards.length}`;
-  if (state.surrenders) $('#map-kills').textContent += ` · ${state.surrenders} surrendered`;
+  if (mapOpen) {
+    $('#map-kills').textContent = `${state.kills} of ${state.guards.length}${state.surrenders ? `, ${state.surrenders} surrendered` : ''}`;
+    $('#funds').textContent = `$${state.budget.toLocaleString()}`;
+  }
   $('#scope-overlay').hidden = !scoped; $('#scope-zoom').textContent = `${scopeZoom}×`;
   $('#damage-overlay').style.opacity = state.hurtUntil > state.elapsed ? '0.45' : '0';
   $('#flash-overlay').style.opacity = Math.max(0, (state.flashUntil - state.elapsed) / 1.5) * 0.9;
-  $('#health').textContent = Math.ceil(state.health);
-  $('#health-meter').setAttribute('aria-valuenow', String(Math.ceil(state.health)));
-  $('#health-fill').style.width = `${state.health}%`;
-  $('.health-panel').classList.toggle('is-hurt', state.hurtUntil > state.elapsed);
-  $('.health-panel').classList.toggle('is-low', state.health > 25 && state.health <= 50);
-  $('.health-panel').classList.toggle('is-critical', state.health <= 25);
-  $('#health-status').textContent = state.health <= 0 ? 'DOWNED' : state.health <= 25 ? 'CRITICAL · USE A MED KIT' : state.health <= 50 ? 'LOW HEALTH · FIND COVER' : state.health < 100 ? 'INJURED' : 'HEALTHY';
   const equipped = state.inventory.equipped;
-  $('#equipped-name').textContent = (equippedWeapon(state)?.name ?? items[equipped]?.name ?? 'EMPTY HANDS').toUpperCase();
   document.body.classList.toggle('on-screen', !!screens.current() && screens.current() !== 'pause'); document.body.classList.toggle('on-title', screens.current() === 'menu');
-  const hudAlert = alertState(state);
-  $('#alert-pill').textContent = hudAlert.label; $('#alert-pill').dataset.level = String(hudAlert.level);
-  const heading = headingDegrees(state.facing, map.planUpHeading);
-  $('#compass-heading').textContent = `${compassPoint(heading)} ${String(heading).padStart(3, '0')}°`;
-  if (!playerSettings.minimalHud) for (const tick of compassTicks) {
-    const diff = ((tick.degrees - heading + 540) % 360) - 180;
-    tick.element.hidden = Math.abs(diff) > 70; if (!tick.element.hidden) tick.element.style.left = `${50 + diff / 140 * 100}%`;
-  }
-  const target = state.status === 'active' && !mapOpen && !menuVisible ? interactionTarget(state, map) : null;
-  const promptText = interactionPrompt(target && (['captive', 'archive'].includes(target.kind) ? target : target.kind === 'door'
-    ? { kind: 'door', open: state.doors[target.index], locked: state.lockedDoors?.[target.index], broken: state.doorHealth[target.index] <= 0, kickKey: keyLabel(bindings.shove) }
-    : { kind: 'window', broken: state.windowHealth[target.index] <= 0, climbable: map.windows[target.index].climbable })) || (state.status === 'active' && !mapOpen && !menuVisible && !aimed && !state.shoving?.dir ? shovePrompt(shoveTarget(state, map), keyLabel(bindings.shove)) : '');
   if (state.shoveNote && state.shoveNote !== shoveSaid) { shoveSaid = state.shoveNote; message(shoveSaid.text, 3); }
-  $('#interaction-prompt').hidden = !promptText;
-  if ($('#interaction-prompt').textContent !== promptText) $('#interaction-prompt').textContent = promptText;
-  const arrowOpacity = damageArrowOpacity(state);
-  if (arrowOpacity > 0) $('#damage-arrow').style.setProperty('--bearing', `${damageBearing(state.player, state.facing, state.lastHit.from)}deg`);
-  $('#damage-arrow').style.opacity = String(arrowOpacity);
   if (state.status === 'active') {
     observeMission(timelineHolder.current, state, rules);
     const reached = run && followRoute(run, state, map), say = routeNotes[reached?.note]?.say;
     if (say) message(`Point ${run.next}: ${say}`, 6);
   }
   drawRouteStatus(); watchMate();
-  $('#ammo').textContent = equipped === 'unarmed' ? 'H · DRAW WEAPON' : items[equipped] ? `${items[equipped].action} · ${state.inventory.items[equipped]} left` : state.reloadUntil > state.elapsed ? 'RELOADING' : !weaponReady(state, rules) ? 'DRAWING' : rules.unlimitedAmmo ? '∞ / ∞' : `${String(state.ammo).padStart(2, '0')} / ∞`;
-  const detentionText = holdWarning(state, rules);
-  $('#detainment-banner').hidden = !detentionText || mapOpen || menuVisible || state.status !== 'active';
-  $('#detainment-banner').style.setProperty('--hold', String(state.arrestProgress));
-  if ($('#detainment-banner').textContent !== detentionText) $('#detainment-banner').textContent = detentionText;
-  const radioText = state.guardReportUntil > state.elapsed ? state.lastGuardReport : '';
-  $('#guard-radio').hidden = !radioText;
-  if ($('#guard-radio').textContent !== radioText) $('#guard-radio').textContent = radioText;
-  const floorName = map.levels?.reduce((nearest, floor) => Math.abs(floor.elevation - state.playerY) < Math.abs(nearest.elevation - state.playerY) ? floor : nearest).name;
-  $('#gait').textContent = `${gait.toUpperCase()}${gait === 'creep' && state.crouched ? ' · CROUCHED' : ''}${floorName ? ` · ${floorName.toUpperCase()}` : ''}`;
-  const cover=state.playerCover;
-  $('#cover-status').hidden=!cover||mapOpen||menuVisible;
-  const coverText=cover?.peeking?'PEEKING · Release X to duck back':cover?.blocked?'NO CLEAR PEEK · Move closer to an edge · Q / WASD leaves cover':`IN ${cover?.concealment?'CONCEALMENT':'COVER'} · Hold X to pop out · Q / WASD leaves cover`;
-  if($('#cover-status').textContent!==coverText) $('#cover-status').textContent=coverText;
+  const busy = state.status !== 'active' || mapOpen || menuVisible;
+  hud.capture(!screens.current() && view === 'first' && !captureFailed && !mapOpen && !menuVisible && !scoped && ['active', 'paused'].includes(state.status) && document.pointerLockElement !== canvas, { key: 'Click', label: 'to aim' });
+  hud.draw({
+    state, rules, map, settings: playerSettings, first: view === 'first', busy, mapOpen, aimed, hold: !busy && held.has(bindings.showHud), gait,
+    floor: map.levels?.reduce((nearest, floor) => Math.abs(floor.elevation - state.playerY) < Math.abs(nearest.elevation - state.playerY) ? floor : nearest).name,
+  }, dt);
   // Aiming down the sights uses the gun's own sights, so the crosshair steps aside.
   $('#crosshair').hidden = view !== 'first' || mapOpen || menuVisible || scoped || (aimed && exposed && !!weapons[equipped] && equipped !== 'minigun') || state.status !== 'active';
   $('#hit-marker').hidden = now > hitUntil;
-  $('#capture-mouse').hidden = !!screens.current() || view !== 'first' || mapOpen || menuVisible || scoped || !['active', 'paused'].includes(state.status) || document.pointerLockElement === canvas;
-  const exposure = Math.max(0, ...state.guards.map(g => g.suspicion));
-  $('#exposure').style.width = `${exposure * 100}%`;
-  $('#exposure').style.background = exposure > 0.6 ? '#f18c76' : '#b8d4a0';
-  $('#funds').textContent = `$${state.budget.toLocaleString()}`;
-  $('#vision-status').textContent=`${(state.timeOfDay??'day').toUpperCase()} · ${state.inventory.vision==='nightvision'?'NIGHT VISION':state.inventory.vision==='thermal'?'THERMAL':'NORMAL'}`;
   $('#cut-power').disabled=!mapOpen||state.powerOn===false;
   $('#cut-power').textContent=state.powerOn===false?'Building power cut':'Cut building power';
   $('#power-status').textContent=state.powerOn===false?'Electricity off. Daylight and battery-powered optics remain.':'Building electricity on. Cutting it lasts until the next deployment.';
@@ -836,12 +754,6 @@ function frame(now) {
   $('#scan').disabled = !mapOpen || state.status !== 'paused' || state.budget < 250 || pulseRemaining > 0;
   const scanStatus = pulseRemaining ? `Tracking guards · ${pulseRemaining}s remaining. Timer pauses with the map.` : state.budget < 250 ? 'Not enough support funds ($250 required).' : 'Reveal guards on every floor for 10 mission seconds.';
   if ($('#scan-status').textContent !== scanStatus) $('#scan-status').textContent = scanStatus;
-  if (notice?.until && !noticeText(notice, state.elapsed)) { notice = null; $('#message').textContent = ''; }
-  $('#clock').textContent = formatClock(state.elapsed);
-  $('#phase').textContent = state.status.toUpperCase();
-  const objectiveText = goalText(state, map);
-  $('#objective').textContent = objectiveText; $('#objective-card').textContent = objectiveText;
-  drawChallenges();
   if (state.status !== oldStatus) {
     if (['captured', 'arrested', 'failed', 'complete'].includes(state.status)) {
       const success = state.status === 'complete';

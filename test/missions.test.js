@@ -96,9 +96,9 @@ test('the thing to take has its own name everywhere it is mentioned', () => {
   const id = ids.find(key => missions[key].rules.objective === 'archive'), { map, state } = start(id);
   assert.match(goalText(state, map), /ledger/i);
   state.guards = []; state.player = [...map.objective.position]; state.playerY = map.objective.elevation;
-  assert.equal(interactionPrompt(interactionTarget(state, map)), 'E · Take the ledger');
+  assert.deepEqual(interactionPrompt(interactionTarget(state, map)), [{ key: 'E', label: 'Take the ledger' }]);
   assert.match(interact(state, map), /^Ledger secured/); assert.match(goalText(state, map), /^Ledger secured/);
   const plain = resolveMap('courtyard'), other = createMission(plain, defaults); other.status = 'active'; other.player = [...plain.objective.position];
-  assert.equal(interactionPrompt(interactionTarget(other, plain)), 'E · Take the archive');
+  assert.deepEqual(interactionPrompt(interactionTarget(other, plain)), [{ key: 'E', label: 'Take the archive' }]);
   assert.match(interact(other, plain), /^Archive secured/);
 });

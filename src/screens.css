@@ -21,7 +21,7 @@
 .screen select:disabled { opacity: 0.5; }
 
 /* Title: the house itself, with the words on its dark side. The game's own top bar steps aside. */
-.on-screen .topbar { visibility: hidden; } body:is(.on-screen, :has(dialog[open])) { overflow: hidden; } body.on-title main { height: 100dvh; margin-top: -80px; }
+body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
 .screen[data-screen=menu] { place-items: center start; background: linear-gradient(90deg, #120e0af2 0, #120e0acc 30%, #120e0a4d 62%, #120e0a1a); color: #f3ece0; }
 .title-card { width: min(400px, 88vw); margin-left: clamp(0px, 7vw, 130px); } .title-card p { font-size: 1.05rem; color: #cbbfae; } .title-card .title-mark { margin: 0; font-size: 1rem; }
 .title-line { font-size: clamp(2.8rem, 6vw, 5.4rem) !important; line-height: 1; margin: 0.2rem 0 0.8rem -0.04em !important; } .title-card .title-note { color: #ffd08a; }

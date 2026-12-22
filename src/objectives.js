@@ -60,6 +60,15 @@ export function goalText(state, map) {
   return goals.includes('clear') ? 'Building clear. Return to extraction.' : `${itemName(state)} secured. Return to extraction.`;
 }
 
+// Where the next goal is, for the mark on the compass: { position, elevation }, or null when
+// finding it is the job (a captive's room, the last guards).
+export function goalPoint(state, map) {
+  const goals = state.goals ?? ['archive'], next = goals.find(goal => !done[goal](state));
+  if (next) return next === 'archive' ? map.objective ?? null : null;
+  if (goals.includes('rescue') && state.captive?.status === 'waiting') return { position: state.captive.position, elevation: state.captive.elevation ?? 0 };
+  return map.extraction ?? null;
+}
+
 // The one thing E would act on now: { kind: 'captive' | 'archive' | 'door' | 'window', … } or null.
 // The on-screen prompt and the key both use this, so they always agree.
 export function interactionTarget(state, map) {

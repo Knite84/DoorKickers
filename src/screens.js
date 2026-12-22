@@ -141,8 +141,8 @@ export function createScreens(root, callbacks) {
       draw();
     },
 
-    pause({ map, elapsed }) {
-      mount('pause', `<div class="screen-card narrow"><h2>Paused</h2><p>${esc(map.mission?.name ?? map.name)} · ${elapsed}</p>
+    pause({ map, elapsed, seed }) {
+      mount('pause', `<div class="screen-card narrow"><h2>Paused</h2><p>${esc(map.mission?.name ?? map.name)} · ${elapsed}${seed ? `<br>Seed ${esc(seed)}` : ''}</p>
         <div class="screen-actions"><button class="primary" data-action="resume" data-autofocus>Resume</button><button class="secondary" data-action="loadout">Your kit</button><button class="secondary" data-action="settings">Settings</button><button class="secondary" data-action="abort">Abort mission</button></div></div>`, { light: true });
     },
 

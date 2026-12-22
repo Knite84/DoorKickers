@@ -266,7 +266,15 @@ The evidence below describes the game before this change.
 - **Armoury** (`src/kit-stats.js`): the guns of one kind, the chosen one turning (drag it, or use the arrow keys), and six bars against the gun carried now. A full bar is the best gun of the kinds being compared. The hits and "Goes through" figures call the same functions as a shot in play.
 - **Screens** (`src/screens.js`, `src/screens.css`): title over the house, missions as sheets with their own floor plans, custom mission settings on their own screen, briefing, debrief, pause and settings to match.
 - **Measured:** nothing scrolls and no text is under 12 px on the loadout, missions, custom mission or briefing screens, at 1280x720, 1600x900 and 1920x1080. The loadout showed 14% of its list before. It opens in about 60 ms the first time.
-- **Left:** step 1 (the HUD) and step 6 (the name). The goggles have simple new models (`src/worn-models.js`), seen only on the bench. Phone-sized windows stack the panels but were not looked at.
+- **Left:** step 6 (the name). The goggles have simple new models (`src/worn-models.js`), seen only on the bench. Phone-sized windows stack the panels but were not looked at.
+
+**◐ Step 1 built 2026-12-22, awaiting owner check.** The owner chose a HUD that is quiet until something matters, with a strip of the kit when you switch.
+
+- **What shows** (`watchHud`, `src/hud-model.js`): health when it changes or is at half; ammunition when you fire, reload or are down to a third; the goal and compass when the goal changes; the kit strip when you switch or use something up. Holding ` shows all of it with every key.
+- **Being noticed:** marks round the crosshair point at a guard who can see you and fill as they become sure. A mark stays where they last saw you from and fades, so it never tracks anyone through a wall. This tells more than the old exposure bar, which had no direction. So does the goal on the compass. Each has a switch in Settings; a captive's room and the last guards are never marked.
+- **One place for prompts,** under the crosshair, using the keys you bound (some used to say E or Q whatever you had chosen).
+- **Measured** at 1280x720, 1600x900 and 1920x1080: 22% of the screen covered in a calm moment before, under 2% now, most of it the key hints that leave after the first minute. No text under 12 px (48 pieces before), nothing overlapping, about 0.1 ms a frame.
+- **Not seen:** a long real mission, a real gunfight, phone-sized windows.
 
 ## 7. Guard behaviour
 

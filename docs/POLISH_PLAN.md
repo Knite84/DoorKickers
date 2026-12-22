@@ -107,8 +107,8 @@ These are traps that have already cost time. Follow them on every rendering chan
 | 6.3 | Movement feel | ◐ | Built 2026-11-12; owner to feel it in play. Mantling stays out, as a separate proposal | Sonnet (mantling: Opus) |
 | 6.4 | Sound | ◐ | Stages A, B and C built 2026-11-12; owner to listen and tune. Not heard by Claude: any of it. Not tried in play: a real firefight, guards behind walls reacting to suppressed shots | Sonnet for tuning |
 | 6.5 | Destructible furniture | ◐ | Built 2026-11-12, awaiting owner check and tuning. See the **Built** note in the step. Not seen in play: the real firefight feel, frame time | Sonnet |
-| 7.1 | Interface foundation | ◐ | Not proposed first, by the owner's instruction to build 7.2 to 7.4. Only tokens and a window-relative scale exist (`src/ui.css`); the older `style.css` still carries the map banner and kit menu | Opus to propose |
-| 7.2 | In-mission HUD | ◐ | Owner look at the HUD at several window sizes; damage arrow and window-climb prompt not seen in play; minimal mode and HUD scale not seen | Sonnet |
+| 7.1 | Interface foundation | ◐ | Not proposed first, by the owner's instruction to build 7.2 to 7.4. Tokens and a window-relative scale (`src/ui.css`) | Opus to propose |
+| 7.2 | In-mission HUD | ◐ | Rebuilt 2026-12-22 (improvement plan, effort 6, step 1), awaiting owner check. Window-climb prompt not seen in play | Sonnet |
 | 7.3 | Settings screen | ◐ | Mouse sensitivity, invert and master volume not tried in play; rebound keys not played with (slots 6 to 8 and wheel switching added 2026-11-12, tried in play) | Sonnet |
 | 7.4 | Loading, briefing, planning and debrief screens | ◐ | All rebuilt 2026-12-22 (improvement plan, effort 6), awaiting owner check. Debrief not seen at the end of a real mission | Sonnet |
 | 8 | Compound-assault game loop (design questions) | ☐ | Owner decisions | Opus, with the owner |
@@ -772,6 +772,8 @@ Start from: `src/style.css`, the HUD markup built in `src/main.js`, and the dial
 - Propose with a static mock of the HUD and one menu before converting anything.
 
 ### 7.2 In-mission HUD
+
+**Rebuilt 2026-12-22;** see step 1 of effort 6 in [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md). What follows describes the version before it.
 
 **Built (2026-11-12, with 7.3 and 7.4).** The HUD markup is rebuilt in `src/main.js` and styled in the new `src/ui.css`. Pure rules live in `src/hud-model.js` (tested in `test/hud-model.test.js`).
 - Compass strip and heading readout, objective line, guard alert state (undetected, suspicious, searching, hunted), compact health with status and stance, weapon and ammo, vision and funds, door and window prompts from `nearbyInteraction`, a damage arrow, and the existing radio line.

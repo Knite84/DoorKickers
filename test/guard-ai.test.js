@@ -105,3 +105,10 @@ test('guards adapt routes to new breaches and use lodge stairs to reach another 
   advance(upstairs, lodge, 11);
   assert.ok(climber.elevation > 3, JSON.stringify({ position: climber.position, y: climber.elevation, mode: climber.mode, target: climber.target, route: climber.route?.slice(0, 3) })); assert.ok(climber.position[0] > -9);
 });
+
+test('a guard says whether they can see you, for the marks on the HUD', () => {
+  const state = ready(); state.guards[0].position = [0, 0]; state.guards[0].heading = 0;
+  tick(state); assert.equal(state.guards[0].seesPlayer, true);
+  state.guards[0].heading = Math.PI; state.guards[0].target = null; state.guards[0].mode = 'patrol'; state.player = [3, 0];
+  state.guards[0].stunnedUntil = state.elapsed + 5; tick(state); assert.equal(state.guards[0].seesPlayer, false, 'not while stunned');
+});
