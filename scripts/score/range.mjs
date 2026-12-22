@@ -59,11 +59,11 @@ export function lethality() {
 }
 
 // Obstacles 3 m in front of the guard, and the share of a round's open-air damage that still arrives.
-const furniture = kind => ({ props: [{ kind, position: [0, 3], size: [1.2, 0.6] }] });
+const furniture = (kind, size = [1.2, 0.6]) => ({ props: [{ kind, position: [0, 3], size }] });
 const wall = destructible => ({ walls: [{ center: [0, 3], size: [4, 0.2], destructible }] });
 export const obstacles = {
   'drywall wall': wall(true), 'masonry wall': wall(false), nightstand: furniture('nightstand'), desk: furniture('desk'),
-  bookcase: furniture('bookcase'), sofa: furniture('sofa'), fridge: furniture('fridge'), 'washing machine': furniture('laundryMachine'),
+  bookcase: furniture('bookcase', [0.8, 0.3]), sofa: furniture('sofa'), fridge: furniture('fridge'), 'washing machine': furniture('laundryMachine'),
 };
 export const testRounds = {
   '9mm': { id: 'pistol', model: 'glock19' }, '5.56': { id: 'rifle', model: 'm4urgi' }, '.338': { id: 'sniper', model: 'mrad338' },

@@ -208,3 +208,15 @@ Run a new test once without the fix. Three of the tests written here passed with
 "Stuck" must mean "not getting nearer", not "not moving". Somebody pacing up and down a slope, or hiding again and again, moves all the time, and the mission waits for ever. Whatever a mission waits for needs its own check that it always ends: play it many times and stop at every place in the exit.
 
 An order that can be called off must be marked done when it happens, not when it is given.
+
+### Physics
+
+Changing how far a frame moves the mission changes nothing on screen, so prove it by playing the same moves at 30, 60 and 144 frames a second and comparing everything at the end.
+
+When things can move that never moved before, look for every place that reads the original. Here 12 files read `map.props` directly; all now go through `propsOf` and `propAt` in `src/world.js`.
+
+Anything a player can use to block a way needs an answer from the people it blocks, or the mission can wait for ever. Time them by whether the person gets anywhere, not by whether the obstacle moves: a jammed chair can jiggle for ever.
+
+When a thing is both drawn and simulated, decide which one gives way before they can disagree. Doors stopped against people on screen while the game already counted them as open.
+
+Tests of the simulation never load `src/scene.js`. A missing import there passed all 550 tests and stopped the game from starting, so open the game after every change to it.

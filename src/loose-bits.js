@@ -2,14 +2,16 @@
 // chunks that bounce off the house and come to rest. Pure functions, so they run
 // in Node tests; src/scene-effects.js draws them.
 //
-// Bits are drawn only. They read the mission state (wall pieces, doors, glass,
-// furniture) but never change it, and nothing in the game reacts to them.
+// Bits read the mission state (wall pieces, doors, glass, furniture) but never change it,
+// and nothing in the game reacts to them. Thrown grenades (src/equipment.js) borrow the
+// same bouncing, with their own `bounce`, `friction`, `rollDrag` and `gravity`.
 // Contacts use the same solids the ragdolls collide with (src/npc-body.js).
 //
 // A bit is { position: [x, y, z], velocity: [x, y, z], radius, resting, still }.
 // Every tuning number is in `looseBits`.
 import { piecesInArea } from './spatial.js';
-import { doorCenter, doorSize, windowCenter, windowSize, activeProps, propHeight, elevation } from './world.js';
+import { doorCenter, doorSize, windowCenter, windowSize, activeProps } from './world.js';
+import { makeup } from './furniture-makeup.js';
 import { rayBox } from './destruction.js';
 import { boxFaces } from './impacts.js';
 
@@ -28,7 +30,7 @@ export const looseBits = {
 
 // The solids near a group of bits, gathered once a frame: wall, floor and stair
 // pieces, closed doors, intact glass and standing furniture.
-export function gatherSolids(state, map, low, high) {
+export function gatherSolids(state, map, low, high, { glass = true } = {}) {
   const r = looseBits.reach, lo = low.map(v => v - r), hi = high.map(v => v + r);
   const near = (center, size) => [0, 1, 2].every(a => center[a] + size[a] / 2 >= lo[a] && center[a] - size[a] / 2 <= hi[a]);
   const solids = [];
@@ -36,10 +38,11 @@ export function gatherSolids(state, map, low, high) {
     if (piece.hp > 0 && !piece.open && near(piece.center, piece.size)) solids.push({ center: piece.center, size: piece.size });
   }
   map.doors.forEach((door, i) => { if (!state.doors[i]) { const center = doorCenter(door), size = doorSize(door); if (near(center, size)) solids.push({ center, size }); } });
-  (map.windows ?? []).forEach((w, i) => { if (state.windowHealth?.[i] > 0) { const center = windowCenter(w), size = windowSize(w); if (near(center, size)) solids.push({ center, size }); } });
+  if (glass) (map.windows ?? []).forEach((w, i) => { if (state.windowHealth?.[i] > 0) { const center = windowCenter(w), size = windowSize(w); if (near(center, size)) solids.push({ center, size }); } });
   for (const prop of activeProps(state, map)) {
-    const height = propHeight(prop), center = [prop.position[0], elevation(prop) + height / 2, prop.position[1]], size = [prop.size[0], height, prop.size[1]];
-    if (near(center, size)) solids.push({ center, size });
+    // The parts it is drawn from, so things roll under a table and land on a shelf.
+    if (Math.abs(prop.position[0] - (lo[0] + hi[0]) / 2) > (hi[0] - lo[0]) / 2 + prop.size[0] || Math.abs(prop.position[1] - (lo[2] + hi[2]) / 2) > (hi[2] - lo[2]) / 2 + prop.size[1]) continue;
+    for (const part of makeup(prop)) if (near(part.center, part.size)) solids.push(part);
   }
   return solids;
 }
@@ -51,7 +54,9 @@ export function gatherSolids(state, map, low, high) {
 export function stepBit(bit, solids, dt) {
   if (bit.resting) return null;
   let landing = null, left = dt;
-  bit.velocity[1] -= looseBits.gravity * dt;
+  const { gravity = looseBits.gravity, bounce = looseBits.bounce, friction = looseBits.friction, rollDrag = looseBits.rollDrag } = bit;
+  bit.struck = 0;
+  bit.velocity[1] -= gravity * dt;
   for (let pass = 0; pass < 3 && left > 1e-6; pass++) {
     const speed = Math.hypot(...bit.velocity);
     if (speed < 1e-6) break;
@@ -67,8 +72,8 @@ export function stepBit(bit, solids, dt) {
       if (!first || faces.entry.distance < first.distance) first = faces.entry;
     }
     // The open ground outside is a floor at height 0.
-    const groundTime = bit.velocity[1] < 0 ? (bit.position[1] - bit.radius) / -bit.velocity[1] : Infinity;
-    if (groundTime >= 0 && groundTime < left && (!first || groundTime * speed < first.distance)) first = { distance: groundTime * speed, normal: [0, 1, 0], point: bit.position.map((v, i) => v + bit.velocity[i] * groundTime) };
+    const groundTime = bit.velocity[1] < 0 ? Math.max(0, (bit.position[1] - bit.radius) / -bit.velocity[1]) : Infinity;
+    if (groundTime < left && (!first || groundTime * speed < first.distance)) first = { distance: groundTime * speed, normal: [0, 1, 0], point: bit.position.map((v, i) => v + bit.velocity[i] * groundTime) };
     if (!first) { for (let i = 0; i < 3; i++) bit.position[i] += bit.velocity[i] * left; break; }
     const t = first.distance / speed;
     for (let i = 0; i < 3; i++) bit.position[i] += bit.velocity[i] * t - first.normal[i] * 1e-4;
@@ -76,9 +81,12 @@ export function stepBit(bit, solids, dt) {
     // Bounce: keep part of the speed into the surface, lose some sliding speed on floors.
     const n = first.normal, into = bit.velocity[0] * n[0] + bit.velocity[1] * n[1] + bit.velocity[2] * n[2];
     if (into < 0) {
-      for (let i = 0; i < 3; i++) bit.velocity[i] -= (1 + looseBits.bounce) * into * n[i];
+      bit.struck = Math.max(bit.struck, -into);
+      for (let i = 0; i < 3; i++) bit.velocity[i] -= (1 + bounce) * into * n[i];
       if (n[1] > 0.7) {
-        bit.velocity[0] *= 1 - looseBits.friction; bit.velocity[2] *= 1 - looseBits.friction;
+        // A thing that rolls loses speed only as hard as it lands; bits scrape every time.
+        const loss = friction * (bit.rolls ? Math.min(1, -into) : 1);
+        bit.velocity[0] *= 1 - loss; bit.velocity[2] *= 1 - loss;
         if (-into > 0.8 && !landing) landing = { position: [...bit.position], speed: -into };
       }
     }
@@ -87,7 +95,7 @@ export function stepBit(bit, solids, dt) {
   // Sliding along a floor slows down, and a slow bit on a floor comes to rest.
   const speed = Math.hypot(...bit.velocity);
   if (bit.support) {
-    const drag = Math.max(0, 1 - looseBits.rollDrag * dt);
+    const drag = Math.max(0, 1 - rollDrag * dt);
     bit.velocity[0] *= drag; bit.velocity[2] *= drag;
     if (Math.abs(bit.velocity[1]) < 0.5 && speed < looseBits.sleepSpeed * 4) bit.velocity[1] = Math.min(0, bit.velocity[1]);
   }

@@ -2,11 +2,26 @@ import { damageWall, rayBox, removeUnsupportedPieces } from './destruction.js';
 import { items, weapons } from './kit.js';
 import { alertGuards, damageCaptive, damageGuard, damageMate, damagePlayer, segmentClear, shatterWindow } from './combat.js';
 import { damageDoor } from './doors.js';
-import { doorCenter, doorSize, elevation, playerEye, windowCenter, windowSize, propBox, decorBox } from './world.js';
+import { doorCenter, doorSize, elevation, bodyHeight, playerEye, windowCenter, windowSize, propBox, propsOf, decorBox } from './world.js';
 import { damageProp, damageDecor } from './furniture-damage.js';
 import { pushProp } from './furniture-tip.js';
 import { durability } from './furniture.js';
-import { hitGuard, guardPose } from './npc-body.js';
+import { hitGuard, guardPose, pushBody } from './npc-body.js';
+import { openDoor } from './door-motion.js';
+import { crossing } from './furniture-makeup.js';
+import { keptDamage } from './materials.js';
+import { gatherSolids, stepBit } from './loose-bits.js';
+
+// How thrown things fly and bounce, and what a blast does to furniture and bodies.
+export const thrown = {
+  radius: 0.06, gravity: 9, bounce: 0.42, friction: 0.28, rollDrag: 1.1,
+  fuse: { grenade: 2.2, flashbang: 1.5, molotov: 4 },
+};
+export const blastTuning = {
+  budget: 6,       // what furniture has to stop (src/materials.js), like a rifle round
+  around: 0.25,    // the share of a blast that comes round whatever is in the way
+  fling: 4,        // m/s given to a body right beside it
+};
 
 function nearbyHit(state, map, origin, direction, reach, blockProps = false) {
   let hit = null, closest = reach;
@@ -45,25 +60,36 @@ function breakWindowsAlongPath(state, map, origin, next) {
     shatterWindow(state, map, hit.index);
   }
 }
+// The share of a blast at `from` that furniture lets through to someone `height` tall at `target`.
+function shielding(state, map, from, target, base, height) {
+  let through = 0;
+  for (const part of [0.2, 0.5, 0.85]) {
+    const to = [target[0], base + height * part, target[1]], length = Math.hypot(...to.map((v, i) => v - from[i])) || 1, direction = to.map((v, i) => (v - from[i]) / length);
+    let cost = 0;
+    propsOf(state, map).forEach((prop, index) => { if (propBox(state, map, index)) cost += crossing(prop, from, direction, length)?.cost ?? 0; });
+    through += Math.max(blastTuning.around, keptDamage(blastTuning.budget, cost)) / 3;
+  }
+  return through;
+}
 function blast(state, map, rules, position, radius = 3, power = 120, heading, innerRadius = 0) {
-  const within = (target, base = 0) => {
+  const within = (target, base = 0, height = 1.8, feet = base) => {
     const dx = target[0] - position[0], dz = target[1] - position[2];
     const d = Math.hypot(dx, dz, base + 1 - position[1]);
     if (d > radius) return 0;
     if (heading !== undefined && d > 0.1 && Math.cos(Math.atan2(dz, dx) - heading) < 0.5) return 0;
     if (!segmentClear(state, map, position, [target[0], base + 1, target[1]], -1, { glass: false })) return 0;
-    return innerRadius > 0 ? Math.max(0, 1 - Math.max(0, d - innerRadius) / (radius - innerRadius)) : Math.max(0.25, 1 - d / radius);
+    return (innerRadius > 0 ? Math.max(0, 1 - Math.max(0, d - innerRadius) / (radius - innerRadius)) : Math.max(0.25, 1 - d / radius)) * shielding(state, map, position, target, feet, height);
   };
   // Resolve exposure against the cover present when the blast starts. A wall or
   // closed door can absorb this blast even when that same blast breaks it.
   const guardExposure = state.guards.map(guard => {
     const torso = guardPose(guard).chest;
-    return within([torso[0], torso[2]], torso[1] - 1);
+    return within([torso[0], torso[2]], torso[1] - 1, guard.ragdoll ? 0.4 : 1.8, elevation(guard));
   });
   const captiveExposure = state.captive ? within(state.captive.position, state.captive.elevation) : 0;
   const mateExposure = state.mate ? within(state.mate.position, state.mate.elevation) : 0;
   const exposed=playerEye(state);
-  const playerExposure = Math.max(within(state.player, state.playerY ?? 0),within([exposed[0],exposed[2]],exposed[1]-1));
+  const playerExposure = Math.max(within(state.player, state.playerY ?? 0, bodyHeight(state)),within([exposed[0],exposed[2]],exposed[1]-1, bodyHeight(state), state.playerY ?? 0));
   if (rules.destructibleWalls) for (const piece of state.wallPieces) {
     const d = Math.hypot(...piece.center.map((v, axis) => Math.max(0, Math.abs(v - position[axis]) - piece.size[axis] / 2)));
     if (piece.hp > 0 && Number.isFinite(piece.hp) && d < radius * 0.6) piece.hp = Math.max(0, piece.hp - power / 8 * rules.blastDamage * (1 - d / (radius * 0.75)));
@@ -102,6 +128,9 @@ function blast(state, map, rules, position, radius = 3, power = 120, heading, in
   if (captiveExposure) damageCaptive(state, captiveExposure * power * rules.blastDamage);
   if (mateExposure) damageMate(state, mateExposure * power * rules.blastDamage);
   if (rules.friendlyFire) damagePlayer(state, rules, playerExposure * power * rules.blastDamage);
+  // It throws the fallen, whether or not it was what felled them.
+  const fling = (person, exposure) => { if (person?.ragdoll && exposure) pushBody(person, position, exposure * blastTuning.fling); };
+  state.guards.forEach((guard, index) => fling(guard, guardExposure[index])); fling(state.captive, captiveExposure); fling(state.mate, mateExposure);
   alertGuards(state, rules, position, 24, map); event(state, 'blast', position, { radius });
 }
 export function detonateCharges(state, map, rules) {
@@ -156,8 +185,8 @@ export function useEquipment(state, map, rules, origin, rawDirection) {
     const hit = nearbyHit(state, map, origin, direction, 2.5);
     if (hit?.kind !== 'door') return 'Aim at a closed door within reach.';
     if (!state.lockedDoors[hit.object]) return 'This door is already unlocked. E opens it.';
-    state.lockedDoors[hit.object] = false; state.doors[hit.object] = true; state.nextUse = state.elapsed + 2;
-    return 'Lock opened quietly. Door picking gun kept.';
+    state.lockedDoors[hit.object] = false; state.nextUse = state.elapsed + 2;
+    return openDoor(state, map, hit.object, state.player, 0.6) ? 'Lock opened quietly. Door picking gun kept.' : 'Unlocked, but something heavy is behind the door.';
   }
   if (id === 'knife') {
     const hit = nearbyHit(state, map, origin, direction, 1.6);
@@ -202,7 +231,7 @@ export function useEquipment(state, map, rules, origin, rawDirection) {
     state.inventory.items[id]--; state.nextUse = state.elapsed + 0.6;
     return 'Claymore placed, facing your aim. Arms in one second.';
   }
-  state.projectiles.push({ type: id, position: [...origin], velocity: [direction[0] * 9, direction[1] * 9 + 3, direction[2] * 9], expires: state.elapsed + (id === 'molotov' ? 4 : 1.5), settled: false });
+  state.projectiles.push({ type: id, position: [...origin], velocity: [direction[0] * 9, direction[1] * 9 + 3, direction[2] * 9], expires: state.elapsed + thrown.fuse[id], settled: false });
   state.inventory.items[id]--; state.nextUse = state.elapsed + 0.7;
   return `${item.name} thrown.`;
 }
@@ -210,18 +239,18 @@ export function stepEquipment(state, map, rules, delta) {
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const projectile = state.projectiles[i];
     if (!projectile.settled) {
-      projectile.velocity[1] -= delta * 9;
-      const next = projectile.position.map((v, axis) => v + projectile.velocity[axis] * delta);
-      breakWindowsAlongPath(state, map, projectile.position, next);
-      if (!segmentClear(state, map, projectile.position, next)) {
-        projectile.velocity[0] = 0; projectile.velocity[2] = 0;
-        const vertical = [projectile.position[0], next[1], projectile.position[2]];
-        if (segmentClear(state, map, projectile.position, vertical)) projectile.position = vertical;
-        else if (projectile.velocity[1] < 0) { projectile.settled = true; projectile.velocity[1] = 0; }
+      for (const key of ['radius', 'gravity', 'bounce', 'friction', 'rollDrag']) projectile[key] ??= thrown[key];
+      projectile.rolls = true;
+      // Glass breaks and lets it through; everything else it bounces off.
+      const from = projectile.position, next = from.map((v, axis) => v + (projectile.velocity[axis] - (axis === 1 ? delta * projectile.gravity : 0)) * delta);
+      breakWindowsAlongPath(state, map, from, next);
+      const low = from.map((v, axis) => Math.min(v, next[axis])), high = from.map((v, axis) => Math.max(v, next[axis]));
+      stepBit(projectile, gatherSolids(state, map, low, high, { glass: false }), delta);
+      projectile.settled = !!projectile.resting;
+      if (projectile.struck > 1) {
         if (projectile.type === 'molotov') projectile.expires = state.elapsed;
+        else event(state, 'bounce', projectile.position, { speed: projectile.struck });
       }
-      else { projectile.position = next; }
-      if (projectile.position[1] <= 0.15) { projectile.position[1] = 0.15; projectile.settled = true; }
     }
     if (projectile.type === 'molotov' && projectile.settled) projectile.expires = state.elapsed;
     if (state.elapsed < projectile.expires) continue;

@@ -224,6 +224,9 @@ export const effectSounds = {
   firePop: { reach: 8, layers: [{ noise: 'highpass', freq: 2200, gain: 0.35, decay: 0.008 }] },
   // A chair or stool knocked over: a wooden clatter and a thud.
   chairTip: { reach: 8, layers: [{ tone: 'triangle', from: 190, to: 120, gain: 0.5, decay: 0.07 }, { noise: 'bandpass', freq: 900, q: 1, gain: 0.4, decay: 0.03, count: 3, spread: 0.3, delay: 0.05 }, { tone: 'sine', from: 95, to: 60, gain: 0.5, decay: 0.1, delay: 0.3 }] },
+  doorKick: { reach: 14, layers: [{ tone: 'sine', from: 110, to: 45, gain: 0.9, decay: 0.12 }, { noise: 'lowpass', freq: 1100, gain: 0.8, decay: 0.07 }, { noise: 'highpass', freq: 2200, gain: 0.3, decay: 0.03 }] },
+  furnitureSlide: { reach: 8, layers: [{ noise: 'bandpass', freq: 420, q: 2, gain: 0.4, decay: 0.16 }, { tone: 'sawtooth', from: 95, to: 80, gain: 0.08, decay: 0.2 }] },
+  grenadeBounce: { reach: 8, layers: [{ tone: 'triangle', from: 900, to: 620, gain: 0.4, decay: 0.03 }, { noise: 'bandpass', freq: 1500, q: 1.5, gain: 0.5, decay: 0.02 }] },
   meleeHit: { reach: 7, layers: [{ noise: 'lowpass', freq: 700, gain: 0.7, decay: 0.06 }, { tone: 'sine', from: 120, to: 70, gain: 0.4, decay: 0.06 }] },
 };
 // Ears ringing after a flashbang: a high tone and the rest of the mix dulled for this long.
@@ -234,7 +237,7 @@ export const fireSound = { roar: { freq: 450, gain: 0.35 }, pops: 10, reach: 10 
 // Which recipe each simulation event plays.
 export const eventSounds = {
   'door-break': 'doorBreak', 'glass-break': 'glassBreak', blast: 'blast', flash: 'flashbang', fire: 'fireIgnite', strike: 'meleeHit',
-  'guard-reload': 'guardReload', 'guard-jam': 'guardJam', 'furniture-tip': 'chairTip',
+  'guard-reload': 'guardReload', 'guard-jam': 'guardJam', 'furniture-tip': 'chairTip', bounce: 'grenadeBounce', 'door-kick': 'doorKick', 'furniture-slide': 'furnitureSlide',
 };
 
 // The surface a bit lands on: hard floors ring, soft ones thud.

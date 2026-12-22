@@ -54,12 +54,13 @@ test('wall holes change sight and passage; a high hole alone cannot be walked th
 test('shots respect wall occlusion, then hit a guard through a cleared opening', () => {
   const rules = { ...defaults, gunshotAlerts: false, armoredGuards: 0 };
   const state = createMission(map, rules); state.status = 'active';
-  // Standard pistol rounds stop inside an intact partition.
-  state.inventory.equipped = 'pistol';
+  // Hollow-point pistol rounds stop inside an intact partition (standard ones carry on).
+  state.inventory.equipped = 'pistol'; state.inventory.weapons.pistol.ammoType = 'hollow';
   const origin = [-3, 1.1, -5], direction = [1, 0, 0];
   const shot = fireWeapon(state, map, rules, origin, direction);
   assert.equal(shot.kind, 'wall'); assert.equal(state.guards[0].health, 100);
   for (const piece of state.wallPieces) if (piece.wall === 6) piece.hp = 0;
+  state.inventory.weapons.pistol.ammoType = 'standard';
   state.elapsed = 1; assert.equal(fireWeapon(state, map, rules, origin, direction).kind, 'guard');
   const hit = weaponSpec('pistol:glock19').damage;
   assert.ok(Math.abs(state.guards[0].health - (100 - hit)) < 1e-8); assert.ok(!state.guards[0].incapacitated);

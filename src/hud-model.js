@@ -41,6 +41,12 @@ export function healthTier(health) {
   return health <= 0 ? 'down' : health <= 25 ? 'critical' : health <= 50 ? 'low' : health < 100 ? 'hurt' : 'ok';
 }
 
+// What the shove key would do, when nothing else is on offer (src/shove.js shoveTarget).
+export function shovePrompt(target, key = 'U') {
+  if (target?.kind !== 'piece') return '';
+  return `Hold ${key} · Push the ${target.name}${target.tips ? ` · tap to tip it over` : ''}`;
+}
+
 // Prompt for the door or window the player is next to, or ''.
 // `target` is { kind: 'door' | 'window', open, locked, broken, climbable } or null.
 export function interactionPrompt(target) {
@@ -49,7 +55,8 @@ export function interactionPrompt(target) {
   if (target.kind === 'archive') return `E · Take the ${target.item ?? 'archive'}`;
   if (target.kind === 'window') return target.broken && target.climbable !== false ? 'E · Climb through' : '';
   if (target.broken) return '';
-  return target.locked ? 'E · Locked' : target.open ? 'E · Close door' : 'E · Open door';
+  const kick = target.kickKey && !target.open ? ` · ${target.kickKey} to kick it` : '';
+  return (target.locked ? 'E · Locked' : target.open ? 'E · Close door' : 'E · Open door') + kick;
 }
 
 // The message box: a notice with `until` (mission seconds) clears itself, others stay

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { distance, lineOfSight, obstacles } from './simulation.js';
 import { buildWallPieces } from './destruction.js';
 import { weapons, items, weaponKey, baseWeapon, isSuppressed, weaponSpec } from './kit.js';
-import { elevation, eyeHeight, playerEye, doorCenter, doorSize, windowCenter, windowSize, activeProps } from './world.js';
+import { elevation, eyeHeight, playerEye, doorCenter, doorSize, windowCenter, windowSize, activeProps, doorHeight, inside } from './world.js';
 import { sightHalfAngle, sightRangeFactor } from './guard-traits.js';
 import { segmentClear } from './combat.js';
 import { createGuardVisual, getGuardBodyMaterials } from './npc-visual.js';
@@ -14,7 +14,7 @@ import { createSceneLighting } from './scene-lighting.js';
 import { lightingProfile } from './lighting.js';
 import { piecesInArea } from './spatial.js';
 import { isFurniture, furnitureClass } from './furniture.js';
-import { propBroken, decorBroken } from './world.js';
+import { propAt, propBroken, decorBroken } from './world.js';
 import { tipPose } from './furniture-tip.js';
 import { batchFurnitureMeshes, createFurnitureMaterials, furnitureMeshes } from './furniture-mesh.js';
 import { createSurfaceShading } from './surface-materials.js';
@@ -22,12 +22,15 @@ import { exposureRange, graphicsPresets } from './graphics.js';
 import { createSceneSky } from './scene-sky.js';
 import { createPaneledDoor } from './door-visual.js';
 import { trimFor, trimKinds } from './trim.js';
-import { weaponModels, suppressorFor } from './weapon-models.js';
-import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, weaponPose, shownItem, drawDrop, cycleProgress, ejectsBetween, scopeUp, fieldOfView, weaponReady, hipPosition } from './weapon-handling.js';
+import { modelFor } from './weapon-models.js';
+import { canvasTexture, createWeaponView, inFront } from './weapon-view.js';
+import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, weaponPose, shownItem, drawDrop, cycleProgress, ejectsBetween, scopeUp, fieldOfView, weaponReady } from './weapon-handling.js';
 import { stairDressFor, dressKinds, railWalls } from './stair-dress.js';
 import { createScenePost } from './scene-post.js';
 import { createSceneEffects } from './scene-effects.js';
-import { doorFrame, chooseSwing, swingAngle, stepSwing, easeSwing } from './door-swing.js';
+import { doorFrame, chooseSwing, swingAngle } from './door-swing.js';
+import { flipDrift } from './furniture.js';
+import { shoving } from './shove.js';
 import { createRoofMesh } from './roof-mesh.js';
 import { createSiteMesh } from './site-mesh.js';
 import { createRouteVisual } from './route-visual.js';
@@ -178,9 +181,9 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     }
     const mesh = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x281d14, transparent: true })); scene.add(mesh); return mesh;
   });
-  // Swinging doors, drawn only (src/door-swing.js, step 6.2). Each leaf and its cracks
-  // hang from a pivot at the hinge end; the simulation still sees open or closed.
-  const doorSwings = map.doors.map(() => { const pivot = new THREE.Group(); scene.add(pivot); return { pivot, hinge: 0, side: 1, t: 0, open: false }; });
+  // Swinging doors: each leaf and its cracks hang from a pivot at the hinge end, and turn
+  // as the simulation says (src/door-motion.js).
+  const doorSwings = map.doors.map(() => { const pivot = new THREE.Group(); scene.add(pivot); return { pivot, hinge: 0, angle: 0 }; });
   let swingState = null;
   function hangDoor(i, hinge) {
     const swingInfo = doorSwings[i], [hx, hz] = doorFrame(map.doors[i]).end(hinge);
@@ -189,122 +192,34 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     for (const object of [doors[i], doorCracks[i]]) swingInfo.pivot.attach(object);
     swingInfo.hinge = hinge;
   }
-  // Whoever is nearest the door on its floor when it opens: the player or a guard.
-  function doorOpener(state, door) {
-    const level = Math.round(elevation(door) / 3.2);
-    let best = null, nearest = Infinity;
-    const consider = (x, z, y) => { if (Math.round((y ?? 0) / 3.2) !== level) return; const d = Math.hypot(x - door.position[0], z - door.position[1]); if (d < nearest) { nearest = d; best = [x, z]; } };
-    consider(state.player[0], state.player[1], state.playerY);
-    for (const guard of state.guards) if (guard.health > 0) consider(guard.position[0], guard.position[1], guard.elevation);
-    return nearest < 3 ? best : null;
-  }
-  function swingDoors(state, dt) {
-    const fresh = swingState !== state;
-    swingState = state;
+  // A garage door goes up and over instead: it turns about its top edge, into the building.
+  map.doors.forEach((door, i) => {
+    if (!door.garage) return;
+    const swingInfo = doorSwings[i], alongX = door.size[0] >= door.size[1], at = side => alongX ? [door.position[0], door.position[1] + side] : [door.position[0] + side, door.position[1]];
+    const side = (map.rooms ?? []).some(room => inside(at(1), room.center, room.size)) ? 1 : -1;
+    swingInfo.pivot.position.set(door.position[0], elevation(door) + doorHeight(door), door.position[1]); swingInfo.pivot.updateMatrixWorld(true);
+    for (const object of [doors[i], doorCracks[i]]) swingInfo.pivot.attach(object);
+    swingInfo.lift = angle => { swingInfo.pivot.rotation[alongX ? 'x' : 'z'] = (alongX ? -side : side) * angle; };
+  });
+  function swingDoors(state) {
     doorSwings.forEach((swingInfo, i) => {
-      const door = map.doors[i], open = !!state.doors[i];
-      if (fresh || (open && !swingInfo.open && swingInfo.t === 0)) {
-        // A new mission snaps every door; otherwise a door picks its hinge as it starts to open.
-        const pick = chooseSwing(state, map, door, fresh ? null : doorOpener(state, door));
-        if (pick.hinge !== swingInfo.hinge) hangDoor(i, pick.hinge);
-        swingInfo.side = pick.side;
-        if (fresh) swingInfo.t = open ? 1 : 0;
-      }
-      swingInfo.open = open;
-      swingInfo.t = stepSwing(swingInfo.t, open, dt);
-      swingInfo.pivot.rotation.y = swingAngle(door, swingInfo.hinge, swingInfo.side) * easeSwing(swingInfo.t);
+      if (swingInfo.lift) { swingInfo.angle = state.leaves?.[i]?.angle ?? 0; swingInfo.lift(swingInfo.angle); return; }
+      const door = map.doors[i], leaf = state.leaves?.[i] ?? (swingInfo.hinge ? { hinge: swingInfo.hinge, side: 1, angle: 0 } : { ...chooseSwing(state, map, door, null), angle: 0 });
+      if (leaf.hinge !== swingInfo.hinge) hangDoor(i, leaf.hinge);
+      swingInfo.angle = leaf.angle;
+      swingInfo.pivot.rotation.y = swingAngle(door, leaf.hinge, leaf.side, leaf.angle);
     });
   }
-  const weapon = new THREE.Group();
-  // First-person items are drawn in front of everything else, so a barrel never
-  // pokes through a wall (POLISH_PLAN 5.3). Their depth is squeezed into the front
-  // 2% of the range, which keeps the order within the weapon. Wraps any earlier patch.
-  const inFront = mat => {
-    const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey?.bind(mat);
-    mat.onBeforeCompile = (shader, renderer) => {
-      previous?.call(mat, shader, renderer);
-      shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_Position.z = mix(-gl_Position.w, gl_Position.z, 0.02);\n#include <logdepthbuf_vertex>');
-    };
-    mat.customProgramCacheKey = () => `${previousKey ? previousKey() : ''}-in-front`;
-    return mat;
-  };
   const viewMaterials = {};
   const viewMaterial = (color, roughness = 0.7) => viewMaterials[color] ??= inFront(lighting.decorate(new THREE.MeshStandardMaterial({ color, roughness })));
-  // Firearm models come from src/weapon-models.js: one group per weapon, shown when equipped.
-  // The group's origin is the rear of the grip, which is also the pivot for kick and sway.
-  const cylinders = new Map();
-  const cylinder = (radius, length) => { const key = radius + ',' + length; if (!cylinders.has(key)) cylinders.set(key, new THREE.CylinderGeometry(radius, radius, length, 12).rotateX(Math.PI / 2)); return cylinders.get(key); };
-  const weaponModelGroups = {};
-  for (const [id, model] of Object.entries(weaponModels)) {
-    const group = new THREE.Group(); group.visible = false; weapon.add(group);
-    const suppressorParts = [], moving = { magazine: [], support: [], bolt: [], pump: [] };
-    for (const part of model.parts) {
-      const mesh = new THREE.Mesh(part.shape === 'box' ? new THREE.BoxGeometry(...part.size) : cylinder(part.radius, part.length), viewMaterial(part.color));
-      mesh.position.set(...part.position); if (part.rotation) mesh.rotation.set(...part.rotation);
-      group.add(mesh); if (part.role === 'suppressor') suppressorParts.push(mesh);
-      if (part.moves) moving[part.moves].push({ mesh, base: mesh.position.clone() });
-    }
-    // A shell for the shotgun's loading animation.
-    let shell = null;
-    if (handlingFor(id)?.reload === 'shells') { shell = new THREE.Mesh(cylinder(model.casing[0], model.casing[1]), viewMaterial(model.casing[2])); shell.visible = false; group.add(shell); }
-    weaponModelGroups[id] = { group, suppressorParts, moving, shell, muzzle: model.muzzle };
-  }
-  // Muzzle flash: a star facing the eye plus two crossed flame planes along the barrel,
-  // drawn additively with a random turn and size each shot.
-  const canvasTexture = (width, height, paint) => { const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height; paint(canvas.getContext('2d'), width, height); const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture; };
-  const starTexture = canvasTexture(128, 128, (g, w, h) => {
-    const glow = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
-    glow.addColorStop(0, 'rgba(255,255,240,1)'); glow.addColorStop(0.25, 'rgba(255,214,140,0.9)'); glow.addColorStop(0.6, 'rgba(255,140,40,0.25)'); glow.addColorStop(1, 'rgba(255,120,20,0)');
-    g.fillStyle = glow; g.fillRect(0, 0, w, h);
-    g.translate(w / 2, h / 2); g.fillStyle = 'rgba(255,225,160,0.85)';
-    for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-5, 0); g.lineTo(0, -w * (i % 2 ? 0.34 : 0.48)); g.lineTo(5, 0); g.fill(); }
-  });
-  const flameTexture = canvasTexture(64, 128, (g, w, h) => {
-    g.translate(w / 2, h); g.scale(1, h / w * 1.4);
-    const glow = g.createRadialGradient(0, 0, 0, 0, 0, w / 2);
-    glow.addColorStop(0, 'rgba(255,250,225,1)'); glow.addColorStop(0.4, 'rgba(255,190,90,0.8)'); glow.addColorStop(1, 'rgba(255,110,20,0)');
-    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, w / 2, 0, Math.PI * 2); g.fill();
-  });
-  const flashMaterials = [
-    inFront(new THREE.SpriteMaterial({ map: starTexture, color: 0xffe0b0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })),
-    inFront(new THREE.MeshBasicMaterial({ map: flameTexture, color: 0xffd2a0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, fog: false })),
-  ];
-  // Brighter than white, so the flash still reads against a sunlit room after tone mapping.
-  for (const mat of flashMaterials) mat.color.multiplyScalar(4);
-  const flamePlane = new THREE.PlaneGeometry(0.14, 0.42).rotateX(-Math.PI / 2).translate(0, 0, -0.2);
-  function makeFlash() {
-    const group = new THREE.Group(), star = new THREE.Sprite(flashMaterials[0]);
-    star.scale.setScalar(0.3); group.add(star);
-    for (const turn of [0, Math.PI / 2]) { const plane = new THREE.Mesh(flamePlane, flashMaterials[1]); plane.rotation.z = turn; group.add(plane); }
-    group.visible = false; return group;
-  }
-  const flash = makeFlash(); weapon.add(flash);
-  firstPerson.add(weapon);
-  const minigun = new THREE.Group(), rotor = new THREE.Group();
-  const minigunBase = [0.3, -0.35, -0.65];
-  minigun.position.set(...minigunBase); minigun.add(rotor); firstPerson.add(minigun);
-  const miniBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.4), viewMaterial(0x323b3d));
-  miniBody.position.z = 0.13; minigun.add(miniBody);
-  for (let barrel = 0; barrel < 6; barrel++) {
-    const angle = barrel * Math.PI / 3;
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.8, 10), viewMaterial(0x172022));
-    tube.rotation.x = Math.PI / 2; tube.position.set(Math.cos(angle) * 0.1, Math.sin(angle) * 0.1, -0.35); rotor.add(tube);
-  }
-  for (const z of [-0.05, -0.6]) {
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 6, 18), viewMaterial(0x56615d));
-    collar.position.z = z; rotor.add(collar);
-  }
-  const miniHandle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.19, 0.12), viewMaterial(0x172022));
-  miniHandle.position.set(0, 0.2, 0.15); minigun.add(miniHandle);
-  const miniFlash = makeFlash(); miniFlash.position.z = -0.78; minigun.add(miniFlash);
+  // The held firearm, its hands and its muzzle flash (src/weapon-view.js).
+  const held = createWeaponView({ decorate: lighting.decorate, parent: firstPerson }), flash = held.flash;
   // Spent casings leave the ejection port in world space and are handed to the loose
   // bits in src/scene-effects.js, which bounce them off the house and let them lie (step 6.2).
   const portWorld = new THREE.Vector3(), cameraRight = new THREE.Vector3(), cameraUp = new THREE.Vector3(), cameraBack = new THREE.Vector3(), casingVelocity = new THREE.Vector3();
   function ejectCasing(id) {
-    const model = weaponModels[id], shown = weaponModelGroups[id];
-    if (!model || !shown) return;
-    shown.group.updateWorldMatrix(true, false);
-    portWorld.set(...model.port); shown.group.localToWorld(portWorld);
+    const model = modelFor(id);
+    if (!model || !held.portOf(id, portWorld)) return;
     cameraRight.set(1, 0, 0).applyQuaternion(firstPerson.quaternion); cameraUp.set(0, 1, 0).applyQuaternion(firstPerson.quaternion); cameraBack.set(0, 0, 1).applyQuaternion(firstPerson.quaternion);
     casingVelocity.copy(cameraRight).multiplyScalar(1.1 + Math.random() * 0.5).addScaledVector(cameraUp, 1.3 + Math.random() * 0.5).addScaledVector(cameraBack, -0.5);
     impactEffects.casing(portWorld, casingVelocity, model.casing[0], model.casing[1], model.casing[2]);
@@ -415,14 +330,24 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       }
     }
   }
+  // Add a turn of `angle` about `pose` to where a piece already is.
+  const turnAbout = ({ pivot, axis }, angle) => tipMatrix.premultiply(tipStep.makeTranslation(-pivot[0], -pivot[1], -pivot[2])).premultiply(tipStep.makeRotationAxis(tipAxis.set(...axis).normalize(), angle)).premultiply(tipStep.makeTranslation(...pivot));
+  // Pieces that were pushed, put over on their side (src/shove.js) or knocked down.
   function applyTips(state) {
     if (tipState !== state) { const old = [...tipShown.keys()]; tipState = state; for (const index of old) placeParts(index, null); tipShown.clear(); }
-    for (const [key, tip] of Object.entries(state.propTipped ?? {})) {
-      const index = Number(key), pose = tipPose(map.props[index], tip, state.elapsed ?? 0);
-      if (tipShown.get(index) === pose.angle) continue;
-      tipShown.set(index, pose.angle);
-      tipAxis.set(...pose.axis).normalize();
-      tipMatrix.makeTranslation(...pose.pivot).multiply(tipStep.makeRotationAxis(tipAxis, pose.angle)).multiply(tipStep.makeTranslation(-pose.pivot[0], -pose.pivot[1], -pose.pivot[2]));
+    for (const key of Object.keys({ ...state.shifted, ...state.propTipped })) {
+      const index = Number(key), prop = propAt(state, map, index), stood = prop.flipped?.from ?? prop, tip = state.propTipped?.[index], home = map.props[index].position;
+      const pose = tip && tipPose(prop, tip, state.elapsed ?? 0), over = prop.flipped ? Math.min(1, (state.elapsed - prop.flipped.at) / shoving.fall) ** 2 : 0;
+      const shown = [...prop.position, over, pose?.angle ?? 0].join();
+      if (tipShown.get(index) === shown) continue;
+      tipShown.set(index, shown);
+      tipMatrix.makeTranslation(stood.position[0] - home[0], 0, stood.position[1] - home[1]);
+      if (prop.flipped) {
+        const { dir, shift } = prop.flipped, drift = flipDrift(prop);
+        turnAbout(tipPose(stood, { dir, at: 0 }, 0), over * Math.PI / 2);
+        tipMatrix.premultiply(tipStep.makeTranslation(drift[0] + dir[0] * shift * over, 0, drift[1] + dir[1] * shift * over));
+      }
+      if (pose) turnAbout(pose, pose.angle);
       placeParts(index, tipMatrix);
     }
   }
@@ -472,6 +397,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   }
   function syncFurniture(state) {
     if (furnitureSeen.state === state && furnitureSeen.stamp === state.propStamp) return;
+    // A new mission: last time's rubble goes, since the pieces are back in their places.
+    if (furnitureSeen.state !== state) { for (const pile of debrisPiles.values()) scene.remove(pile); debrisPiles.clear(); }
     furnitureSeen.state = state; furnitureSeen.stamp = state.propStamp;
     const health = owner => owner.kind === 'prop' ? [state.propHealth?.[owner.index], state.propMaxHealth?.[owner.index]] : [state.decorHealth?.[owner.index], state.decorMaxHealth?.[owner.index]];
     for (const { mesh } of furnitureRender) {
@@ -502,7 +429,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
         }
       }
     }
-    map.props.forEach((prop, index) => { if (propBroken(state, index) && !debrisPiles.has(index) && isFurniture(prop)) debrisPile(prop, index); });
+    map.props.forEach((prop, index) => { if (propBroken(state, index) && !debrisPiles.has(index) && isFurniture(prop)) debrisPile(propAt(state, map, index), index); });
   }
   const gridWidth = Math.max(map.bounds.maxX - map.bounds.minX, map.bounds.maxZ - map.bounds.minZ);
   const grid = new THREE.GridHelper(gridWidth, gridWidth, 0x9eb5a2, 0x758b7a);
@@ -697,26 +624,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     const bob = controls.feel ? controls.feel.weapon : Math.sin(state.elapsed * (controls.running ? 14 : 9)) * (controls.moving ? 0.008 : 0);
     const inCover = !!(state.playerCover && !state.playerCover.peeking);
     const pose = weaponPose(hand, state, rules, shownKey, { bob, cover: inCover, strike });
-    const shown = weaponModelGroups[shownKey];
-    for (const [id, entry] of Object.entries(weaponModelGroups)) entry.group.visible = id === shownKey;
-    weapon.position.set(...pose.position); weapon.rotation.set(...pose.rotation);
-    if (shown) {
-      shown.suppressorParts.forEach(mesh => { mesh.visible = !!config?.suppressor; });
-      const quiet = isSuppressed(state.inventory, shownId);
-      const offsets = { magazine: pose.parts.magazine.offset, support: pose.parts.support, bolt: pose.parts.bolt, pump: pose.parts.pump };
-      for (const [kind, list] of Object.entries(shown.moving)) for (const { mesh, base } of list) {
-        mesh.position.set(base.x + offsets[kind][0], base.y + offsets[kind][1], base.z + offsets[kind][2]);
-        if (kind === 'magazine') mesh.visible = pose.parts.magazine.visible;
-      }
-      if (shown.shell) { shown.shell.visible = !!pose.parts.shell; if (pose.parts.shell) shown.shell.position.set(...pose.parts.shell); }
-      flash.position.set(shown.muzzle[0], shown.muzzle[1], shown.muzzle[2] - (quiet ? suppressorFor(shownKey) : 0) - 0.02);
-    }
     const weaponVisible = !!spec && firstView && !scopedNow && !controls.menuVisible;
-    weapon.visible = weaponVisible && shownId !== 'minigun';
-    minigun.visible = weaponVisible && shownId === 'minigun';
-    minigun.position.set(minigunBase[0] + pose.position[0] - hipPosition[0], minigunBase[1] + pose.position[1] - hipPosition[1], minigunBase[2] + pose.position[2] - hipPosition[2]);
-    minigun.rotation.set(pose.rotation[0] * 0.5, pose.rotation[1], pose.rotation[2] * 0.6);
-    if (shownId === 'minigun' && controls.firing && steadyHands && (state.ammo > 0 || rules.unlimitedAmmo)) rotor.rotation.z += dt * 35;
+    const spinning = controls.firing && steadyHands && (state.ammo > 0 || rules.unlimitedAmmo);
+    held.show(spec ? shownKey : null, pose, { fitted: !!config?.suppressor, quiet: !!spec && isSuppressed(state.inventory, shownId), spin: spinning ? dt * 35 : 0, visible: weaponVisible });
+    held.prepare([state.inventory.primary, state.inventory.alternate].map(id => weaponKey(state.inventory, id)));
     // Thrown items and tools only lower and rise with a switch.
     const drop = drawDrop(state, rules);
     for (const [id, model] of Object.entries(heldItems)) {
@@ -730,10 +641,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     if (ejectQueued) { if (firstView && ejectQueued === shownKey) ejectCasing(shownKey); ejectQueued = null; }
     // Flash, puff and the brief light on nearby walls.
     const flashAge = hand.time - hand.lastShot, flashing = flashAge < 0.05 && state.status === 'active' && !isSuppressed(state.inventory, shownId) && hand.lastWeapon === shownKey && firstView;
-    const activeFlash = shownId === 'minigun' ? miniFlash : flash;
-    flash.visible = flashing && activeFlash === flash && weapon.visible;
-    miniFlash.visible = flashing && activeFlash === miniFlash && minigun.visible;
-    if (puffQueued || flashing) { firstPerson.updateMatrixWorld(true); activeFlash.getWorldPosition(flashWorld); }
+    flash.visible = flashing && weaponVisible;
+    if (puffQueued || flashing) { firstPerson.updateMatrixWorld(true); flash.getWorldPosition(flashWorld); }
     if (puffQueued && firstView) {
       const puff = puffPool[nextPuff++ % puffPool.length];
       puff.sprite.position.copy(flashWorld); puff.life = 0.7; puff.strength = puffQueued; puff.sprite.visible = true;
@@ -810,8 +719,9 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       switch (owner.kind) {
         case 'piece': return wallDisplay[owner.index] === 1;
         // Bullet holes on a door are drawn where it hangs closed, so they wait for it to shut.
-        case 'door': return doors[owner.index]?.visible && doorSwings[owner.index].t === 0;
-        case 'prop': return !propBroken(state, owner.index) && onLevel(map.props[owner.index]);
+        case 'door': return doors[owner.index]?.visible && doorSwings[owner.index].angle < 0.01;
+        // Marks do not travel: they go when the piece they were made on is moved.
+        case 'prop': return !propBroken(state, owner.index) && onLevel(map.props[owner.index]) && (!owner.place || owner.place === propAt(state, map, owner.index).position);
         case 'decor': return !decorBroken(state, owner.index) && onLevel(map.decor[owner.index]);
         case 'world': return !overview || owner.level === undefined || owner.level === selectedLevel;
         default: return false;
@@ -909,7 +819,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       yaw += lift.yaw; pitch = THREE.MathUtils.clamp(pitch + lift.pitch, -1.35, 1.35);
       lastYaw = yaw; lastPitch = pitch;
       flashSize = ({ 'pistol:mk23': 0.9, 'sniper:tac50': 1.6, 'sniper:m107a1': 1.6, 'smg:mp5k': 0.85 })[id] ?? ({ shotgun: 1.4, sniper: 1.25, pistol: 0.75, minigun: 0.9, dmr: 1.15, smg: 0.75, lmg: 1.05 })[baseWeapon(id)] ?? 1;
-      for (const group of [flash, miniFlash]) { group.rotation.z = Math.random() * Math.PI; group.scale.setScalar(flashSize * (0.8 + Math.random() * 0.4)); }
+      flash.rotation.z = Math.random() * Math.PI; flash.scale.setScalar(flashSize * (0.8 + Math.random() * 0.4));
       if (!handlingFor(id)?.cycle && id !== 'minigun') ejectQueued = id;
       puffQueued = suppressed ? 0.1 : 0.22;
     },

@@ -12,7 +12,7 @@
 // Every tuning number is in `handling` and `sway` below. Angles are radians,
 // distances metres, times seconds.
 import { weaponSpec, weaponKey, baseWeapon } from './kit.js';
-import { weaponModels, modelFor } from './weapon-models.js';
+import { modelFor } from './weapon-models.js';
 
 export const handling = {
   rifle: {
@@ -153,8 +153,20 @@ export const sway = {
   aimed: 0.25,                          // sway and lag multiplier while aiming
   lookLag: 0.006, lookMax: 0.04, lagRate: 12,   // weapon trails fast mouse turns
 };
-// Where the weapon sits at the hip, in camera space (the rear of the grip).
-export const hipPosition = [0.14, -0.2, -0.65];
+// Where the weapon rests, in camera space: the position of the model's origin (by the grip
+// or trigger) and how it is turned [pitch, yaw, roll], so its near side shows. Drawn only.
+export const hipPosition = [0.15, -0.175, -0.42];
+const rests = {
+  rifle: { position: hipPosition, turn: [0.03, 0.16, -0.14] },
+  smg: { position: [0.145, -0.17, -0.42], turn: [0.04, 0.18, -0.14] },
+  pistol: { position: [0.105, -0.125, -0.4], turn: [0.05, 0.24, -0.1] },
+  dmr: { position: [0.16, -0.2, -0.42], turn: [0.03, 0.15, -0.13] },
+  sniper: { position: [0.17, -0.215, -0.42], turn: [0.02, 0.14, -0.12] },
+  lmg: { position: [0.17, -0.215, -0.42], turn: [0.03, 0.17, -0.12] },
+  shotgun: { position: [0.15, -0.165, -0.44], turn: [0.03, 0.15, -0.13] },
+  minigun: { position: [0.13, -0.235, -0.6], turn: [0.02, 0.12, -0.05] },
+};
+export const restFor = key => rests[key] ?? rests[baseWeapon(key)] ?? rests.rifle;
 // Casing ejection: when in the bolt or pump cycle the casing leaves the gun.
 export const cycleEject = 0.4;
 
@@ -287,9 +299,10 @@ export const ejectsBetween = (before, after) => after !== null && after >= cycle
 export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover = false, strike = 0 } = {}) {
   const spec = handlingFor(id), model = modelFor(id);
   const aim = ease(h.aim);
-  const ads = model && spec?.eyeRelief !== undefined ? [-model.sight[0], -model.sight[1], -spec.eyeRelief] : hipPosition;
-  const position = hipPosition.map((v, i) => v + (ads[i] - v) * aim);
-  const rotation = [0, 0, 0];
+  const rest = restFor(id);
+  const ads = model && spec?.eyeRelief !== undefined ? [-model.sight[0], -model.sight[1], -spec.eyeRelief] : rest.position;
+  const position = rest.position.map((v, i) => v + (ads[i] - v) * aim);
+  const rotation = rest.turn.map(v => v * (1 - aim));
   const calm = 1 - (1 - sway.aimed) * aim;
   // Idle breathing and look lag.
   position[0] += Math.sin(time * sway.breathRate * 0.5) * sway.breath * calm + h.lagX;
@@ -307,7 +320,8 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
     const r = clamp(1 - (state.reloadUntil - now) / weapon.reload, 0, 1);
     const tilt = window4(r, 0, 0.15, 0.85, 1);
     if (spec?.reload === 'magazine') {
-      rotation[2] += 0.45 * tilt; rotation[0] += 0.12 * tilt; position[1] -= 0.03 * tilt;
+      // Up in front of the eye, magazine well turned towards the free hand.
+      rotation[2] -= 0.4 * tilt; rotation[0] += 0.16 * tilt; position[1] += 0.055 * tilt; position[2] -= 0.04 * tilt;
       // Old magazine drops away, a new one comes up from below and seats.
       let dy = 0;
       if (r < 0.18) dy = 0;
@@ -316,8 +330,10 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
       else if (r < 0.72) dy = -0.3 + 0.28 * ease((r - 0.45) / 0.27);
       else if (r < 0.8) dy = -0.02 + 0.02 * ease((r - 0.72) / 0.08);
       parts.magazine.offset = [0, dy, 0];
-      const reach = window4(r, 0.22, 0.4, 0.74, 0.86);
-      parts.support = [0, Math.min(dy, -0.02) * reach, 0.04 * reach];
+      const reach = window4(r, 0.05, 0.18, 0.76, 0.88);
+      // The free hand goes to the magazine, takes it away and brings the new one up.
+      const carry = model?.carry ?? [0, 0, 0.04];
+      parts.support = [carry[0] * reach, (carry[1] + dy) * reach, carry[2] * reach];
     } else if (spec?.reload === 'shells') {
       rotation[2] -= 0.5 * tilt; rotation[0] += 0.1 * tilt;
       // One shell per missing round, pushed up into the loading port.

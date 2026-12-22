@@ -4,6 +4,7 @@ import { courtyard } from '../src/maps/courtyard.js';
 import { defaults } from '../src/rules.js';
 import { createMission, interact, movePlayer, obstacles, lineOfSight } from '../src/simulation.js';
 import { stepEquipment } from '../src/equipment.js';
+import { fixedCosts, keptDamage } from '../src/materials.js';
 import { fireWeapon } from '../src/weapons.js';
 import { equip } from '../src/kit.js';
 import { weaponSpec } from '../src/kit.js';
@@ -47,13 +48,13 @@ test('bullets accumulate door damage, break the door, and clear sight and player
   const state = ready(doorMap); state.guards[0].position = [2, 0];
   assert.equal(lineOfSight([-1, 0], [1, 0], obstacles(doorMap, state.doors, state.wallPieces)), false);
   assert.deepEqual(movePlayer([-1, 0], [2, 0], doorMap, state.doors, false, state.wallPieces), [-1, 0]);
-  const hit = weaponSpec('rifle:m4urgi').damage;
+  const hit = weaponSpec('rifle:m4urgi').damage, behind = keptDamage(weaponSpec('rifle:m4urgi').penetration, fixedCosts.door);
   for (const [index, expected] of [120 - hit, 120 - 2 * hit, 0].entries()) {
     state.elapsed = index;
     const shot = fireWeapon(state, doorMap, rules, [-2, 1, 0], [1, 0, 0]);
     assert.ok(Math.abs(state.doorHealth[0] - (expected)) < 1e-8);
     assert.equal(shot.doorDestroyed, index === 2);
-    assert.ok(Math.abs(state.guards[0].health - (Math.max(0, 100 - (index + 1) * hit * 0.8))) < 1e-8);
+    assert.ok(Math.abs(state.guards[0].health - (Math.max(0, 100 - (index + 1) * hit * behind))) < 1e-8);
   }
   assert.equal(state.doors[0], true);
   assert.equal(lineOfSight([-1, 0], [1, 0], obstacles(doorMap, state.doors, state.wallPieces)), true);

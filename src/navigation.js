@@ -1,12 +1,14 @@
-import { elevation, stairHeight, propHeight, activeProps } from './world.js';
+import { elevation, stairHeight, propHeight, activeProps, propsOf } from './world.js';
 import { damageCount } from './spatial.js';
 
 // A small shared walking grid, rebuilt when damage changes passable geometry.
 // Doors are authorized guard routes and are opened on approach by the AI.
 // Cell size defaults to 0.65 m; maps with ordinary house doors ask for a finer
 // grid so at least one walkable cell always falls inside each doorway.
-const cache = new WeakMap();
-export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ?? 0.65 } = {}) {
+const gridCache = new WeakMap(), throughCache = new WeakMap();
+export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ?? 0.65, through = false } = {}) {
+  // `through`: as if furniture someone moved were not there, for a guard who will push past it.
+  const cache = through ? throughCache : gridCache;
   const signature = [damageCount(state), state.windowHealth?.join(','), radius, cell].join(':');
   const prior = cache.get(state);
   if (prior?.signature === signature) return prior;
@@ -36,7 +38,8 @@ export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ??
       if (piece.floor && Math.abs(top - base) < 0.15) raster(level, center, size, 0.08, id => { supported[id % plane] = 1; });
       if (bottom < base + 1.8 && top > base + 0.12) raster(level, center, size, radius, id => { blocked[id] = 1; });
     }
-    for (const prop of activeProps(state, map)) if (elevation(prop) < base + 1.8 && elevation(prop) + propHeight(prop) > base + 0.12) raster(level, prop.position, prop.size, radius, id => { blocked[id] = 1; });
+    const moved = through && new Set(propsOf(state, map).filter((_, index) => state.shifted?.[index]));
+    for (const prop of activeProps(state, map)) if (!(moved && moved.has(prop)) && elevation(prop) < base + 1.8 && elevation(prop) + propHeight(prop) > base + 0.12) raster(level, prop.position, prop.size, radius, id => { blocked[id] = 1; });
     (map.windows ?? []).forEach((window, index) => {
       if (state.windowHealth[index] > 0 && Math.abs(elevation(window) - base) < 0.5) raster(level, window.position, window.size, radius, id => { blocked[id] = 1; });
     });
@@ -111,16 +114,17 @@ export function reachableCells(graph, source) {
   return visited;
 }
 
-export function findGuardPath(state, map, start, startY, target, targetY) {
-  const g = navigationFor(state, map), { width, plane, blocked, heights, point, cell, x0, z0 } = g;
+export function findGuardPath(state, map, start, startY, target, targetY, through = false) {
+  const g = navigationFor(state, map, { through }), { width, plane, blocked, heights, point, cell, x0, z0 } = g;
   // Plan position of a cell without allocating; searches call these constantly.
   const cellX = id => x0 + (id % plane % width) * cell, cellZ = id => z0 + Math.floor(id % plane / width) * cell;
   // `standing`: only cells that a body at this height can step onto. Beside a ramp, the ground
   // above it is near but out of reach.
+  const ramp = stairHeight(map, start), onRamp = ramp !== null && Math.abs(ramp - startY) < 0.5;
   function nearest(position, y, standing = false) {
     let best = -1, score = Infinity;
     for (let id = 0; id < blocked.length; id++) {
-      if (blocked[id] || Math.abs(heights[id] - y) > 0.55 || standing && heights[id] - y > 0.12 && !g.onStair[id]) continue;
+      if (blocked[id] || Math.abs(heights[id] - y) > 0.55 || standing && heights[id] - y > (onRamp ? 0.08 : 0.12) && !g.onStair[id]) continue;
       const d = Math.hypot(cellX(id) - position[0], cellZ(id) - position[1]);
       if (d < score) { score = d; best = id; }
     }
@@ -147,5 +151,8 @@ export function findGuardPath(state, map, start, startY, target, targetY) {
     visitNeighbors(g, id, relax);
   }
   const path = []; for (let at = best; at !== source && at >= 0; at = parents[at]) path.push({ position: point(at), elevation: heights[at] });
-  return path.reverse();
+  // From a ramp onto the ledge beside it: straight across first, not along the edge.
+  if (onRamp && !g.onStair[source]) path.push({ position: point(source), elevation: heights[source] });
+  // Whether the way leads there, or only as near as one can get.
+  path.reverse(); path.arrives = best === goal && Math.hypot(finishX - target[0], finishZ - target[1]) < cell; return path;
 }

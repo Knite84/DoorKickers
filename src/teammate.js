@@ -3,6 +3,7 @@
 // with a sidearm set up like yours. Rule `teammate`: 'quiet' holds fire until you shoot or
 // somebody is found; 'armed' shoots on sight. Guards treat them as they treat you
 // (src/intruders.js). Their body is drawn and hit like a guard's. All the tuning is here.
+import { openDoor } from './door-motion.js';
 import { alertGuards, hearFootstep, segmentClear } from './combat.js';
 import { stepAside } from './captive.js';
 import { damageDoor } from './doors.js';
@@ -237,12 +238,12 @@ function shutDoorsAlong(state, map, mate, steps, reach) {
 function openAhead(state, map, mate, steps, reach, delta) {
   let locked = false;
   for (const index of shutDoorsAlong(state, map, mate, steps, reach)) {
-    if (!state.lockedDoors[index]) { state.doors[index] = true; continue; }
+    if (!state.lockedDoors[index]) { if (!openDoor(state, map, index, mate.position)) mate.stuckAt = state.elapsed; continue; }
     locked = true;
     if (!(gap(mate.position, map.doors[index].position) < 1.6)) continue;
     if (!mate.picking) say(state, 'Locked. Picking it.');
     mate.picking = (mate.picking ?? 0) + delta; mate.stuckAt = state.elapsed;
-    if (mate.picking >= teammate.pickLock) { state.lockedDoors[index] = false; state.doors[index] = true; locked = false; }
+    if (mate.picking >= teammate.pickLock) { state.lockedDoors[index] = false; openDoor(state, map, index, mate.position); locked = false; }
   }
   if (!locked) mate.picking = 0;
   return !locked;

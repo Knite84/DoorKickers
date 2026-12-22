@@ -197,6 +197,20 @@ Energies are worked out from the masses and speeds in the sources below. The hit
 
 ## 5. Furniture and wall materials
 
+**Status, 2026-12-22: built, awaiting the owner's check.** Materials are in `src/materials.js`, how each piece is built in `src/furniture-makeup.js`. Guards' bullets follow the same rules through furniture, but walls still stop them (effort 7).
+
+| Damage left after | 9mm | 5.56 | .338 | .50 | Buckshot |
+|---|---|---|---|---|---|
+| Interior wall | 75% | 88% | 94% | 96% | 89% |
+| Masonry | 0 | 0 | 0 | 52% | 0 |
+| Nightstand | 0 | 46% | 78% | 84% | 0 |
+| Full bookcase | 0 | 0 | 0 | 44% | 0 |
+| Sofa | 46% | 78% | 90% | 93% | 36% |
+| Fridge | 0 | 43% | 77% | 84% | 0 |
+| Washing machine | 0 | 0 | 53% | 69% | 0 |
+
+The evidence below describes the game before this change.
+
 **Evidence:** in `durability` (`src/furniture.js`), wood, appliances and fixtures all stop every bullet. Sofas and beds let every bullet through with no loss. A nightstand is perfect cover against a .50.
 
 **Goal:** you learn what is cover and what only hides you.
@@ -293,6 +307,13 @@ Energies are worked out from the masses and speeds in the sources below. The hit
 
 **Done when:** the owner can name each rifle from its black outline, and no gun is more than 5 draw instructions.
 
+**Built (2026-12-22, waiting for the owner to look).** All 34 guns are rebuilt from side outlines and turned shapes, with gloved hands that wrap the grip.
+- Shapes: `src/weapon-parts.js` (part types), `weapon-pieces.js` (shared stocks, sights, scopes), `weapon-hands.js`, `weapon-models.js` (the guns). `weapon-mesh.js` turns parts into geometry and `weapon-view.js` shows the held gun, building it when first carried.
+- **Measured:** 3 to 4 draw instructions per gun with hands (was 10 to 52), one more with a suppressor or while loading a shell; 8,360 to 14,950 triangles (was 204 to 840).
+- Resting poses are in `rests` in `weapon-handling.js`. The reload is drawn differently: the gun comes up and the free hand changes the magazine. No timings changed.
+- Look at them in `scripts/weapon-preview.html`, which has a black outline switch. Closest look-alikes: the two MRADs, the two Q Fixes, the two Glocks.
+- **Checked in the running game:** frame time is no worse (2.5 ms against 3.4 before, same spot), and aiming, reloading, switching and holstering look right with the M4A1. Not yet looked at in play: the knife strike, cover poses and casings with every gun. Grenades and tools in the hand are still plain shapes.
+
 ## 10. Guard models
 
 **Evidence** ([screenshot](audit/guard-3m.jpg)): the new suited guard holds up at 2–3 m. But every unarmored guard is now identical, the armored guard has a long neck and small head, the pistol sits beside the hands when aiming, and a fallen body folds into a heap. This is the second full rewrite by the same method.
@@ -314,6 +335,24 @@ Energies are worked out from the masses and speeds in the sources below. The hit
 **Owner decides:** may the game include model files? The polish plan says nothing needs an asset pipeline. `DESIGN.md` already allows CC0 art, and the README names GLB files as the future replacement path. They would ship with the game, so it stays browser-only.
 
 ## 11. Physics
+
+**Status, 2026-12-22: built, awaiting the owner's check.** No physics library. What each step became:
+
+1. `src/steady.js`: the mission moves in steps of 1/60 s and is drawn between them. The same play gives the same result at 30, 60 and 144 fps (`test/physics.test.js`).
+2. Grenades bounce and roll (`thrown` in `src/equipment.js`). The frag fuse went from 1.5 to 2.2 s, to leave time for a bank shot.
+3. Bodies are pushed by the bullet's momentum (`bodyPush` in `src/npc-body.js`) and thrown a little by blasts.
+4. Furniture shields a blast by material (`blastTuning`).
+5. Doors have a leaf that moves (`src/door-motion.js`). Sight, shots and walking still treat a door as open or shut, so you can't yet peek through a crack or shoot past a half-open leaf.
+6. Loose furniture can be pushed, dragged or tipped with U (`src/shove.js`). Pieces only turn by going over, and light baked into the room does not follow a moved piece.
+
+An independent review then found 11 faults, all fixed and, apart from the rubble that stayed between missions, the arrest hold and the smaller hitches, covered by tests. The ones that shaped the design:
+
+- A person never stops a door half way. Opened by hand it moves them aside for a moment and then goes past; only a kick hurts. So a door always looks as open or shut as it is.
+- Guards give a barricade 4 seconds without getting anywhere, then knock the piece over. In 603 trials on Martelli and 195 on a small map, every guard got through.
+- Guards could never open the garage door from its ends, and could get stuck stepping off the drive. Both were older faults. The garage door now goes up and over.
+- While a piece slides, routes and shadows are refreshed about once a second, which costs a short frame of about 18 ms. Refreshing only the cells round the piece would remove it.
+
+The evidence below describes the game before this change.
 
 **Evidence**
 

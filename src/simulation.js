@@ -16,6 +16,8 @@ import { stepBodies, guardEye } from './npc-body.js';
 import { piecesInArea } from './spatial.js';
 import { armorLevels } from './ballistics.js';
 import { createTeammate, stepMate } from './teammate.js';
+import { doorMotion, doorwayBusy, openDoor, stepDoors } from './door-motion.js';
+import { stepShove } from './shove.js';
 import { interactionTarget, objectiveState, stepObjectives, takeObjective } from './objectives.js';
 // Pure gameplay functions: no Three.js or DOM, so rules can be tested independently.
 export const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -160,7 +162,8 @@ export function stepMission(state, map, rules, delta, input) {
   // A slow frame moves in short strides, climbing as it goes: one long stride can meet the
   // landing's edge from too low on the stairs and stick there.
   const strides = Math.max(1, Math.ceil(speed * delta / 0.1));
-  for (let i = 0; i < strides; i++) {
+  const shovingNow = stepShove(state, map, rules, delta, input, movePlayer);
+  for (let i = 0; i < strides && !shovingNow; i++) {
     const moved = movePlayer(state.player, [input.x / length * speed * delta / strides, input.z / length * speed * delta / strides], map, state.doors, rules.ghost, state.wallPieces, { elevation: state.playerY, height: bodyHeight(state), windows: state.windowHealth, props: activeProps(state, map) });
     if (!blockedByHold(state, rules, state.player, moved)) state.player = moved;
     const step = strides > 1 && state.velocityY <= 0 ? stairHeight(map, state.player) : null;
@@ -188,6 +191,7 @@ export function stepMission(state, map, rules, delta, input) {
   }
   if(state.playerCover&&Math.abs(state.playerY-state.playerCover.elevation)>.25) leavePlayerCover(state,map);
   stepGuards(state, map, rules, delta, { canSee, movePlayer });
+  stepDoors(state, map, delta, movePlayer);
   stepMate(state, map, rules, delta, { movePlayer });
   stepEquipment(state, map, rules, delta);
   stepBodies(state, map, delta);
@@ -206,8 +210,12 @@ export function interact(state, map) {
     // Closing a door over the player would trap their collision circle.
     if (state.doors[doorIndex] && intersectsBox(state.player, state.player, { center: map.doors[doorIndex].position, size: map.doors[doorIndex].size }, 0.3)) return 'Step clear of the doorway to close it.';
     if (state.doors[doorIndex] && mateUp(state) && Math.abs(state.mate.elevation - elevation(map.doors[doorIndex])) < 0.6 && intersectsBox(state.mate.position, state.mate.position, { center: map.doors[doorIndex].position, size: map.doors[doorIndex].size }, 0.3)) return 'Your teammate is in the doorway.';
-    state.doors[doorIndex] = !state.doors[doorIndex];
-    return state.doors[doorIndex] ? 'Door opened.' : 'Door closed.';
+    if (state.doors[doorIndex]) {
+      const busy = doorwayBusy(state, map, doorIndex);
+      if (busy) return busy;
+      state.doors[doorIndex] = false; return 'Door closed.';
+    }
+    return openDoor(state, map, doorIndex, state.player, doorMotion.press) ? 'Door opened.' : 'Something heavy is behind the door. Keep pushing, or kick it.';
   }
   if(nearby?.kind==='window')return climbWindow(state,map,nearby.index);
   return state.goals?.includes('archive') === false ? 'Move closer to a door or window to interact.' : 'Move closer to a door, window, or the archive to interact.';

@@ -7,7 +7,7 @@
 // guards path past it), hides only what is below knee height, makes a noise guards can
 // hear, and counts as disturbed furniture a guard who sees it reports. It does not
 // stand back up. The rule "Breakable furniture" switches tipping off with breaking.
-import { propBroken, propTipped, elevation } from './world.js';
+import { propAt, propBroken, propTipped, elevation } from './world.js';
 import { alertGuards } from './combat.js';
 
 export const tipping = {
@@ -25,7 +25,7 @@ export const canTip = prop => tipping.kinds.includes(prop?.kind);
 // Add a push to a piece from `direction` ([x, z] or [x, y, z], the way the hit travelled).
 // Returns true the moment it tips.
 export function pushProp(state, map, rules, index, direction, kind) {
-  const prop = map.props[index];
+  const prop = propAt(state, map, index);
   if (rules?.destructibleFurniture === false || !canTip(prop) || propBroken(state, index) || propTipped(state, index)) return false;
   const amount = tipping.push[kind] ?? tipping.push.bullet;
   state.propPush ??= {}; state.propPush[index] = (state.propPush[index] ?? 0) + amount;

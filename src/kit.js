@@ -5,7 +5,7 @@ import { ballisticsFor } from './ballistics.js';
 export const weapons = {
   rifle: { name: 'Assault rifle', penetration: 4, magazine: 30, reload: 1.4, interval: 0.11, damage: 50, pellets: 1, spread: 0, automatic: true, length: 0.48, color: 0x354438 },
   pistol: { name: 'Pistol', penetration: 2, magazine: 12, reload: 1, interval: 0.25, damage: 35, pellets: 1, spread: 0, automatic: false, length: 0.22, color: 0x56605b },
-  shotgun: { name: 'Shotgun', penetration: 1, magazine: 6, reload: 2, interval: 0.8, damage: 12, pellets: 8, spread: 0.055, automatic: false, length: 0.65, color: 0x8b6746 },
+  shotgun: { name: 'Shotgun', penetration: 1.3, magazine: 6, reload: 2, interval: 0.8, damage: 12, pellets: 8, spread: 0.055, automatic: false, length: 0.65, color: 0x8b6746 },
   sniper: { name: 'Sniper rifle', penetration: 6, magazine: 5, reload: 2.2, interval: 1.1, damage: 100, pellets: 1, spread: 0, automatic: false, length: 0.8, color: 0x52614a, scope: [2, 8], push: 'sniper' },
   // Added with the owner's lists (2026-11-13). `scope` is the magnification range the mouse
   // wheel steps through while aiming; DMRs carry a 2-4x LPVO (owner).
@@ -111,7 +111,7 @@ export function weaponSpec(key) {
   // Damage comes from the cartridge and barrel; the hand-set numbers cover everything else.
   const chosen = modelSets[id]?.[model], gun = { ...weapons[id], ...chosen, ...(chosen && { model }) }, shot = ballisticsFor(gun.caliber, gun.barrel);
   if (!shot) return chosen ? specs[key] = gun : weapons[id];
-  return specs[key] = { ...gun, ...(shot && { damage: shot.damage, pierce: shot.pierce, handgun: shot.handgun, joules: shot.joules, subsonicPierce: shot.subsonicPierce, subsonic: { damage: shot.subsonicDamage, penetration: gun.subsonic?.penetration ?? 0.85 } }) };
+  return specs[key] = { ...gun, ...(shot && { damage: shot.damage, pierce: shot.pierce, handgun: shot.handgun, joules: shot.joules, momentum: shot.momentum, quietMomentum: shot.quietMomentum, subsonicPierce: shot.subsonicPierce, subsonic: { damage: shot.subsonicDamage, penetration: gun.subsonic?.penetration ?? 0.85 } }) };
 }
 // Whether a weapon fires suppressed: a fitted suppressor, or one built in.
 export const isSuppressed = (inventory, id) => !!(inventory?.weapons?.[id]?.suppressor || weaponSpec(weaponKey(inventory, id))?.integralSuppressor);
@@ -125,7 +125,7 @@ export const ammoTypes = {
   solid: { name: 'Solid core', pierce: 1.2, damage: 0.85, wall: 2, penetration: 4, description: 'Highest penetration through soft walls and guards; reduced body damage.' },
   // Shotgun only: one heavy projectile in place of the buckshot spread (owner, 2026-11-12).
   // Damage and penetration multiply the shotgun's per-pellet numbers: 12 x 7 = 84 in one hit.
-  slug: { name: 'Slug', pierce: 0.9, blunt: 0.45, damage: 7, wall: 2.5, penetration: 3, pellets: 1, only: ['shotgun'], description: 'Shotgun only. One heavy slug instead of buckshot: no spread, hits hard and punches through walls and furniture.' },
+  slug: { name: 'Slug', pierce: 0.9, blunt: 0.45, damage: 7, wall: 2.5, penetration: 2.3, pellets: 1, only: ['shotgun'], description: 'Shotgun only. One heavy slug instead of buckshot: no spread, hits hard and punches through walls and furniture.' },
 };
 // The ammo a weapon can load: every general type, plus any made for it alone.
 export const ammoFor = id => Object.fromEntries(Object.entries(ammoTypes).filter(([, ammo]) => !ammo.only || ammo.only.includes(id)));

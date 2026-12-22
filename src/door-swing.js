@@ -1,15 +1,13 @@
-// Swinging doors, drawn only (POLISH_PLAN step 6.2). Pure functions, tested in Node.
+// Which way a door swings. Pure functions, tested in Node.
 //
-// The simulation still treats a door as open or closed (state.doors), and that is
-// what blocks movement, sight, shots and guard routes. This module only decides how
-// the drawn leaf turns: which end is the hinge, which way it swings, and how far it
-// has got. A door swings away from whoever opened it, on the hinge whose open leaf
-// clears walls and furniture best.
+// `state.doors` says whether a doorway is open, and that is what blocks movement, sight, shots
+// and guard routes. This module decides which end of the leaf is the hinge and which way it
+// swings: away from whoever opened it, on the hinge whose open leaf clears walls and furniture
+// best. How the leaf then moves is src/door-motion.js.
 import { piecesInArea } from './spatial.js';
 import { activeProps, propHeight, elevation, doorHeight } from './world.js';
 
 export const swing = {
-  time: 0.45,               // seconds from closed to open (and back)
   open: Math.PI / 2 * 0.96, // how far an open door turns, radians (just short of the wall)
   leaf: 0.04,               // thickness of the drawn leaf, metres
 };
@@ -68,12 +66,3 @@ export function chooseSwing(state, map, door, opener) {
   options.sort((a, b) => a.clash - b.clash || a.hinge - b.hinge);
   return { hinge: options[0].hinge, side };
 }
-
-// Move the open fraction (0 closed, 1 open) toward the door's state over swing.time.
-// Returns the eased fraction to draw.
-export function stepSwing(current, open, dt) {
-  const target = open ? 1 : 0, step = dt / swing.time;
-  const next = current < target ? Math.min(target, current + step) : Math.max(target, current - step);
-  return next;
-}
-export const easeSwing = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - (1 - t) ** 3);

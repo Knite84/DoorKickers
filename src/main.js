@@ -1,3 +1,5 @@
+import { shoveTarget } from './shove.js';
+import { STEP, createClock, drawBetween, remember } from './steady.js';
 import './style.css';
 import './ui.css';
 import { schema, defaults, presets, restoreSavedRules } from './rules.js';
@@ -20,7 +22,7 @@ import { bindCombatMouse } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
 import { cutPower } from './lighting.js';
 import { exposureRange, graphicsPresets, loadGraphics, saveGraphics } from './graphics.js';
-import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, interactionPrompt, formatClock, noticeText } from './hud-model.js';
+import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, interactionPrompt, shovePrompt, formatClock, noticeText } from './hud-model.js';
 import { loadSettings, saveSettings, loadBindings, saveBindings, actionLookup, keyLabel } from './settings.js';
 import { createSettingsMenu } from './settings-menu.js';
 import { createScreens } from './screens.js';
@@ -247,7 +249,7 @@ new ResizeObserver(fitHud).observe($('.viewport')); fitHud();
 const hint = (label, ...codes) => `<span>${codes.map(code => `<kbd>${keyLabel(code)}</kbd>`).join('')}${label}</span>`;
 function renderHints() {
   const b = bindings;
-  $('#hints').innerHTML = [hint('Move', b.forward, b.left, b.back, b.right), hint('Inventory', 'Tab'), hint('Interact', b.interact), ...(state.mate ? [hint('Teammate', b.mateGo, b.mateFollow)] : []), hint('Run', b.run), hint('Creep', b.creep), hint('Crouch', b.crouch), hint('Jump', b.jump),
+  $('#hints').innerHTML = [hint('Move', b.forward, b.left, b.back, b.right), hint('Inventory', 'Tab'), hint('Interact', b.interact), hint('Kick / push', b.shove), ...(state.mate ? [hint('Teammate', b.mateGo, b.mateFollow)] : []), hint('Run', b.run), hint('Creep', b.creep), hint('Crouch', b.crouch), hint('Jump', b.jump),
     hint('Fire', 'LMB'), hint('Aim', b.aim), hint('Reload', b.reload), hint('Holster', b.holster), hint('Cover', b.cover), hint('Peek', b.peek), hint('Map', b.map), hint('View', b.view), hint('Pause', b.pause)].join('');
 }
 renderHints(); applySettings();
@@ -685,6 +687,8 @@ for (let degrees = 0; degrees < 360; degrees += 15) {
 }
 screens.menu(webglFailed ? '3D rendering is unavailable. This prototype needs a browser with WebGL2 and hardware acceleration enabled.' : '');
 let previous = performance.now(), oldStatus = state.status;
+const clock = createClock();
+let shoveSaid = null, stepBefore = null, feelView = null, feelBefore = null;
 function frame(now) {
   const frameTime = now - previous;
   const dt = Math.min(frameTime / 1000, 0.05); previous = now;
@@ -693,20 +697,26 @@ function frame(now) {
     x: Number(down('right', 'ArrowRight')) - Number(down('left', 'ArrowLeft')),
     z: Number(down('back', 'ArrowDown')) - Number(down('forward', 'ArrowUp')),
     creep: down('creep', 'ControlRight'), running: down('run', 'ShiftRight'),
-    peek: down('peek') && !menuVisible && !mapOpen,
+    peek: down('peek') && !menuVisible && !mapOpen, shove: down('shove') && !menuVisible && !mapOpen,
   };
   if (!menuVisible) scene?.look((Number(held.has('KeyL')) - Number(held.has('KeyJ'))) * dt * 1.5, (Number(held.has('KeyI')) - Number(held.has('KeyK'))) * dt * 1.2);
   const movement = scene?.movement(localInput.x, localInput.z) ?? [localInput.x, localInput.z];
   const gait = movementGait(state, localInput);
   // Acceleration and deceleration: shape the held direction into a direction plus a fraction of full speed.
   const frozen = state.status !== 'active' || !!state.playerCover;
-  const shaped = shapeInput(feelState, { x: movement[0], z: movement[1] }, dt, { smoothing: playerSettings.moveSmoothing, frozen });
-  const input = { ...localInput, x: shaped.x, z: shaped.z, pace: shaped.pace };
-  const before = [...state.player], topSpeed = topMoveSpeed(state, rules, gait);   // before the step, which may change who holds you
-  stepMission(state, map, rules, dt, input);
-  const feel = observeMotion(feelState, state, map, before, gait, topSpeed, dt, { localX: localInput.x, bobScale: playerSettings.viewBob });
-  if (state.status === 'active') for (const step of feel.events) { state.events.push(step); }
-  if (firing && weapons[state.inventory.equipped]?.automatic) shoot(now);
+  // The mission moves in steps of one length (src/steady.js); a frame runs however many are due.
+  for (let due = clock.steps(dt); due > 0; due--) {
+    stepBefore = remember(state); feelBefore = feelView;
+    const shaped = shapeInput(feelState, { x: movement[0], z: movement[1] }, STEP, { smoothing: playerSettings.moveSmoothing, frozen });
+    const input = { ...localInput, x: shaped.x, z: shaped.z, pace: shaped.pace };
+    const before = [...state.player], topSpeed = topMoveSpeed(state, rules, gait);   // before the step, which may change who holds you
+    stepMission(state, map, rules, STEP, input);
+    const feel = observeMotion(feelState, state, map, before, gait, topSpeed, STEP, { localX: localInput.x, bobScale: playerSettings.viewBob });
+    feelView = feel.view;
+    if (state.status === 'active') for (const step of feel.events) { state.events.push(step); }
+    if (firing && weapons[state.inventory.equipped]?.automatic) shoot(now);
+  }
+  const part = clock.part, bob = feelBefore && feelView ? Object.fromEntries(Object.keys(feelView).map(key => [key, feelBefore[key] + (feelView[key] - feelBefore[key]) * part])) : feelView;
   // Sound (src/audio.js, src/sound-plan.js): the player's ears follow the camera, the room sets the echo.
   const ears = playerEye(state), earsFacing = scene?.aim(state).direction ?? [0, 0, -1];
   audio.setListener(ears, earsFacing); audio.setRoom(roomReverb(map, ears)); audio.setWeaponVolume(rules.gunVolume);
@@ -735,7 +745,7 @@ function frame(now) {
   // Keep the zoom inside the scope in hand (a DMR's LPVO stops at 4x).
   const scopeRange = equippedWeapon(state)?.scope;
   if (scopeRange) scopeZoom = Math.max(scopeRange[0], Math.min(scopeRange[1], scopeZoom));
-  scene?.draw(state, rules, dt, { moving: shaped.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? feel.view : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun });
+  drawBetween(stepBefore, state, part, () => scene?.draw(state, rules, dt, { moving: feelState.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? bob : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun }));
   // The scope overlay waits until the scope has come up to the eye (src/weapon-handling.js).
   const scoped = exposed && !menuVisible && !!scene?.scoped();
   captureStatus.hidden = !scene?.capturingLight();
@@ -776,8 +786,9 @@ function frame(now) {
   }
   const target = state.status === 'active' && !mapOpen && !menuVisible ? interactionTarget(state, map) : null;
   const promptText = interactionPrompt(target && (['captive', 'archive'].includes(target.kind) ? target : target.kind === 'door'
-    ? { kind: 'door', open: state.doors[target.index], locked: state.lockedDoors?.[target.index], broken: state.doorHealth[target.index] <= 0 }
-    : { kind: 'window', broken: state.windowHealth[target.index] <= 0, climbable: map.windows[target.index].climbable }));
+    ? { kind: 'door', open: state.doors[target.index], locked: state.lockedDoors?.[target.index], broken: state.doorHealth[target.index] <= 0, kickKey: keyLabel(bindings.shove) }
+    : { kind: 'window', broken: state.windowHealth[target.index] <= 0, climbable: map.windows[target.index].climbable })) || (state.status === 'active' && !mapOpen && !menuVisible && !aimed && !state.shoving?.dir ? shovePrompt(shoveTarget(state, map), keyLabel(bindings.shove)) : '');
+  if (state.shoveNote && state.shoveNote !== shoveSaid) { shoveSaid = state.shoveNote; message(shoveSaid.text, 3); }
   $('#interaction-prompt').hidden = !promptText;
   if ($('#interaction-prompt').textContent !== promptText) $('#interaction-prompt').textContent = promptText;
   const arrowOpacity = damageArrowOpacity(state);

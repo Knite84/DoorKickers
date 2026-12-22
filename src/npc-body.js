@@ -263,6 +263,15 @@ export const guardDisabled = guard => guard.health <= 0 || !!guard.incapacitated
 export const guardSpeed = guard => guard.fallen ? 0 : guard.injuries?.leftLeg && guard.injuries?.rightLeg ? 0.25 : guard.injuries?.leftLeg || guard.injuries?.rightLeg ? 0.48 : 1;
 export const guardShotInterval = guard => guard.injuries?.leftArm || guard.injuries?.rightArm ? 1.8 : 0.8;
 
+// How hard hits throw a body. A bullet gives it the momentum it loses on the way (kg·m/s):
+// real bullets don't knock people over, so this is a nudge that grows with the round.
+export const bodyPush = { mass: 2.5, usual: 3.6, most: 5 };
+// Throw a whole fallen body away from a point, upward a little, at up to `speed` m/s.
+export function pushBody(person, from, speed) {
+  const body = person.ragdoll, middle = body.points.pelvis.position, away = [middle[0] - from[0], 0, middle[2] - from[2]], length = Math.hypot(...away) || 1;
+  for (const point of Object.values(body.points)) [away[0] / length, 0.45, away[2] / length].forEach((v, i) => { point.previous[i] -= v * speed / 120; });
+  body.asleep = false; body.still = 0;
+}
 export function reactToHit(guard, hit = {}, dead = false) {
   const zone = hit.zone ?? 'chest';
   guard.injuries ??= {};
@@ -286,7 +295,7 @@ export function reactToHit(guard, hit = {}, dead = false) {
   guard.ragdoll.asleep = false; guard.ragdoll.still = 0;
   if (zone !== 'head' && hit.direction) {
     const point = guard.ragdoll.points[hit.joint ?? (zone === 'stomach' ? 'pelvis' : 'chest')];
-    if (point) point.previous = point.previous.map((v, i) => v - hit.direction[i] * 0.012);
+    if (point) point.previous = point.previous.map((v, i) => v - hit.direction[i] * Math.min(bodyPush.most, (hit.push ?? bodyPush.usual) / bodyPush.mass) / 120);
   }
 }
 

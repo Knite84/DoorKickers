@@ -5,6 +5,7 @@ import { resolveMap } from '../src/maps/index.js';
 import { defaults } from '../src/rules.js';
 import { createMission, movePlayer, interact } from '../src/simulation.js';
 import { equip, weaponSpec } from '../src/kit.js';
+import { keptDamage, lossPerCm } from '../src/materials.js';
 import { fireWeapon } from '../src/weapons.js';
 import { removeUnsupportedPieces } from '../src/destruction.js';
 
@@ -17,7 +18,7 @@ function shoot(weapon, ammoType, { z = -4.25, velocity = 'supersonic', map = par
 const layers = result => result.impacts.filter(i => i.kind === 'wall' && i.material !== 'masonry');
 
 test('successive intact walls show ammunition and firearm penetration differences', () => {
-  for (const [weapon, expected] of Object.entries({ shotgun: [1, 1, 4], pistol: [1, 2, 6], rifle: [1, 4, 6], sniper: [2, 6, 6] })) {
+  for (const [weapon, expected] of Object.entries({ shotgun: [1, 3, 6], pistol: [1, 5, 6], rifle: [2, 6, 6], sniper: [4, 6, 6] })) {
     for (const [index, ammo] of ['hollow', 'standard', 'solid'].entries()) {
       const result = shoot(weapon, ammo, { rules: { ...defaults, guardCount: 0 } });
       assert.equal(layers(result).length, expected[index], `${weapon}/${ammo}`);
@@ -29,9 +30,11 @@ test('solid core reaches a guard beyond three walls with reduced body damage', (
   const result = shoot('rifle', 'solid');
   assert.equal(new Set(layers(result).map(i => i.wall)).size, 3);
   assert.equal(result.shot.kind, 'guard');
-  const expectedDamage = weaponSpec('rifle:m4urgi').damage * 0.85 * 0.8 ** 6;
+  const rifle = weaponSpec('rifle:m4urgi'), sheets = 6 * lossPerCm('drywall') * 1.27;
+  const expectedDamage = rifle.damage * 0.85 * keptDamage(rifle.penetration * 4, sheets);
   assert.ok(Math.abs(result.state.guards[0].health - (100 - expectedDamage)) < 1e-8);
-  assert.equal(shoot('rifle', 'standard').state.guards[0].health, 100);
+  const standard = 100 - shoot('rifle', 'standard').state.guards[0].health;
+  assert.ok(Math.abs(standard - rifle.damage * keptDamage(rifle.penetration, sheets)) < 1e-6, 'standard gets there with less');
   assert.equal(shoot('rifle', 'hollow').state.guards[0].health, 100);
 });
 

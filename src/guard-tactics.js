@@ -1,7 +1,9 @@
 import { segmentClear, damageMate, damagePlayer, shatterWindow } from './combat.js';
-import { elevation, playerEye, doorCenter, doorSize, windowCenter, windowSize, propBox } from './world.js';
+import { elevation, playerEye, doorCenter, doorSize, windowCenter, windowSize, propBox, propsOf } from './world.js';
 import { navigationFor, findGuardPath } from './navigation.js';
 import { rayBox } from './destruction.js';
+import { crossing, pistolBudget } from './furniture-makeup.js';
+import { keptDamage } from './materials.js';
 import { guardEye, guardWeaponPose, hitGuard, rayCapsule } from './npc-body.js';
 import { foeEye, mateUp } from './intruders.js';
 import { aimSpread } from './guard-wounds.js';
@@ -13,7 +15,7 @@ export function coverClear(state,map,a,b,concealment = true) {
   const length = Math.hypot(...b.map((v,i)=>v-a[i]));
   const direction = b.map((v,i)=>(v-a[i])/(length||1));
   // Concealment (sight) counts soft pieces and low debris; bullets (concealment off) only what stops a shot.
-  return !map.props.some((prop,index) => {
+  return !propsOf(state,map).some((prop,index) => {
     if (concealment && prop.kind === 'planter') return rayBox(a,direction,[prop.position[0],elevation(prop)+1.05,prop.position[1]],[prop.size[0],2.1,prop.size[1]],length-0.02)!==null;
     const box=propBox(state,map,index,concealment?'sight':'bullet');
     return box!==null&&rayBox(a,direction,box.center,box.size,length-0.02)!==null;
@@ -140,13 +142,21 @@ export function fireGuardShot(state,map,rules,guard) {
   const block=(center,size)=> { const hit=rayBox(origin,direction,center,size,stop); if(hit!==null) stop=Math.min(stop,hit); };
   for (const piece of state.wallPieces) if(piece.hp>0) block(piece.center,piece.size);
   map.doors.forEach((door,i)=> { if(!state.doors[i]) block(doorCenter(door),doorSize(door)); });
-  map.props.forEach((_,index)=> { const box=propBox(state,map,index,'bullet'); if(box) block(box.center,box.size); });
+  // Furniture slows their round just as it slows yours, until it runs out.
+  const pieces=propsOf(state,map).flatMap((prop,index)=> { const through=propBox(state,map,index)&&crossing(prop,origin,direction,stop); return through?[through]:[]; }).sort((a,b)=>a.enter-b.enter);
+  let budget=pistolBudget;
+  const slowed=[];
+  for (const through of pieces) {
+    if(through.cost>=budget) { stop=Math.min(stop,through.enter); break; }
+    budget-=through.cost; slowed.push({at:through.enter,kept:keptDamage(pistolBudget,pistolBudget-budget)});
+  }
+  const force=at=>slowed.findLast(piece=>piece.at<at)?.kept??1;
   const exposed=playerEye(state);
   const mateHit=mateUp(state)?hitGuard(state.mate,origin,direction,stop):null;
   let hit=rayCapsule(origin,direction,[state.player[0],(state.playerY??0)+0.3,state.player[1]],[exposed[0],exposed[1]-0.05,exposed[2]],0.28,stop);
   // Whichever of you is in front takes it.
-  if(mateHit&&(hit===null||mateHit.distance<hit)) { hit=null; stop=mateHit.distance; damageMate(state,rules.guardDamage,{zone:mateHit.zone,joint:mateHit.joint,direction,origin}); }
-  if(hit!==null) { stop=hit; damagePlayer(state,rules,rules.guardDamage,[origin[0],origin[2]]); }
+  if(mateHit&&(hit===null||mateHit.distance<hit)) { hit=null; stop=mateHit.distance; damageMate(state,rules.guardDamage*force(stop),{zone:mateHit.zone,joint:mateHit.joint,direction,origin}); }
+  if(hit!==null) { stop=hit; damagePlayer(state,rules,rules.guardDamage*force(hit),[origin[0],origin[2]]); }
   // Glass never stops the bullet, but it breaks, as it does for the player's shots. The guard
   // who shot it out does not then report it as suspicious damage.
   (map.windows??[]).forEach((window,i)=> {

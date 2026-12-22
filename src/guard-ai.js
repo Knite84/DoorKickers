@@ -3,9 +3,10 @@ import { isArmed } from './kit.js';
 import { isFreed } from './captive.js';
 import { bumped, recognition } from './noticing.js';
 import { arrest, arrestsOn, chaseSpeed, followSpeed, withinReach } from './arrest.js';
-import { elevation, doorCenter, doorSize, windowCenter, windowSize, supportHeight, propDown } from './world.js';
+import { elevation, doorCenter, doorSize, windowCenter, windowSize, supportHeight, propDown, propsOf } from './world.js';
 import { rayBox } from './destruction.js';
 import { walkTo } from './walking.js';
+import { openDoor } from './door-motion.js';
 import { intruders } from './intruders.js';
 import { guardDisabled, guardShotInterval, guardEye } from './npc-body.js';
 import { stepWoundedCover, fireGuardShot, coverClear } from './guard-tactics.js';
@@ -32,7 +33,7 @@ function evidence(state, map) {
     if (state.doorHealth[index] < state.doorMaxHealth[index]) result.push({ id: `door:${index}`, kind: 'damage', center: doorCenter(door), size: doorSize(door), elevation: elevation(door), label: 'door' });
   });
   // Smashed furniture is evidence too, like a broken window.
-  map.props.forEach((prop, index) => {
+  propsOf(state, map).forEach((prop, index) => {
     // Broken or knocked-over furniture is something a guard notices and reports.
     if (propDown(state, index)) result.push({ id: `furniture:${index}`, kind: 'damage', center: [prop.position[0], elevation(prop) + 0.45, prop.position[1]], size: [prop.size[0], 0.9, prop.size[1]], elevation: elevation(prop), label: 'furniture' });
   });
@@ -57,11 +58,13 @@ function remember(guard, report) {
   guard.mode = guard.target.kind === 'player' ? 'pursue' : guard.target.kind === 'gather' ? 'gather' : 'investigate';
   guard.nextPathAt = 0;
 }
+// To the middle of an ordinary door, and to the nearest stretch of a wide one such as a garage door.
+const doorGap = (point, door) => Math.hypot(...[0, 1].map(axis => Math.max(0, Math.abs(point[axis] - door.position[axis]) - Math.max(0, door.size[axis] / 2 - 0.45))));
 function walk(guard, target, speed, state, map, delta, movePlayer) {
   walkTo(guard, target, speed, state, map, delta, movePlayer, () => {
     // Guards have door access; opening it remains part of the shared world state.
     map.doors.forEach((door, index) => {
-      if (!state.doors[index] && Math.abs(elevation(door) - elevation(guard)) < 0.55 && gap(guard.position, door.position) < 1.25) { state.lockedDoors[index] = false; state.doors[index] = true; }
+      if (!state.doors[index] && Math.abs(elevation(door) - elevation(guard)) < 0.55 && doorGap(guard.position, door) < 1.25) { state.lockedDoors[index] = false; openDoor(state, map, index, guard.position); }
     });
   });
 }

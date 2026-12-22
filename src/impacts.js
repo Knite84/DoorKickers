@@ -65,6 +65,9 @@ export function boxFaces(origin, direction, center, size) {
 const floorFinish = { carpet: 'fabric', bamboo: 'wood', woodTile: 'wood', plankTile: 'wood', deckBoards: 'wood', vinyl: 'wood', greyTile: 'ceramic', stoneTile: 'ceramic', concrete: 'masonry', grass: 'dirt' };
 const pieceClass = { drywall: 'drywall', ceiling: 'drywall', timber: 'wood', particleboard: 'wood', truss: 'wood', deck: 'wood', trunk: 'wood', masonry: 'masonry', concrete: 'masonry', earth: 'dirt', post: 'metal' };
 const propKindClass = { fridge: 'metal', laundryMachine: 'metal', furnace: 'metal', waterHeater: 'metal', fireplace: 'masonry', barCounter: 'masonry', arch: 'masonry', island: 'masonry', cabinets: 'wood', wallTV: 'glass', mirror: 'glass', ceilingFan: 'wood' };
+// What the part of a piece that was hit throws up (src/furniture-makeup.js).
+const materialEffect = { oak: 'wood', pine: 'wood', mdf: 'wood', paper: 'fabric', foam: 'fabric', steel: 'metal', granite: 'masonry', brick: 'masonry', porcelain: 'ceramic', glass: 'glass', soil: 'dirt' };
+const partMaterial = part => part?.solid ?? (part?.skin?.[1] > 0 ? part.skin[0] : part?.inside);
 const furnitureClassEffect = { soft: 'fabric', wood: 'wood', heavy: 'metal', fixture: 'ceramic', glass: 'glass', unbreakable: 'wood' };
 
 // The effect class for something a shot hit.
@@ -77,7 +80,8 @@ export function effectClass(map, hit) {
     case 'prop': case 'decor': {
       const prop = (hit.kind === 'prop' ? map.props : map.decor ?? [])[hit.index];
       if (!prop) return 'wood';
-      return propKindClass[prop.kind] ?? furnitureClassEffect[furnitureClass(prop)] ?? 'wood';
+      const own = furnitureClass(prop) !== 'soft' && materialEffect[partMaterial(hit.first)];
+      return own || (propKindClass[prop.kind] ?? furnitureClassEffect[furnitureClass(prop)] ?? 'wood');
     }
     case 'wall': {
       if (hit.pieceObject?.floor && hit.position && map.surfaces) {
@@ -101,6 +105,7 @@ function struck(state, map, impact) {
   }
   if (impact.kind === 'door') { const door = map.doors[impact.index]; return door ? { center: doorCenter(door), size: doorSize(door), owner: { kind: 'door', index: impact.index } } : null; }
   if (impact.kind === 'glass') { const window = map.windows?.[impact.index]; return window ? { center: windowCenter(window), size: windowSize(window), owner: { kind: 'window', index: impact.index } } : null; }
+  if (impact.kind === 'prop' && impact.first) return { center: impact.first.center, size: impact.first.size, back: impact.last, owner: { kind: 'prop', index: impact.index, place: impact.place } };
   if (impact.kind === 'prop' || impact.kind === 'decor') {
     const box = impact.kind === 'prop' ? propBox(null, map, impact.index) : decorBox(null, map, impact.index);
     return box ? { ...box, owner: { kind: impact.kind, index: impact.index } } : null;
@@ -120,6 +125,9 @@ export function shotMarks(state, map, pellet) {
   const faces = hits.map(hit => {
     const box = struck(state, map, hit);
     const sides = box && boxFaces(pellet.origin, direction, box.center, box.size);
+    // Furniture is hit part by part: the way out may be through another one.
+    const back = sides && box.back && boxFaces(pellet.origin, direction, box.back.center, box.back.size);
+    if (back) sides.exit = back.exit;
     return { hit, box, sides };
   });
   faces.forEach(({ hit, box, sides }, i) => {

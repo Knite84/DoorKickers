@@ -20,6 +20,7 @@ export const armorLevels = {
 };
 
 export const energy = (grains, fps) => 0.5 * grains * 6.479891e-5 * (fps * 0.3048) ** 2;   // joules
+export const momentum = (grains, fps) => grains * 6.479891e-5 * fps * 0.3048;   // kg·m/s
 export const damageOf = (joules, bore) => tuning.scale * Math.sqrt(joules) * (bore / 9) ** tuning.bore;
 // Muzzle speed from this barrel: published for the test barrel, adjusted per inch.
 export const muzzleSpeed = (caliber, barrel) => caliber.fps + ((barrel ?? caliber.barrel) - caliber.barrel) * caliber.perInch;
@@ -36,6 +37,7 @@ export function ballisticsFor(name, barrel) {
   const result = {
     damage: Math.round(damage * 10) / 10, pierce: caliber.pierce, handgun: !!caliber.handgun,
     subsonicDamage: Math.min(1, quiet / damage), subsonicPierce: caliber.subsonic?.pierce ?? caliber.pierce * slow.fps / speed,
+    momentum: momentum(caliber.grains, speed), quietMomentum: momentum(slow.grains, slow.fps),
     speed: Math.round(speed), joules: Math.round(energy(caliber.grains, speed)),
   };
   cache.set(key, result);
@@ -45,9 +47,11 @@ export function ballisticsFor(name, barrel) {
 // One projectile as it leaves the gun. `weapon` is a weaponSpec, `ammo` an ammoTypes entry.
 export function projectileFor(weapon, ammo, subsonic = false) {
   const slow = subsonic ? weapon.subsonic?.damage ?? 0.8 : 1;
+  // Shotguns have no cartridge row: a pellet of 00 buckshot, or a one-ounce slug.
+  const push = (subsonic ? weapon.quietMomentum : weapon.momentum) ?? (ammo.pellets === 1 ? 13 : 1.4);
   const pierce = subsonic ? weapon.subsonicPierce ?? (weapon.pierce ?? 1) * 0.85 : weapon.pierce ?? 1;
   return {
-    damage: weapon.damage * ammo.damage * slow, pierce: pierce + (ammo.pierce ?? 0), blunt: ammo.blunt ?? tuning.blunt,
+    push, damage: weapon.damage * ammo.damage * slow, pierce: pierce + (ammo.pierce ?? 0), blunt: ammo.blunt ?? tuning.blunt,
     pellets: ammo.pellets ?? weapon.pellets ?? 1, wear: (ammo.pellets ?? weapon.pellets ?? 1) > 1 ? 0.35 : weapon.handgun ? 1 : 2,
   };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { martelli } from '../src/maps/martelli.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
-import { doorFrame, openLeafBox, swingAngle, chooseSwing, leafClash, stepSwing, easeSwing, swing } from '../src/door-swing.js';
+import { doorFrame, openLeafBox, swingAngle, chooseSwing, leafClash, swing } from '../src/door-swing.js';
 
 const state = createMission(martelli, { ...defaults, guardCount: 0 });
 // A plain door along x and one along z, built by hand.
@@ -48,11 +48,4 @@ test('the chosen hinge clashes no more than the other one, and most Martelli doo
     if ([-1, 1].some(h => [-1, 1].some(s => leafClash(state, martelli, door, h, s) < 1e-4))) clear++;
   }
   assert.ok(clear >= martelli.doors.length * 0.8, `${clear} of ${martelli.doors.length} doors have a clear swing`);
-});
-
-test('the swing reaches open in the swing time and eases', () => {
-  let t = 0, frames = 0;
-  while (t < 1 && frames < 200) { t = stepSwing(t, true, 1 / 60); frames++; }
-  assert.ok(Math.abs(frames / 60 - swing.time) < 2 / 60);
-  assert.equal(easeSwing(0), 0); assert.equal(easeSwing(1), 1); assert.ok(easeSwing(0.5) > 0.5);
 });

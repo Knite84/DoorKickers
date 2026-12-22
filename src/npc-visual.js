@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bodySegments, guardPose, guardWeaponPose } from './npc-body.js';
 import { boneFrames, restFrames, buildBody, guardLook } from './npc-shape.js';
 import { modelFor } from './weapon-models.js';
+import { buildParts } from './weapon-mesh.js';
 
 // ---- Procedural PBR Material Palette (cached once, shared by all guards) --------
 
@@ -107,6 +108,17 @@ export function getGuardBodyMaterials() {
   return sharedBodyMaterials;
 }
 
+// The first-person pistol without hands or suppressor, in low detail: one mesh per main
+// colour. Every guard with the same model shares the geometry.
+const sidearms = new Map();
+function sidearm(model) {
+  if (sidearms.has(model)) return sidearms.get(model);
+  const byColor = new Map();
+  for (const part of model.parts) if (!part.role) byColor.set(part.color, [...byColor.get(part.color) ?? [], part]);
+  const pieces = [...byColor].map(([color, parts]) => ({ color, geometry: buildParts(parts, { rough: true, paint: false }) }));
+  sidearms.set(model, pieces); return pieces;
+}
+
 // ---- Guard Visual --------------------------------------------------------------
 
 // A guard as drawn. The simulation's 16 joints (npc-body.js) drive everything.
@@ -123,16 +135,9 @@ export function createGuardVisual(material, { body = 'capsules', look = null, bo
   const model = new THREE.Group(); model.rotation.y = -Math.PI / 2; model.position.x = -0.03; weapon.add(model);
   const pistol = modelFor(`pistol:${look?.pistol ?? ''}`) ?? modelFor('pistol');
   weapon.userData.model = look?.pistol ?? null;
-  for (const part of pistol.parts) {
-    if (part.role) continue;
-    const geometry = part.shape === 'box'
-      ? new THREE.BoxGeometry(...part.size)
-      : new THREE.CylinderGeometry(part.radius, part.radius, part.length, 10).rotateX(Math.PI / 2);
-    const mesh = new THREE.Mesh(geometry, material(part.color));
-    mesh.position.set(...part.position);
-    if (part.rotation) mesh.rotation.set(...part.rotation);
-    mesh.castShadow = true;
-    model.add(mesh);
+  for (const { color, geometry } of sidearm(pistol)) {
+    const mesh = new THREE.Mesh(geometry, material(color));
+    mesh.castShadow = true; model.add(mesh);
   }
 
   const muzzleFlash = new THREE.Mesh(

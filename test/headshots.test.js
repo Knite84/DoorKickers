@@ -29,7 +29,7 @@ test('suppressed subsonic pistol body shots keep normal damage instead of becomi
   assert.equal(state.kills, 0);
 });
 test('headshot guarantees still obey walls; penetrating head hits remain lethal after damage loss', () => {
-  for (const ammoType of ['standard', 'solid']) {
+  for (const ammoType of ['hollow', 'solid']) {
     const state = createMission(courtyard, defaults); state.status = 'active'; equip(state, 'pistol');
     Object.assign(state.inventory.weapons.pistol, { suppressor: true, velocity: 'subsonic', ammoType });
     state.guards[0].position = [2, -5]; state.guards[1].position = [4, -5];

@@ -1,10 +1,10 @@
 import { rayBox } from './destruction.js';
 import { damageCount } from './spatial.js';
-import { elevation, doorCenter, doorSize, windowCenter, windowSize, playerEye, supportHeight, propBox } from './world.js';
-import { furnitureClass, durability } from './furniture.js';
+import { elevation, doorCenter, doorSize, windowCenter, windowSize, playerEye, supportHeight, propBox, propAt } from './world.js';
+import { stopsPistols } from './furniture-makeup.js';
 
-// Concealment hides you but does not stop bullets: planter foliage, soft furniture, and debris.
-const concealing=(map,box)=>box.kind==='prop'&&(box.passable||map.props[box.id].kind==='planter'||!durability.classes[furnitureClass(map.props[box.id])].stopsBullets);
+// Concealment hides you but does not stop bullets: planter foliage, most tables and sofas, and debris.
+const concealing=(state,map,box)=>box.kind==='prop'&&(box.passable||propAt(state,map,box.id).kind==='planter'||!stopsPistols(propAt(state,map,box.id)));
 
 const colliderCache=new WeakMap();
 function solids(state,map) {
@@ -34,12 +34,12 @@ function clearHead(a,b,boxes) {
 function withinBounds(position,map) {
   return position[0]>map.bounds.minX+.28&&position[0]<map.bounds.maxX-.28&&position[2]>map.bounds.minZ+.28&&position[2]<map.bounds.maxZ-.28;
 }
-function blockedView(eye,cover,boxes,map) {
+function blockedView(eye,cover,boxes,map,state) {
   const direction=[cover.normal[0],0,cover.normal[1]];
   return boxes.some(box=>{
     if(!matches(box,cover)) return false;
     const size=[...box.size],center=[...box.center];
-    if(box.kind==='prop'&&map.props[box.id].kind==='planter'){size[1]=2.1;center[1]=elevation(map.props[box.id])+1.05;}
+    if(box.kind==='prop'&&propAt(state,map,box.id).kind==='planter'){size[1]=2.1;center[1]=elevation(propAt(state,map,box.id))+1.05;}
     return rayBox(eye,direction,center,size,2)!==null;
   });
 }
@@ -64,7 +64,7 @@ export function togglePlayerCover(state,map) {
   }
   if(!nearest) return 'No nearby cover ahead. Face a wall, crate, table or planter within 1.6 metres, then press Q.';
   if(!clearHead(playerEye(state),origin,boxes)) return 'Not enough room to crouch into cover.';
-  state.playerCover={kind:nearest.kind,id:nearest.id,normal,anchor:[...state.player],elevation:state.playerY??0,peeking:false,offset:[0,0],blocked:false,concealment:concealing(map,nearest)};
+  state.playerCover={kind:nearest.kind,id:nearest.id,normal,anchor:[...state.player],elevation:state.playerY??0,peeking:false,offset:[0,0],blocked:false,concealment:concealing(state,map,nearest)};
   return 'In cover. Hold X to pop out and fire; release X to duck back. Q or WASD leaves cover.';
 }
 export function setPlayerPeek(state,map,held) {
@@ -77,7 +77,7 @@ export function setPlayerPeek(state,map,held) {
   for(const amount of [0,.65,-.65,.85,-.85]) {
     const offset=[-cover.normal[1]*amount,cover.normal[0]*amount];
     const eye=[state.player[0]+offset[0],base+1.65,state.player[1]+offset[1]];
-    if(!withinBounds(eye,map)||blockedView(eye,cover,boxes,map)||!clearHead(hidden,eye,boxes)) continue;
+    if(!withinBounds(eye,map)||blockedView(eye,cover,boxes,map,state)||!clearHead(hidden,eye,boxes)) continue;
     cover.peeking=true;cover.offset=offset;return true;
   }
   cover.blocked=true;return false;
@@ -89,6 +89,6 @@ export function stepPlayerCover(state,map,input) {
   const boxes=solids(state,map),eye=[state.player[0],(state.playerY??0)+.85,state.player[1]],direction=[cover.normal[0],0,cover.normal[1]];
   const held=boxes.find(box=>matches(box,cover)&&rayBox(eye,direction,box.center,box.size,1.6)!==null);
   if(!held){leavePlayerCover(state,map);return;}
-  cover.concealment=concealing(map,held);
+  cover.concealment=concealing(state,map,held);
   setPlayerPeek(state,map,!!input.peek);
 }

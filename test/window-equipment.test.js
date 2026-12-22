@@ -85,7 +85,8 @@ test('projectile sweeps break multiple thin panes but solid cover shields glass 
     const state = ready(map); equip(state, 'flashbang');
     useEquipment(state, map, rules, [0, 1.65, 0], [1, 0, 0]); tick(state, map, 0.2);
     assert.deepEqual(state.windowHealth, cover === 'none' ? [0, 0] : [0, 1]);
-    assert.equal(state.projectiles[0].velocity[0], cover === 'none' ? 9 : 0);
+    if (cover === 'none') assert.equal(state.projectiles[0].velocity[0], 9);
+    else assert.ok(state.projectiles[0].velocity[0] < 0, 'it bounces back off solid cover');
   }
   const map = { ...arena, doors: [{ position: [0.5, 0], size: [0.1, 3] }] }, state = ready(map);
   equip(state, 'grenade'); useEquipment(state, map, rules, [0, 1.65, 0], [1, 0, 0]); tick(state, map, 0.2);

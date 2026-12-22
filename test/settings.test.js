@@ -33,9 +33,9 @@ test('rebinding refuses a key another action uses and names it', () => {
   assert.equal(bad.conflict, 'forward');
   assert.match(bad.message, /W is already used by Move forward/);
   assert.equal(bad.bindings, defaultBindings);
-  const good = rebind(defaultBindings, 'reload', 'KeyU');
+  const good = rebind(defaultBindings, 'reload', 'KeyO');
   assert.equal(good.ok, true);
-  assert.equal(good.bindings.reload, 'KeyU');
+  assert.equal(good.bindings.reload, 'KeyO');
   assert.equal(defaultBindings.reload, 'KeyR');
   assert.equal(rebind(defaultBindings, 'reload', 'KeyR').ok, true, 'rebinding an action to its own key is fine');
   assert.equal(rebind(defaultBindings, 'reload', 'Escape').ok, false);
@@ -61,8 +61,8 @@ test('labels, lookup and storage round trips', () => {
   assert.deepEqual(loadSettings(storage), defaultSettings);
   assert.ok(saveSettings({ ...defaultSettings, hudScale: 1.3 }, storage));
   assert.equal(loadSettings(storage).hudScale, 1.3);
-  assert.ok(saveBindings({ ...defaultBindings, reload: 'KeyU' }, storage));
-  assert.equal(loadBindings(storage).reload, 'KeyU');
+  assert.ok(saveBindings({ ...defaultBindings, reload: 'KeyO' }, storage));
+  assert.equal(loadBindings(storage).reload, 'KeyO');
   assert.equal(saveSettings(defaultSettings, null), false);
   const broken = { getItem: () => '{not json', setItem: () => { throw new Error('full'); } };
   assert.deepEqual(loadSettings(broken), defaultSettings);

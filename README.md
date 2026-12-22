@@ -161,9 +161,17 @@ In **Loadout & planning → Map**, choose **The quiet house** or **The long hous
 
 For a direct comparison, choose **The long house → Entry point → West Gallery · face three partitions**. You start facing east through all three walls. Select your firearm and projectile, deploy, and shoot. The message reports how many interior walls were hit; press M for the top-down map or walk around the south ends to inspect the exit-side damage. Tab changes ammunition in the field. Use **Sandbox rules → New deployment** between comparisons to restore intact walls. You can set patrol speed to zero for repeatable guard positions; guards and other settings remain configurable.
 
-Penetration now depends on both firearm and ammunition: **solid core > standard > hollow-point**, and **sniper > assault rifle / M134 > pistol > individual shotgun pellet**. Subsonic reduces penetration to 85%. Each crossed drywall skin costs 1 penetration unit; 2×4 timber framing and guards each cost 4; a wooden door costs 3. Body and wall damage drop 20% per crossed layer or NPC; head hits retain the existing lethal-headshot rule. Masonry and props stop rounds. These are abstract game balance values. Hollow-point has low penetration, rather than a guarantee against hitting someone beyond a thin layer. Friendly NPCs are not implemented yet.
+How far a round goes depends on the gun, the ammunition and what it meets. Each gun has a penetration budget (`src/kit.js`), and each material takes some of it per centimetre (`src/materials.js`). Damage falls smoothly as the budget is used up. **Solid core goes furthest and hollow-point least**, and subsonic rounds go a little less far. Drywall barely slows a round, studs and people slow it a lot, and masonry stops all but a .50. Existing holes offer no resistance.
 
-For example, firing through stud-free bays in fresh walls at default settings, a standard pistol round stops in the first partition; a standard rifle round reaches the second; solid-core rifle rounds can cross all three. Hitting studs uses the penetration budget faster. Existing holes offer no resistance, so repeated shots can travel farther than the first one.
+Furniture is made of the parts you see (`src/furniture-makeup.js`), so a shot between table legs passes. A nightstand stops pistol rounds, a full bookcase stops everything but a .50, and a washing machine stops pistols and light rifles. Sofas, beds and open tables hide you but do not protect you, and guards' rounds follow the same rules through furniture. The figures are estimates: published tests exist for drywall, not for furniture.
+
+### Moving things
+
+- **Kick a door:** face a shut door and press **U**. It flies open, hurts whoever is behind it, and is loud. A lock takes three kicks.
+- **Push furniture:** face a loose piece and hold **U**. Heavy pieces move slowly, and walking backward drags them. Built-in and very heavy pieces stay put.
+- **Tip a table or bookcase:** tap **U**.
+- A fallen body or shoved furniture behind a door holds it shut for a while. Guards push past in the end.
+- Grenades bounce and roll, so they can be banked round a corner. Furniture shields you from a blast according to what it is made of.
 
 Choose **Loadout & planning** before deployment to configure entry, weather, carried weapons, starting weapon, suppressors, velocity, projectile type, and equipment quantities. Your planned kit is saved in browser storage separately from the sandbox rules. Gear is already owned and does not consume support funds. Guards remain part of the same mission.
 

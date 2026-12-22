@@ -566,7 +566,26 @@ export function sectional(shape, position, { size = [3.4, 2.8], facing = 'down',
 }
 
 // World-space boxes for drawing: [{ center: [x, y, z], size: [x, y, z], color, shape?, axis?, glass?, overhead? }].
+// A piece put over on its side (src/shove.js) keeps how it stood in `flipped.from`; its boxes
+// are turned a quarter about the edge it fell over, then carried to where it is now.
+function flippedBoxes(prop) {
+  const { from, dir, shift } = prop.flipped, along = dir[0] ? 0 : 1, sign = dir[along], floor = from.elevation ?? 0;
+  const edge = from.position[along] + sign * from.size[along] / 2, drift = flipDrift(prop);
+  return furnitureBoxes(from).map(box => {
+    const axis = along * 2, center = [box.center[0] + drift[0], 0, box.center[2] + drift[1]], size = [...box.size];
+    center[axis] = edge + sign * (box.center[1] - floor + shift) + drift[along]; center[1] = floor + (edge - box.center[axis]) * sign;
+    size[axis] = box.size[1]; size[1] = box.size[axis];
+    return { ...box, center, size, overhead: false, ...(box.shape === 'cylinder' ? { axis: along ? 'z' : 'x' } : {}) };
+  });
+}
+// How far a piece has been pushed since it went over.
+export function flipDrift({ position, size, flipped: { from, dir, shift } }) {
+  const along = dir[0] ? 0 : 1, drift = [position[0] - from.position[0], position[1] - from.position[1]];
+  drift[along] -= dir[along] * (from.size[along] / 2 + size[along] / 2 + shift);
+  return drift;
+}
 export function furnitureBoxes(prop) {
+  if (prop.flipped) return flippedBoxes(prop);
   const kind = furnitureKinds[prop.kind], [name, variant] = variantOf(prop), q = quarter(prop.facing);
   const [w, d] = swap(prop.size, q), base = prop.elevation ?? 0;
   return kind.draw(w, d, variant, prop.options ?? {}, name).map(local => {
@@ -604,17 +623,15 @@ export const durability = {
     wallTV: 'glass', mirror: 'glass',
     island: 'unbreakable', cabinets: 'unbreakable', barCounter: 'unbreakable', fridge: 'unbreakable', arch: 'unbreakable',
   },
-  // health at the reference footprint, and whether an intact piece stops
-  // bullets. Soft pieces never do: they hide you but are not cover.
-  // `bulletCost` is the penetration a bullet spends getting through (Infinity
-  // stops it, as every prop did before this step).
+  // health at the reference footprint. What a piece does to a bullet comes from what it
+  // is made of: see src/furniture-makeup.js.
   classes: {
-    soft: { health: 100, stopsBullets: false },
-    wood: { health: 150, stopsBullets: true, bulletCost: Infinity },
-    heavy: { health: 400, stopsBullets: true, bulletCost: Infinity },
-    fixture: { health: 250, stopsBullets: true, bulletCost: Infinity },
-    glass: { health: 30, stopsBullets: false },
-    unbreakable: { health: Infinity, stopsBullets: true, bulletCost: Infinity },
+    soft: { health: 100 },
+    wood: { health: 150 },
+    heavy: { health: 400 },
+    fixture: { health: 250 },
+    glass: { health: 30 },
+    unbreakable: { health: Infinity },
   },
   // health grows with footprint area (m²) relative to the reference, within limits
   size: { reference: 0.8, min: 0.4, max: 4 },

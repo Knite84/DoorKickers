@@ -113,7 +113,7 @@ test('grenades consume inventory, wait for a fuse, and apply blast damage', () =
   assert.equal(state.inventory.items.grenade, 2); assert.equal(state.projectiles.length, 1);
   state.projectiles[0].position = [0, 0.15, 0]; state.projectiles[0].settled = true;
   state.elapsed = 1; stepEquipment(state, arena, safeRules, 0.1); assert.equal(state.guards[0].health, 100);
-  state.elapsed = 2; stepEquipment(state, arena, safeRules, 0.1);
+  state.elapsed = 3; stepEquipment(state, arena, safeRules, 0.1);
   assert.ok(state.guards[0].health < 100); assert.equal(state.projectiles.length, 0); assert.equal(state.health, 100);
 });
 test('flashbangs stun guards and briefly blind a nearby player looking at the burst', () => {

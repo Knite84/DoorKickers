@@ -1,5 +1,5 @@
 import { furnitureDamage, furnitureHealth } from './furniture.js';
-import { decorBroken, propBroken } from './world.js';
+import { decorBroken, propAt, propBroken } from './world.js';
 
 // Furniture damage, in the mission state. Same pattern as doors.js: health in
 // state, a break event for the scene and for guards. See POLISH_PLAN step 6.5
@@ -17,7 +17,7 @@ function hurt(state, map, rules, list, maxList, index, source, raw, position, ki
   if (rules.destructibleFurniture === false) return false;
   const health = state[list];
   if (!health || !(health[index] > 0) || !Number.isFinite(health[index]) || !(raw > 0)) return false;
-  const prop = kind === 'prop' ? map.props[index] : map.decor[index];
+  const prop = kind === 'prop' ? propAt(state, map, index) : map.decor[index];
   health[index] = Math.max(0, health[index] - furnitureDamage(prop, source, raw));
   state.propStamp++;
   if (health[index] > 0) return false;

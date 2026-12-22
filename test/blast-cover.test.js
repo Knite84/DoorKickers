@@ -55,10 +55,11 @@ test('closed doors and masonry provide cover; open or previously destroyed doors
   }
 });
 
-test('decorative concealment does not absorb grenade damage and zero damage gives no hurt feedback', () => {
+test('a planter full of soil shields part of a blast, and zero damage gives no hurt feedback', () => {
   const map = { ...arena, props: [{ kind: 'planter', position: [0, 0], size: [0.3, 3] }] };
   const state = ready(map); state.player = [-0.8, 0];
-  grenade(state, map, [0.8, 0.15, 0]); assert.equal(state.health, 0);
+  grenade(state, map, [0.8, 0.15, 0]); assert.ok(state.health > 0 && state.health < 100);
+  const open = ready(arena); open.player = [-0.8, 0]; grenade(open, arena, [0.8, 0.15, 0]); assert.equal(open.health, 0);
   const unhurt = ready(arena); unhurt.elapsed = 5;
   damagePlayer(unhurt, rules, 0); assert.equal(unhurt.hurtUntil, 0); assert.equal(unhurt.health, 100);
 });

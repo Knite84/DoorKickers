@@ -1,10 +1,11 @@
 // The person to bring out in a rescue mission. They kneel where they are held until you free
 // them, then walk the exact path you took, so they can go wherever you went. They are drawn
 // and hit like a guard (src/npc-body.js) but are never one: nothing counts them as a kill.
+import { openDoor } from './door-motion.js';
 import { segmentClear } from './combat.js';
 import { guardSpeed } from './npc-body.js';
 import { rayBox } from './destruction.js';
-import { doorCenter, doorSize, elevation, playerEye } from './world.js';
+import { activeProps, doorCenter, doorSize, elevation, playerEye } from './world.js';
 
 export const following = {
   reach: 1.8,    // metres: how close you must be to free or talk to them
@@ -43,13 +44,16 @@ export function talkToCaptive(state) {
 export const captiveAtExit = (state, map) => isFreed(state.captive) && Math.abs(state.captive.elevation - elevation(map.extraction)) < 0.6
   && gap(state.captive.position, map.extraction.position) < map.extraction.radius + following.exit;
 
+// False while a door on the way will not open.
 function openDoorAhead(state, map, captive, next) {
+  let clear = true;
   map.doors.forEach((door, index) => {
     if (state.doors[index] || Math.abs(elevation(door) - captive.elevation) > 0.6 || gap(captive.position, door.position) > 1.6) return;
     const from = [captive.position[0], captive.elevation + 1, captive.position[1]], to = [next.position[0], next.elevation + 1, next.position[1]];
     const length = Math.hypot(...to.map((v, i) => v - from[i]));
-    if (length > 1e-6 && rayBox(from, to.map((v, i) => (v - from[i]) / length), doorCenter(door), doorSize(door), length) !== null) state.doors[index] = true;
+    if (length > 1e-6 && rayBox(from, to.map((v, i) => (v - from[i]) / length), doorCenter(door), doorSize(door), length) !== null && !openDoor(state, map, index, captive.position)) clear = false;
   });
+  return clear;
 }
 
 // Out of the player's way, in whichever direction has the most room.
@@ -60,7 +64,7 @@ export function stepAside(state, map, captive, movePlayer) {
   let best = captive.position, room = away;
   for (const turn of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4]) {
     const want = [state.player[0] + Math.cos(straight + turn) * following.room, state.player[1] + Math.sin(straight + turn) * following.room];
-    const moved = movePlayer(captive.position, [want[0] - captive.position[0], want[1] - captive.position[1]], map, state.doors, false, state.wallPieces, { elevation: captive.elevation, height: 1.8, windows: state.windowHealth });
+    const moved = movePlayer(captive.position, [want[0] - captive.position[0], want[1] - captive.position[1]], map, state.doors, false, state.wallPieces, { elevation: captive.elevation, height: 1.8, windows: state.windowHealth, props: activeProps(state, map) });
     if (gap(moved, state.player) > room + 0.01) { best = moved; room = gap(moved, state.player); }
     if (room > following.room - 0.02) break;
   }
@@ -91,7 +95,7 @@ export function stepCaptive(state, map, rules, delta, { movePlayer, support }) {
     settle();
     // With a clear way straight to you, forget any loop you walked in the meantime.
     if (trail.length > 1) {
-      const reached = movePlayer(captive.position, [state.player[0] - captive.position[0], state.player[1] - captive.position[1]], map, state.doors, false, state.wallPieces, { elevation: captive.elevation, height: 1.8, windows: state.windowHealth });
+      const reached = movePlayer(captive.position, [state.player[0] - captive.position[0], state.player[1] - captive.position[1]], map, state.doors, false, state.wallPieces, { elevation: captive.elevation, height: 1.8, windows: state.windowHealth, props: activeProps(state, map) });
       if (gap(reached, state.player) < 0.05) trail.splice(0, trail.length - 1);
     }
     return;
@@ -100,7 +104,7 @@ export function stepCaptive(state, map, rules, delta, { movePlayer, support }) {
   let left = rules.playerSpeed * (behind ? rules.runMultiplier : 1) * guardSpeed(captive) * delta;
   while (left > 0 && trail.length && !caughtUp()) {
     const next = trail[0];
-    openDoorAhead(state, map, captive, next);
+    if (!openDoorAhead(state, map, captive, next)) { settle(); return; }
     const dx = next.position[0] - captive.position[0], dz = next.position[1] - captive.position[1];
     let dy = next.elevation - captive.elevation;
     // Off a ledge: out over the edge first, then down.
