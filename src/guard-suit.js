@@ -1,19 +1,22 @@
 // Millimetres in the standing pose. Each horizontal section runs from the
 // front towards the guard's right. Adjacent sections share smooth normals.
-export function buildSuit(look, { B, vertex, begin, end, indices, blob, box, between }) {
+export function buildSuit(look, { B, vertex, begin, end, indices, blob, box, between, M }) {
   const { top, bottom, skin, boots, accent } = look;
-  const shirt = 0xe5e5e7, hair = 0x252425;
+  const shirt = 0xe5e5e7, hair = look.hair ?? 0x252425;
   const rigid = bone => () => [[bone, 1]];
   const head = rigid(B.head), hips = rigid(B.pelvis);
   const torso = between(B.pelvis, B.chest, 1050, 1250);
   const mm = p => p.map(v => v / 1000);
   const oval = (name, center, size, color, weight) =>
-    blob(name, false, mm(center), mm(size), color, weight(center[1]), 3, 6);
+    blob(name, false, mm(center), mm(size), color, weight(center[1]), 3, 6, M.skin);
   const trim = (name, center, size, color, weight) =>
-    box(name, mm(center), mm(size), color, weight(center[1]));
+    box(name, mm(center), mm(size), color, weight(center[1]), name === 'belt loop' ? M.fabric : M.metal);
 
   function loft(name, rows, color, weight, solid = false, open = false) {
-    const part = begin(name, solid), n = rows[0].length;
+    const mat = ['neck','head','nose','upper lip','lip line','lower lip'].includes(name) ? M.skin
+      : ['shoe','belt'].includes(name) ? M.leather
+      : ['sunglasses','hair'].includes(name) ? M.gear : M.fabric;
+    const part = begin(name, solid, mat), n = rows[0].length;
     const ids = rows.map(row => row.map(([x,y,z,c]) => vertex(mm([x,y,z]), c ?? color, weight(y))));
     for (let i = 1; i < ids.length; i++) {
       const a = ids[i-1], b = ids[i];
@@ -59,9 +62,9 @@ export function buildSuit(look, { B, vertex, begin, end, indices, blob, box, bet
 
   // Open front, pinched at the waist and flared over the trouser seat.
   const coat = [
-    [770,119,145,220,-146],[786,133,131,219,-147],[895,145,102,209,-143],
-    [1040,146,79,183,-117],[1210,143,80,201,-124],[1330,132,82,234,-119],
-    [1404,108,69,250,-101],[1441,89,57,196,-87],[1492,68,57,88,-81],
+    [770,119,145,197,-136],[786,133,131,196,-137],[895,145,102,187,-136],
+    [1040,146,79,183,-117],[1210,143,80,182,-124],[1330,132,82,197,-119],
+    [1404,108,69,205,-101],[1441,89,57,169,-87],[1492,68,57,88,-81],
   ];
   const jacket = coat.map(([y,x,gap,w,back]) => {
     const half = [[x,y,gap],[x+2,y,gap+9],[x-21,y,(w+gap)/2],
@@ -90,7 +93,7 @@ export function buildSuit(look, { B, vertex, begin, end, indices, blob, box, bet
     panel('notch',mirror([[1353,132,78,94],[1386,118,64,143],[1494,80,52,88]]),0x39393e,torso,14);
     // Follow the curve around the hip so the flap lies flush against the coat.
     loft('pocket flap',[972,997].map(y => {
-      const edge = [[150,106],[133,138],[103,166],[89,166],[132,106]];
+      const edge = [[149,106],[131,135],[101,158],[87,158],[131,106]];
       if (sign < 0) edge.reverse();
       return edge.map(([x,z]) => [x,y,sign*z]);
     }),0x414145,torso);
@@ -99,31 +102,31 @@ export function buildSuit(look, { B, vertex, begin, end, indices, blob, box, bet
     const thigh = B[side+'Thigh'], shin = B[side+'Shin'];
     const leg = y => y > 750 ? between(thigh,B.pelvis,750,914)(y) : between(shin,thigh,415,551)(y);
     form(side+'Trouser', [
-      [87,153,-21,71,150],[103,156,-22,73,150],[133,128,-17,65,150,0x19191e,12],
+      [87,141,-21,71,150],[103,144,-22,73,150],[133,128,-17,65,150,0x19191e,12],
       [151,143,-29,70,150],[184,126,-25,64,150],[321,116,-45,75,147],
       [430,99,-43,70,142,0x202024,-13],[451,110,-49,75,141,0x303037,-9],
       [469,103,-45,71,140],[509,109,-53,76,136],[660,107,-74,86,117],
       [775,108,-98,94,99],[857,106,-103,96,93],[903,96,-91,82,86],
-    ].map(([y,f,b,w,z,c,s])=>[y,f,b,w,z*sign,c,s]),bottom,leg,10,true);
+    ].map(([y,f,b,w,z,c,s])=>[y,f,b,w,Math.min(110,z)*sign,c,s]),bottom,leg,10,true);
     const foot = rigid(shin);
-    form('shoe',[[4,244,-33,62,150*sign],[23,244,-33,63,150*sign,0x0e0d10],
-      [30,241,-31,61,150*sign],[56,231,-28,59,150*sign],[71,195,-25,56,150*sign],
-      [116,114,-19,51,150*sign]],boots,foot,8);
+    form('shoe',[[4,244,-33,62,110*sign],[23,244,-33,63,110*sign,0x0e0d10],
+      [30,241,-31,61,110*sign],[56,231,-28,59,110*sign],[71,195,-25,56,110*sign],
+      [116,114,-19,51,110*sign]],boots,foot,8);
 
     const upper = B[side+'UpperArm'], fore = B[side+'Forearm'];
     const arm = y => y > 1300 ? between(upper,B.chest,1300,1430)(y) : between(fore,upper,998,1100)(y);
     form(side+'Sleeve',[
-      [891,199,95,47,337],[939,165,35,54,346],[1007,107,-21,60,350],
-      [1023,106,-34,64,345,0x222226,-7],[1045,96,-45,67,343,top,8],
-      [1072,90,-40,63,337,0x212125,11],[1091,98,-51,69,333,top,8],
-      [1120,92,-49,67,322],[1242,81,-67,73,296],[1344,78,-75,76,273],
-      [1395,54,-54,63,258],[1407,33,-38,47,244],[1416,13,-22,25,204],
-    ].map(([y,f,b,w,z,c,s])=>[y,f,b,w*.87,(z-Math.min(16, Math.max(0,(y-889)*.16)))*sign,c,s]),top,arm,10,true);
+      [891,149,55,46,241],[939,122,6,50,246],[1007,93,-33,55,255],
+      [1023,89,-39,59,256,0x222226,-7],[1045,86,-45,62,258,top,8],
+      [1072,82,-45,58,254,0x212125,11],[1091,89,-50,62,252,top,8],
+      [1120,84,-51,60,247],[1242,77,-62,65,231],[1344,74,-72,66,208],
+      [1395,53,-53,55,201],[1407,33,-38,43,189],[1416,13,-22,22,166],
+    ].map(([y,f,b,w,z,c,s])=>[y,f,b,w,z*sign,c,s]),top,arm,10,true);
     const hand = rigid(fore);
-    form('cuff',[[866,210,124,40,339*sign],[896,185,110,37,337*sign]],shirt,hand,10);
-    oval('palm',[202,849,340*sign],[53,52,35],skin,hand);
-    for (let i=0;i<4;i++) oval('finger',[241-i*16,825-i*9,335*sign],[13,26,25],skin,hand);
-    oval('thumb',[226,850,314*sign],[32,16,17],skin,hand);
+    form('cuff',[[866,155,77,39,240*sign],[896,140,68,36,241*sign]],shirt,hand,10);
+    oval('palm',[145,849,240*sign],[53,52,35],skin,hand);
+    for (let i=0;i<4;i++) oval('finger',[184-i*16,825-i*9,235*sign],[13,26,25],skin,hand);
+    oval('thumb',[169,850,214*sign],[32,16,17],skin,hand);
   }
 
   form('head',[

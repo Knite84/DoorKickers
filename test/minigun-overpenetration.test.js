@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
 import { defaults } from '../src/rules.js';
 import { createMission, stepMission, movementGait } from '../src/simulation.js';
-import { defaultLoadout, validateLoadout, equip, weapons } from '../src/kit.js';
+import { defaultLoadout, validateLoadout, equip, weapons, weaponSpec } from '../src/kit.js';
 import { fireWeapon, reload, finishReload } from '../src/weapons.js';
 
 const arena = { ...courtyard, walls: [], props: [], doors: [], patrols: [[[2, 0], [3, 0]], [[8, 0], [9, 0]]] };
@@ -84,7 +84,7 @@ test('shots cross NPCs before damaging doors and more NPCs, with less damage and
       assert.equal(state.doorHealth[0], 120); assert.equal(state.guards[1].health, 100);
       assert.equal(shot.impacts.length, 1);
     } else {
-      const doorDamage = 50 * (ammoType === 'solid' ? 0.85 * 2 : 1) * 0.8;
+      const doorDamage = weaponSpec('rifle:m4urgi').damage * (ammoType === 'solid' ? 0.85 * 2 : 1) * 0.8;
       assert.ok(Math.abs(state.doorHealth[0] - (120 - doorDamage)) < 1e-8);
       assert.equal(state.guards[1].health < 100, ammoType === 'solid');
       assert.equal(shot.impacts.filter(i => i.kind === 'guard').length, ammoType === 'solid' ? 2 : 1);

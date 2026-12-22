@@ -5,8 +5,9 @@ import { weapons, items, weaponKey, baseWeapon, isSuppressed, weaponSpec } from 
 import { elevation, eyeHeight, playerEye, doorCenter, doorSize, windowCenter, windowSize, activeProps } from './world.js';
 import { sightHalfAngle, sightRangeFactor } from './guard-traits.js';
 import { segmentClear } from './combat.js';
-import { createGuardVisual } from './npc-visual.js';
-import { guardLook } from './npc-shape.js';
+import { createGuardVisual, getGuardBodyMaterials } from './npc-visual.js';
+import { captiveLook, guardLook, mateLook } from './npc-shape.js';
+import { captivePlaces, readyToExtract } from './objectives.js';
 import { guardDisabled, guardEye } from './npc-body.js';
 import { coverClear } from './guard-tactics.js';
 import { createSceneLighting } from './scene-lighting.js';
@@ -29,6 +30,7 @@ import { createSceneEffects } from './scene-effects.js';
 import { doorFrame, chooseSwing, swingAngle, stepSwing, easeSwing } from './door-swing.js';
 import { createRoofMesh } from './roof-mesh.js';
 import { createSiteMesh } from './site-mesh.js';
+import { createRouteVisual } from './route-visual.js';
 import { fitSunShadow, tuneSunShadow } from './scene-shadows.js';
 
 // Asset boundary: replace these factories with GLB-backed factories later.
@@ -547,10 +549,18 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.46, 32), new THREE.MeshBasicMaterial({ color: 0x9ef5ca, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; player.add(ring);
   const objective = box([map.objective.position[0], elevation(map.objective) + 0.5, map.objective.position[1]], [0.65, 0.7, 0.5], 0xe9b55d);
+  // Rings on the tactical map round every room a captive may be in, until they are freed.
+  const captiveMarks = (map.captives ?? []).map(place => {
+    const mark = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40), new THREE.MeshBasicMaterial({ color: 0xe9b55d, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+    mark.rotation.x = -Math.PI / 2; mark.position.set(place.position[0], elevation(place) + 0.14, place.position[1]); mark.visible = false;
+    scene.add(mark);
+    return mark;
+  });
   const extraction = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.6, 48), new THREE.MeshBasicMaterial({ color: 0x9ef5ca, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
   extraction.rotation.x = -Math.PI / 2;
   extraction.position.set(...[map.extraction.position[0], elevation(map.extraction) + 0.13, map.extraction.position[1]]);
   scene.add(extraction);
+  const routeVisual = createRouteVisual(scene), mateRouteVisual = createRouteVisual(scene, 'mate');
   const extractionLabel = label('EXTRACT', map.extraction.position[0], map.extraction.position[1] + 2.2, elevation(map.extraction));
   const guards = [], cones = [], routes = [];
   const heatMaterials={};
@@ -558,17 +568,28 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   // Skinned guard bodies (step 5.1): one shared vertex-colour material, warm in thermal.
   // Each guard's outfit depends on the mission, so its body is rebuilt in draw() when the
   // mission or the guard changes (rebuildGuard below); these start as placeholders.
-  const guardBodyMaterial = lighting.decorate(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 0.9);
+  const guardBodyMaterial = getGuardBodyMaterials().map(mat => lighting.decorate(mat.clone(), 0.9));
   const lookSeeds = new WeakMap();   // missions without a seed still get one look per deployment
   function rebuildGuard(i, state, guard) {
     const seed = state.missionSeed || (lookSeeds.has(state) ? lookSeeds.get(state) : lookSeeds.set(state, Math.floor(Math.random() * 1e6)).get(state));
-    const key = `${seed}:${guard.id}:${!!guard.armored}`;
+    const key = `${seed}:${guard.id}:${!!guard.armored}:${guard.armor}`;
     if (guards[i].userData.lookKey === key) return;
     const old = guards[i], fresh = createGuardVisual(heatMaterial, { body: 'skinned', look: guardLook(map.id, guard, seed), bodyMaterial: guardBodyMaterial });
     fresh.userData.lookKey = key; fresh.visible = old.visible;
     scene.remove(old); old.traverse(object => { if (object.isSkinnedMesh) { object.geometry.dispose(); object.skeleton.dispose(); } });
     scene.add(fresh); guards[i] = fresh;
   }
+  const captiveVisual = createGuardVisual(heatMaterial, { body: 'skinned', look: captiveLook, bodyMaterial: guardBodyMaterial }); captiveVisual.visible = false; scene.add(captiveVisual);
+  const mateVisual = createGuardVisual(heatMaterial, { body: 'skinned', look: mateLook, bodyMaterial: guardBodyMaterial }); mateVisual.visible = false; scene.add(mateVisual);
+  // Where your teammate is: a small arrow over their head, seen through walls, and a ring from above.
+  const mateArrow = (() => {
+    const surface = document.createElement('canvas'); surface.width = surface.height = 64; const ctx = surface.getContext('2d');
+    ctx.fillStyle = '#6fc3ff'; ctx.strokeStyle = '#0c2233'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(12, 18); ctx.lineTo(52, 18); ctx.lineTo(32, 48); ctx.closePath(); ctx.stroke(); ctx.fill();
+    const picture = new THREE.CanvasTexture(surface); picture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture, transparent: true, opacity: 0.85, depthTest: false, sizeAttenuation: false }));
+    sprite.scale.set(0.035, 0.035, 1); sprite.renderOrder = 32; sprite.visible = false; scene.add(sprite); return sprite;
+  })();
+  const mateRing = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 32), new THREE.MeshBasicMaterial({ color: 0x6fc3ff, side: THREE.DoubleSide })); mateRing.rotation.x = -Math.PI / 2; mateRing.visible = false; scene.add(mateRing);
   for (let i = 0; i < 8; i++) {
     const guardVisual = createGuardVisual(heatMaterial); scene.add(guardVisual); guards.push(guardVisual);
     const geometry = new THREE.BufferGeometry();
@@ -773,7 +794,16 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       doorCracks[i].visible = mesh.visible && damage > 0;
       doorCracks[i].material.opacity = Math.min(1, damage * 2);
     });
-    objective.visible = !state.collected && onLevel(map.objective);
+    objective.visible = (state.goals ?? ['archive']).includes('archive') && !state.collected && onLevel(map.objective);
+    const captive = state.captive, places = captive?.status === 'held' ? captivePlaces(map, state.entryPoint) : [];
+    captiveMarks.forEach((mark, i) => { mark.visible = overview && places.includes(map.captives[i]) && onLevel(map.captives[i]); });
+    captiveVisual.visible = !!captive && onLevel(captive) && (!overview || captive.status !== 'held' || rules.fullIntel || (distance(captive.position, state.player) < 9 && coverClear(state, map, playerEye(state), guardEye(captive))));
+    if (captiveVisual.visible) captiveVisual.userData.update(captive);
+    const mate = state.mate; mateVisual.visible = !!mate && onLevel(mate);
+    if (mateVisual.visible) mateVisual.userData.update(mate);
+    mateArrow.visible = mateVisual.visible && !overview && mate.health > 0; mateRing.visible = mateVisual.visible && overview && mate.health > 0;
+    if (mateArrow.visible) mateArrow.position.set(mate.position[0], mate.elevation + 2.1 - (mate.duck ?? 0) * 0.7, mate.position[1]);
+    if (mateRing.visible) mateRing.position.set(mate.position[0], mate.elevation + 0.15, mate.position[1]);
     // Marks follow what they sit on: wall pieces, closed doors, intact furniture, the shown floor.
     drawnState = state;
     impactEffects.update(dt, currentCamera, state, owner => {
@@ -789,11 +819,13 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     }, { daylight: Math.max(0.2, lightingProfile(state.timeOfDay ?? rules.timeOfDay ?? 'day').daylight ?? 1), vision: mapOpen ? 'off' : state.inventory.vision });
     lighting.setDynamicLights([...(muzzleLight ? [muzzleLight] : []), ...impactEffects.lights()].slice(0, 4));
     objective.rotation.y += dt * 0.6;
-    extraction.material.opacity = state.collected ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;
+    extraction.material.opacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;
     grid.visible = rules.floorPlan && overview; grid.position.y = selectedLevel * 3.2 + 0.08;
     labels.forEach((l, i) => { l.visible = grid.visible && onLevel(map.rooms[i]); });
     extraction.visible = onLevel(map.extraction); extractionLabel.visible = grid.visible && onLevel(map.extraction);
     scenery.forEach(mesh => { mesh.visible = !overview || selectedLevel === 0; });
+    routeVisual.update(controls.run, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
+    mateRouteVisual.update(controls.mateRun, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     if (roof) roof.visible = !overview && roofShown;
     site?.update(overview, selectedLevel);
     for (let i = 0; i < 8; i++) {

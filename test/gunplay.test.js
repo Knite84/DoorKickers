@@ -5,6 +5,7 @@ import { courtyard as map } from '../src/maps/courtyard.js';
 import { buildWallPieces, damageWall, rayBox } from '../src/destruction.js';
 import { createMission, stepMission, movePlayer, obstacles, lineOfSight } from '../src/simulation.js';
 import { fireWeapon, reload } from '../src/weapons.js';
+import { weaponSpec } from '../src/kit.js';
 
 test('retired lab settings restore guards without resetting other custom rule sets', () => {
   const oldLab = { ...defaults, entryPoint: 'breach practice', guardCount: 0, invulnerable: true, unlimitedAmmo: true };
@@ -51,7 +52,7 @@ test('wall holes change sight and passage; a high hole alone cannot be walked th
   assert.deepEqual(movePlayer(a, [2, 0], map, state.doors, false, state.wallPieces), b);
 });
 test('shots respect wall occlusion, then hit a guard through a cleared opening', () => {
-  const rules = { ...defaults, gunshotAlerts: false };
+  const rules = { ...defaults, gunshotAlerts: false, armoredGuards: 0 };
   const state = createMission(map, rules); state.status = 'active';
   // Standard pistol rounds stop inside an intact partition.
   state.inventory.equipped = 'pistol';
@@ -60,10 +61,13 @@ test('shots respect wall occlusion, then hit a guard through a cleared opening',
   assert.equal(shot.kind, 'wall'); assert.equal(state.guards[0].health, 100);
   for (const piece of state.wallPieces) if (piece.wall === 6) piece.hp = 0;
   state.elapsed = 1; assert.equal(fireWeapon(state, map, rules, origin, direction).kind, 'guard');
-  assert.equal(state.guards[0].health, 65);
+  const hit = weaponSpec('pistol:glock19').damage;
+  assert.ok(Math.abs(state.guards[0].health - (100 - hit)) < 1e-8); assert.ok(!state.guards[0].incapacitated);
   state.elapsed = 2; fireWeapon(state, map, rules, origin, direction);
-  assert.equal(state.guards[0].health, 30);
+  assert.ok(Math.abs(state.guards[0].health - (100 - 2 * hit)) < 1e-8);
   state.elapsed = 3; fireWeapon(state, map, rules, origin, direction);
+  assert.equal(state.guards[0].incapacitated, true, 'worn down by the third'); assert.equal(state.kills, 0);
+  state.elapsed = 4; fireWeapon(state, map, rules, origin, direction);
   assert.equal(state.guards[0].health, 0); assert.equal(state.kills, 1);
 });
 test('ammo, cooldown, reload, unlimited mode, pause, and wall immunity', () => {

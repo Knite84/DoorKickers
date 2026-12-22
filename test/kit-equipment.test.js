@@ -9,7 +9,7 @@ import { useEquipment, detonateCharges, stepEquipment } from '../src/equipment.j
 import { damagePlayer } from '../src/combat.js';
 
 const arena = { ...courtyard, walls: [], doors: [], props: [], patrols: [[[1, 0], [2, 0]], [[4, 0], [5, 0]]] };
-const safeRules = { ...defaults, friendlyFire: false, patrolSpeed: 0 };
+const safeRules = { ...defaults, friendlyFire: false, patrolSpeed: 0, armoredGuards: 0 };
 function ready(map = arena, rules = safeRules, kit = defaultLoadout()) {
   const state = createMission(map, rules, kit); state.status = 'active'; state.player = [0, 2]; return state;
 }

@@ -1,9 +1,13 @@
 import { segmentClear, sendGuardReport } from './combat.js';
 import { isArmed } from './kit.js';
-import { elevation, playerEye, doorCenter, doorSize, windowCenter, windowSize, stairHeight, supportHeight, activeProps, propBroken, propDown } from './world.js';
+import { isFreed } from './captive.js';
+import { bumped, recognition } from './noticing.js';
+import { arrest, arrestsOn, chaseSpeed, followSpeed, withinReach } from './arrest.js';
+import { elevation, doorCenter, doorSize, windowCenter, windowSize, supportHeight, propDown } from './world.js';
 import { rayBox } from './destruction.js';
-import { findGuardPath, navigationFor } from './navigation.js';
-import { guardDisabled, guardSpeed, guardShotInterval, guardEye } from './npc-body.js';
+import { walkTo } from './walking.js';
+import { intruders } from './intruders.js';
+import { guardDisabled, guardShotInterval, guardEye } from './npc-body.js';
 import { stepWoundedCover, fireGuardShot, coverClear } from './guard-tactics.js';
 import { sightHalfAngle, suspicionFactor } from './guard-traits.js';
 import { stepRoutine } from './guard-posts.js';
@@ -19,6 +23,8 @@ function evidence(state, map) {
   state.guards.forEach((guard, index) => {
     if (guardDisabled(guard) || guard.stunnedUntil > state.elapsed) result.push({ id: `body:${index}:${guardDisabled(guard) ? 'down' : guard.stunnedUntil}`, kind: 'body', guardId: index, center: [guard.position[0], elevation(guard) + 0.3, guard.position[1]], size: [0.8, 0.6, 0.8], elevation: elevation(guard), label: 'incapacitated guard' });
   });
+  // A captive on the loose: noticed again every few seconds, because they move.
+  if (isFreed(state.captive)) result.push({ id: `captive:${Math.floor(state.elapsed / 6)}`, kind: 'escape', center: [state.captive.position[0], elevation(state.captive) + 0.9, state.captive.position[1]], size: [0.5, 1.6, 0.5], elevation: elevation(state.captive), label: 'escaped captive' });
   state.wallPieces.forEach(piece => {
     if (piece.hp < piece.maxHp) result.push({ id: `wall:${piece.wall}`, kind: 'damage', center: piece.center, size: piece.size, elevation: (piece.level ?? 0) * 3.2, label: piece.floor ? 'floor' : 'wall' });
   });
@@ -46,39 +52,31 @@ function observable(state, map, rules, guard, item) {
   return segmentClear(state, map, origin, face, -1, { glass: false });
 }
 function remember(guard, report) {
+  if (report.who) guard.foe = report.who;
   guard.target = { position: [...report.position], elevation: report.elevation ?? 0, kind: ['sighting', 'weapon'].includes(report.kind) ? 'player' : report.kind === 'detain' ? 'gather' : 'site', armed: report.armed, time: report.time, senderId: report.senderId };
   guard.mode = guard.target.kind === 'player' ? 'pursue' : guard.target.kind === 'gather' ? 'gather' : 'investigate';
   guard.nextPathAt = 0;
 }
 function walk(guard, target, speed, state, map, delta, movePlayer) {
-  if (speed <= 0 || gap(guard.position, target.position) < (target.precise?0.045:0.25) && Math.abs(elevation(guard) - target.elevation) < 0.3) return;
-  const signature = navigationFor(state, map).signature;
-  if (state.elapsed >= (guard.nextPathAt ?? 0) || guard.routeSignature !== signature || !guard.route || gap(guard.routeGoal ?? target.position, target.position) > 0.8) {
-    guard.route = findGuardPath(state, map, guard.position, elevation(guard), target.position, target.elevation);
-    guard.routeGoal = [...target.position]; guard.routeSignature = signature; guard.nextPathAt = state.elapsed + 1;
-  }
-  while (guard.route?.length && gap(guard.position, guard.route[0].position) < 0.16) guard.route.shift();
-  const waypoint = target.precise && gap(guard.position,target.position)<0.7 ? target : guard.route?.[0];
-  // Do not take a straight shortcut through an unreachable wall or floor.
-  if (!waypoint) return;
-  const dx = waypoint.position[0] - guard.position[0], dz = waypoint.position[1] - guard.position[1], length = Math.hypot(dx, dz);
-  const travel = Math.min(length, speed * guardSpeed(guard) * delta);
-  guard.heading = Math.atan2(dz, dx);
-  // Guards have door access; opening it remains part of the shared world state.
-  map.doors.forEach((door, index) => {
-    if (!state.doors[index] && Math.abs(elevation(door) - elevation(guard)) < 0.55 && gap(guard.position, door.position) < 1.25) { state.lockedDoors[index] = false; state.doors[index] = true; }
+  walkTo(guard, target, speed, state, map, delta, movePlayer, () => {
+    // Guards have door access; opening it remains part of the shared world state.
+    map.doors.forEach((door, index) => {
+      if (!state.doors[index] && Math.abs(elevation(door) - elevation(guard)) < 0.55 && gap(guard.position, door.position) < 1.25) { state.lockedDoors[index] = false; state.doors[index] = true; }
+    });
   });
-  const before = guard.position;
-  guard.position = movePlayer(guard.position, [dx / (length || 1) * travel, dz / (length || 1) * travel], map, state.doors, false, state.wallPieces, { elevation: elevation(guard), height: 1.8, windows: state.windowHealth, props: activeProps(state, map) });
-  guard.stride = (guard.stride ?? 0) + gap(before, guard.position) * 7;
-  const stair = stairHeight(map, guard.position);
-  guard.elevation = stair !== null && Math.abs(stair - elevation(guard)) < 0.5 ? stair : supportHeight(state, map, guard.position, elevation(guard));
+}
+// Which intruder this guard deals with: someone armed first, then the nearer one, with a little
+// loyalty to whoever they were already after. With nobody in sight, whoever they last saw.
+function choose(guard, people, visible) {
+  const rank = person => (person.armed ? 0 : 1000) + gap(guard.position, person.position) * (person.who === guard.foe ? 0.7 : 1);
+  if (!visible.length) return people.find(person => person.who === guard.foe) ?? people[0];
+  return visible.reduce((best, person) => rank(person) < rank(best) ? person : best);
 }
 
 export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
-  const armed = isArmed(state), priorLeader = state.guards.find(g => g.id === state.detainingGuardId && !g.wounded && !guardDisabled(g) && g.stunnedUntil <= state.elapsed);
+  const playerArmed = isArmed(state), priorLeader = state.guards.find(g => g.id === state.detainingGuardId && !g.wounded && !guardDisabled(g) && g.stunnedUntil <= state.elapsed);
   stepRadio(state);
-  let leader = priorLeader && !armed ? priorLeader : null;
+  let leader = priorLeader && !playerArmed ? priorLeader : null;
   state.detainingGuardId = null;
   const candidates = state.guards.some(g => g.health > 0 && state.elapsed >= (g.nextEvidenceAt ?? 0)) ? evidence(state, map) : [];
   for (const guard of state.guards) {
@@ -95,20 +93,25 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
       if (keepDetaining) guard.mode = 'detain';
       if (['sighting', 'weapon'].includes(report.kind)) guard.suspicion = 1;
     }
-    if (leader && guard !== leader && !armed) {
+    if (leader && guard !== leader && !playerArmed) {
       guard.mode = 'gather'; guard.target = { position: [...leader.position], elevation: elevation(leader), kind: 'gather', senderId: leader.id, time: state.elapsed };
     }
-    const rangeFactor = state.gait === 'creep' ? 0.65 : state.gait === 'crouch' ? 0.8 : 1;
-    let seen = canSee(guard, state.player, rules, [], { state, map, rangeFactor }) && coverClear(state,map,eye(guard),playerEye(state));
+    const people = intruders(state), touching = guard.ignoresTouch ? null : people.find(person => bumped(gap(guard.position, person.position), elevation(guard) - person.elevation, rules));
+    if (touching) { guard.suspicion = 1; guard.heading = Math.atan2(touching.position[1] - guard.position[1], touching.position[0] - guard.position[0]); }
+    // Slipping past a guard who has hold of you does not make them lose sight of you.
+    if (arrestsOn(rules) && guard.mode === 'detain') guard.heading = Math.atan2(state.player[1] - guard.position[1], state.player[0] - guard.position[0]);
+    const visible = people.filter(person => canSee(guard, person.position, rules, [], { state, map, rangeFactor: person.rangeFactor, person }) && coverClear(state, map, eye(guard), person.eye));
+    const foe = choose(guard, people, visible), seen = visible.length > 0, { armed } = foe, playerGap = gap(guard.position, foe.position);
+    if (seen) guard.foe = foe.who;
     stepWeapon(state, guard, seen);
-    const gain = state.gait === 'creep' ? 0.15 : state.gait === 'crouch' ? 0.3 : state.gait === 'run' ? 0.9 : 0.6;
-    guard.suspicion = Math.max(0, Math.min(1, guard.suspicion + delta * (seen ? rules.awareness * gain * suspicionFactor(guard) : -0.3)));
+    const gain = { creep: 0.15, crouch: 0.3, run: 0.9 }[foe.gait] ?? 0.6;
+    guard.suspicion = Math.max(0, Math.min(1, guard.suspicion + delta * (seen ? rules.awareness * gain * suspicionFactor(guard) * recognition(guard, playerGap, rules) : -0.3)));
     if (seen && rules.awareness > 0 && (guard.suspicion >= 1 || guard.target?.kind === 'player' || guard.mode === 'detain' || guard.mode === 'gather')) {
       const priorArmed = guard.target?.armed, wasDetaining = guard.mode === 'detain';
-      const report = { kind: armed && (wasDetaining || priorArmed === false) ? 'weapon' : 'sighting', position: [...state.player], elevation: state.playerY ?? 0, armed, time: state.elapsed };
+      const report = { kind: armed && (wasDetaining || priorArmed === false) ? 'weapon' : 'sighting', position: [...foe.position], elevation: foe.elevation, armed, who: foe.who, time: state.elapsed };
       guard.target = { ...report, kind: 'player' }; guard.mode = 'pursue';
       if (state.elapsed >= (guard.nextSightReport ?? 0) || priorArmed !== armed) { sendGuardReport(state, guard, report); guard.nextSightReport = state.elapsed + 1; }
-      if (!armed && !guard.wounded && gap(guard.position, state.player) <= 1.7 && Math.abs(elevation(guard) - (state.playerY ?? 0)) < 0.6 && (!leader || leader === guard)) {
+      if (!armed && !guard.wounded && playerGap <= 1.7 && withinReach(elevation(guard), foe.elevation, rules) && (!leader || leader === guard)) {
         leader = guard; state.detainingGuardId = guard.id; guard.mode = 'detain';
         if (!wasDetaining || state.elapsed >= (guard.nextDetainReport ?? 0)) {
           sendGuardReport(state, guard, { kind: 'detain', position: [...guard.position], elevation: elevation(guard), armed: false }); guard.nextDetainReport = state.elapsed + 3;
@@ -142,12 +145,18 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
     if (!defense) { guard.duck=0; guard.lean=[0,0]; }
     if (guard.down) guard.duck = 1;
     if (defense) { /* Wounded movement and cover cycles take priority over pursuit. */ }
-    else if (guard.mode === 'detain') guard.heading = Math.atan2(state.player[1] - guard.position[1], state.player[0] - guard.position[0]);
+    else if (guard.mode === 'detain') {
+      // A guard who can arrest keeps hold of a player who walks off (src/arrest.js).
+      if (arrestsOn(rules) && guard.target && gap(guard.position, state.player) > arrest.grip) walk(guard, guard.target, followSpeed(rules), state, map, delta, movePlayer);
+      guard.heading = Math.atan2(state.player[1] - guard.position[1], state.player[0] - guard.position[0]);
+    }
     else if (guard.target) {
       const stop = guard.mode === 'gather' ? 2.6 : guard.target.kind === 'player' && !armed && seen ? 1.4 : 0.45;
       const multiplier = guard.mode === 'gather' ? 0.45 : guard.mode === 'pursue' ? 1.6 : 0.85;
+      // They run down someone they believe is unarmed, and advance with care on a weapon.
+      const sprints = arrestsOn(rules) && guard.mode === 'pursue' && guard.target.armed === false;
       const blockedRendezvous = guard.mode === 'gather' && !segmentClear(state, map, eye(guard), [guard.target.position[0], guard.target.elevation + 1.5, guard.target.position[1]]);
-      if (gap(guard.position, guard.target.position) > stop || Math.abs(elevation(guard) - guard.target.elevation) > 0.5 || blockedRendezvous) walk(guard, guard.target, rules.patrolSpeed * multiplier, state, map, delta, movePlayer);
+      if (gap(guard.position, guard.target.position) > stop || Math.abs(elevation(guard) - guard.target.elevation) > 0.5 || blockedRendezvous) walk(guard, guard.target, sprints ? chaseSpeed(rules) : rules.patrolSpeed * multiplier, state, map, delta, movePlayer);
       else if (guard.mode !== 'gather') { guard.mode = 'search'; guard.heading += delta * 0.7; }
     } else if (guard.routine) stepRoutine(guard, state, rules, (target, speed) => walk(guard, target, speed, state, map, delta, movePlayer));
     else {
@@ -156,13 +165,14 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
       else walk(guard, { position: target, elevation: guard.patrolElevation ?? elevation(guard) }, rules.patrolSpeed, state, map, delta, movePlayer);
     }
     if (map.floors?.length) guard.elevation = supportHeight(state, map, guard.position, elevation(guard));
-    const firingSight=coverClear(state,map,eye(guard),playerEye(state)) && (seen || defense?.canFire && canSee(guard,state.player,rules,[],{state,map,rangeFactor}));
+    const firingSight = coverClear(state, map, eye(guard), foe.eye) && (seen || defense?.canFire && canSee(guard, foe.position, rules, [], { state, map, rangeFactor: foe.rangeFactor, person: foe }));
     if (armed && (guard.target?.kind === 'player' || guard.wounded) && firingSight && (!defense || defense.canFire) && !guard.fallen && weaponReady(guard) && !(guard.injuries?.leftArm && guard.injuries?.rightArm)) {
-      guard.aimTarget = playerEye(state);
-      guard.heading = Math.atan2(state.player[1] - guard.position[1], state.player[0] - guard.position[0]);
+      guard.aimTarget = foe.eye;
+      guard.heading = Math.atan2(foe.position[1] - guard.position[1], foe.position[0] - guard.position[0]);
       if (state.elapsed >= guard.nextShot) {
         guard.nextShot = state.elapsed + (guard.mode==='peek'?Math.max(2.4,guardShotInterval(guard)):guardShotInterval(guard));
         fireGuardShot(state,map,rules,guard);
+        state.seen = true;
         afterShot(state, guard);
       }
     }

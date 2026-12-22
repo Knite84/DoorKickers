@@ -119,7 +119,11 @@ See `test/blast-cover.test.js` and `test/blasts-doors.test.js`.
 - Preserve the distinction between visual identification, a noise location, an environmental discovery, and an injury call. A broken window does not tell guards where the player went.
 - Injured survivors immediately call backup, even if the gunshot-noise option is off. Dead and stunned guards cannot transmit. Avoid repeated per-pellet calls flooding the radio.
 - Detect damaged surfaces at a visible face. Testing the center of an intact damaged collider incorrectly lets that same collider block observation of its own damage. Other cover must still block the observation.
-- Unarmed detention is an AI mode, not a mission-ending state. Do not reuse the zero-health `captured` outcome or block movement/inventory. One guard stops nearby; backup gathers slowly. A visible drawn weapon changes the response immediately.
+- Being held (`detain`) is an AI mode; being arrested is the mission ending `arrested`, which `src/arrest.js` sets once a hold has lasted long enough. Keep it separate from the zero-health `captured` outcome, and never freeze movement or block inventory while held. With the `arrests` rule off, detention never ends a mission. One guard holds; backup gathers slowly. A visible drawn weapon changes the response immediately.
+- Players pass through guards, except the one holding them. Without that, sprinting straight at a guard beat every arrest setting tried.
+- Scoreboard bots follow a fixed route and walk into guards. Before trusting a win rate, check how close they came: high creeping and running win rates turned out to mean guards failing to recognise someone standing on their feet. Use the rates to compare versions, not to say how hard the game is for a person.
+- Anything that changes the player's speed belongs in `topMoveSpeed`. `observeMotion` treats a step shorter than that as a wall and brakes, every frame, so a slowdown it does not know about compounds. The scoreboard bots and most tests skip that layer; test speed changes through `shapeInput` and `observeMotion` too.
+- A long movement step can meet a landing's edge from too low on the stairs and stick. `stepMission` splits slow frames into short strides; test movement at 20 and 30 fps as well as 60.
 - Distinguish carried gear from held gear. Empty hands, a med kit, and a door picking gun are unarmed; firearms, melee weapons, and explosive items are threats. Holstering must preserve magazines.
 - A rear knife attack kills immediately without a noise alert or a surviving-guard injury call. That is not invisibility: another guard can still discover the body visually. Front attacks can leave a survivor who calls backup.
 
@@ -157,6 +161,10 @@ The original health number was too easy to miss. Keep the large labeled health p
 - **A lowered floor can leave a hole in the walls around it.** When step 4.4 dropped the garage, the stair landing's garage side (plan x 510, z 590 to 646) had no wall at any height, and players saw the dark space under the garage slab through it. A test in `test/martelli.test.js` now requires that wall from the foundation floor to the Main ceiling.
 - **Paint zones are rectangles, not walls.** An accent-wall zone also caught the first half-metre of the two side walls. Zones take `facing: 'x' | 'z'`. Face direction comes from the wall's own axis, because a stub shorter than the wall is thick reads the wrong way from its shape.
 
+### Ammunition balance (2026-12-21)
+
+- **Compare every option in every situation before calling it a choice.** Hollow-point was described as worse against armor, but its damage bonus also raised the bruise from stopped rounds, so it matched or beat standard almost everywhere. The tests only asked whether each type was best somewhere. `npm run score` now counts the guns where each type wins.
+
 ## 9. Definition of a useful checkpoint
 
 ### Articulated guards and hit detection
@@ -170,3 +178,33 @@ Run `npm test` and `npm run build` after relevant gameplay changes. Add behavior
 Pure Node tests do not prove that WebGL rendered, pointer lock worked, a menu can be operated, or a HUD is readable. Finish important UI/rendering changes in a real browser and save a useful screenshot under `docs/`. State which checks passed, which remain, and whether the server is actually reachable.
 
 Maintain this file and `tech_stack.md` alongside implementation changes. Update stale “not implemented” statements when a feature lands, while keeping future plans distinct from working behavior. Preserve dependency notices and record asset provenance before adding outside models, textures, fonts, or sounds.
+
+### Someone who follows the player
+
+Leave a trail mark only where the player is really standing. `velocityY === 0` also happens for a moment at a ceiling. A follower needs four extra rules that a guard does not: settle onto the floor when they stop, step aside when you back into them, never stop over a gap, and never be hit by a shot that starts against them. A friendly in the way of your own muzzle looks like the game cheating.
+
+### Test players and briefings
+
+A test player that walks straight through guards says nothing about how hard a stealth mission is. It has to react to being looked at, at least by backing away, before its win rate means anything.
+
+Check every sentence of a briefing by running the mission. "The deck overlooks the way out" was plausible, and false.
+
+The route grid and the walking code must agree about stairs. The grid let guards step onto a flight from the side and past rails that stopped them, so they turned back and tried again, for ever. A check that watches every guard for minutes finds this; a short test of one route does not.
+
+### Drawn routes
+
+Check a drawn line by walking it to the letter in the real simulation, on every map, between many random places. Looking at a few on screen missed lines that shaved corners, and whole staircases missing from the plan: straightening had made each flight a single piece that belonged to neither floor.
+
+"Close to the point" must also mean "with nothing in between". Two rooms that share a wall are less than a metre apart.
+
+### A teammate
+
+Hiding from the guard you see is not enough. The first version ran from one guard into the arms of another. Weigh every guard they know of, and never take a way that leads nearer to one.
+
+Start somebody at hundreds of places and make them walk to the exit. That found two places that hold anyone: a 6 cm gap at a door sill, which they dropped into, and the side of a ramp, where the grid planned a step 20 cm up. Guards share the same walk and had the same faults, but their rounds never went there.
+
+Run a new test once without the fix. Three of the tests written here passed without it, because the walk had another goal, or the guard code quietly undid the setup.
+
+"Stuck" must mean "not getting nearer", not "not moving". Somebody pacing up and down a slope, or hiding again and again, moves all the time, and the mission waits for ever. Whatever a mission waits for needs its own check that it always ends: play it many times and stop at every place in the exit.
+
+An order that can be called off must be marked done when it happens, not when it is given.

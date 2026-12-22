@@ -26,7 +26,7 @@ The production build is in `dist/`. No backend, accounts, paid services, API key
 
 ## Play
 
-**Floorplan map:** choose **Loadout & planning → Map → Martelli House** to play the layout traced from the images in `references/`. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. The photos guide the front approach and lakeside orientation; dimensions and furnishings are approximate. See [reference notes](references/README.md).
+**Floorplan map:** choose **Custom mission**, then **Loadout & planning → Map → Martelli House**, to play the layout traced from the images in `references/`. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. The photos guide the front approach and lakeside orientation; dimensions and furnishings are approximate. See [reference notes](references/README.md).
 
 Player health is the large bordered panel at the bottom left, with a thick bar and a numeric value out of 100. It turns amber at 50 health and red at 25, with explicit low-health warnings.
 
@@ -35,7 +35,7 @@ Player health is the large bordered panel at the bottom left, with a thick bar a
 - Shift: hold to run; release to walk. Running is disabled while the M134 minigun is equipped. Hold Ctrl to creep; C toggles crouching. Both override running and reduce detection, with creeping the stealthier choice.
 - V: switch first person / overhead. M: open/close a top-down tactical map; the map pauses simulation and returns to your previous play view. On the map, use **Viewing floor** to select a story or **F · Next floor** to cycle floors (keyboard F also works).
 - Left mouse: use the equipped weapon/item. Hold for automatic assault rifle or M134 fire; other weapons fire once per click. First person aims at the crosshair; overhead aims toward the cursor at eye height.
-- Tab: open/close inventory (or loadout planning before deployment). E: open/close a nearby door or collect the archive. Shift+Tab remains available for backward keyboard focus navigation in menus.
+- Tab: open/close inventory (or loadout planning before deployment). E: open/close a nearby door, collect the archive, or free a captive (then face them and press E to have them wait or follow). Shift+Tab remains available for backward keyboard focus navigation in menus.
 - 1–5: equip assault rifle, pistol, shotgun, sniper rifle, M134 minigun respectively, if carried. 6–8: grenade, flashbang, det cord, if any are left.
 - Mouse wheel (first person): cycle through slots 1–8, skipping anything not carried or used up. Wheel down is next.
 - H: holster to empty hands; press again to draw your last firearm.
@@ -66,7 +66,7 @@ Darkness reduces guard detection range according to the player's local lighting,
 
 ### Guard communication and response
 
-Guards now use articulated procedural bodies with separate head, chest, stomach, left/right arm, and left/right leg hit capsules. The visible pose drives firearm and melee targeting, including wounded guards on the ground. Damage and penetration retain their existing settings; headshots remain lethal.
+Guards now use articulated procedural bodies with separate head, chest, stomach, left/right arm, and left/right leg hit capsules. The visible pose drives firearm and melee targeting, including wounded guards on the ground. Headshots remain lethal; chest hits depend on the gun, the ammunition and the guard's armor (see [Ammunition and armor](#ammunition-and-armor)).
 
 When guards engage you, they face you, raise their arms and aim a visible pistol at your current eye height, including crouching and different floors. Arms stay raised between shots; recoil, muzzle flashes and tracers come from the held weapon. One wounded arm leaves the healthy arm firing alone. Losing sight, holstering, stun or incapacitation ends the aiming pose. The NPC reaction preview also has an **Aim / fire preview** toggle.
 
@@ -74,7 +74,7 @@ Mobile guards who survive a hit retreat toward nearby reachable cover, preferrin
 
 - A surviving leg hit causes a persistent limp and reduces movement to 48%; both legs injured reduce it to 25%.
 - A surviving arm hit bends the wounded arm and brings the opposite hand across to support it. Firing slows from 0.8 to 1.8 seconds between shots; two wounded arms prevent firing.
-- A surviving stomach hit drops the guard, who curls and rolls onto a side. A surviving chest hit drops the guard into a ragdoll. Both incapacitate for the rest of the deployment, without counting as kills; there is no recovery/bleeding system yet.
+- A surviving stomach hit drops the guard, who curls and rolls onto a side. A chest hit staggers the guard, and once enough damage adds up they drop into a ragdoll. The Guards rule **Graded chest wounds** turns this off, so one unprotected torso hit always drops a guard. Being dropped incapacitates for the rest of the deployment, without counting as kills; there is no recovery/bleeding system yet.
 - A headshot immediately releases the joints into a gravity-driven limp collapse near the hit location. Any other lethal damage also produces a ragdoll. Surviving incapacitated guards remain damageable and discoverable by teammates.
 
 Ragdolls use a fixed-step particle/joint solver with gravity, distance/bend constraints, contact friction, and collisions against remaining walls, floors, closed doors, intact glass, props, and map boundaries. They fall when floor support is destroyed. Pause freezes bodies; a new deployment clears injuries. This is a lightweight procedural foundation: bodies do not collide with each other or the player, and there are no production skinned models, directional joint limits, or recovery animations yet.
@@ -83,11 +83,63 @@ For development, open [NPC reaction preview](http://127.0.0.1:5179/scripts/npc-p
 
 **H holsters your held item into empty hands; H again draws your last firearm.** Inventory also has **Holster · empty hands**. Carried weapons alone do not count as brandished: guards react to the item currently in your hands. Firearms, melee tools, and explosives count as armed; a med kit or door picking gun does not.
 
+Guards recognise you faster the closer you are, and faster still when they are already searching. Bumping into a guard gives you away even from behind, though you can creep close enough to use a knife. **Guards recognise you faster up close** in Sandbox rules sets the strength; 0 turns all of this off.
+
 Once a guard identifies you through normal sight and suspicion, it radios your observed location to all living guards. Guards pursue that last reported position, route around walls, open authorized doors, and use stairs between stories. Losing sight does not give them your live position: they search the reported area and eventually resume patrols. Gunfire draws nearby guards to investigate its source when gunshot alerts are enabled.
 
-An armed player is pursued and fired on when visible through a clear line of sight. For an unarmed player, a nearby guard stops and initiates **detention**. Other guards approach the detaining guard at 45% of patrol speed. This prototype detention never freezes movement, ends the mission, or blocks inventory. Walk away or draw a weapon; a visible weapon immediately changes the response to armed pursuit. Hiding a weapon again changes the current response back to unarmed pursuit/detention.
+An armed player is pursued and fired on when visible through a clear line of sight. For an unarmed player, a nearby guard stops and initiates **detention**. Other guards approach the detaining guard at 45% of patrol speed. Guards sprint after an unarmed player, though never as fast as you can run. **A guard who holds you for about two seconds arrests you, and the mission ends.** While held you move slower and cannot push through that guard, and a bar on the warning fills up. To break free, run early, draw a weapon, or stun the guard; the hold then wears off over a few seconds. Turn off **Guards can arrest you** in Sandbox rules for the older detention that never ends a mission (Free play has it off, and invulnerable players cannot be arrested). The debrief's **Retry** replays the same guards with your current kit. A visible weapon immediately changes the response to armed pursuit. Hiding a weapon again changes the current response back to unarmed pursuit/detention.
 
 Guards visually discover incapacitated teammates (including stunned guards) and damage to walls, floors, windows, and doors. Discoveries require visibility and trigger backup/investigation at that location, rather than revealing where the player is. A guard surviving damage immediately radios for backup even with gunshot-noise alerts disabled. Dead or stunned guards cannot transmit. Radio calls appear above the controls; a separate banner identifies active detention. Sight cones use red for pursuit, amber for detention, blue for gathering backup, and purple for investigation/search.
+
+### Missions
+
+**Start a mission** offers three designed missions at the Martelli House, and a custom one:
+
+1. **The Ledger** (dusk, 3 guards): take a ledger from the bedroom wing.
+2. **The Guest** (night, 4 guards): bring a captive out of the lower level to the lakeside lawn.
+3. **Closing Time** (day, 8 guards, two in rifle plates): clear the house and leave by the front door.
+
+Each sets its own goal, guards, armor and time of day. The way in, your kit, the weather and the challenges are yours. The guards the briefing describes are always there; the rest change every time. **Custom mission** is the open sandbox: any map, goal and guards.
+
+### Goals, challenges and results
+
+In a custom mission, pick a **Goal** on the briefing or planning screen:
+
+- **Retrieve the archive:** take it and get out.
+- **Rescue the captive:** they are held in one of the rooms ringed on the plan. Free them and lead them to extraction. They walk the path you walked, stoop when you creep or crouch, and draw guards who see them. Your bullets, blasts and fire can hurt them; if they die, the mission is over. Guards never shoot them.
+- **Clear the building:** every guard down or surrendered, then get out.
+
+**Challenges** are optional: kill nobody, never be identified, or a time limit. Breaking one is noted, but never ends the mission.
+
+A finished mission shows each result beside your best for the same map, goal and number of guards. There is no overall score. Bests are kept in this browser, separately if you used a setting that takes the guards out of the game ("Ignore player damage", "Walk through walls", or suspicion, patrol speed or incoming damage at 0).
+
+### Drawing a route
+
+Click the floor plan on the briefing to draw a route from your way in. It follows doors and stairs, and carries on when you switch floors. Click a point to choose it, drag it to move it, and pick what to do there: move, wait, breach or flashbang. After a breach the line goes straight on, because you are making your own way. Red dashes mean there is no open way through.
+
+In play, the tactical map (**M**) and the overhead view show the route and your next point. It is a guide: you still do the walking, and **Skip this point** moves on. The results show your plan in pink and the way you really went in white. Each mission keeps its own route in this browser.
+
+### Bringing a teammate
+
+Set **Team** on the briefing to bring one person. **Holds fire** means they stay quiet until you shoot or somebody is found, and hide when a guard is about to see them. **Shoots on sight** means they open fire on any guard they see. Guards look for them as they look for you, and can wound or kill them. That does not end the mission. Guards they kill count as yours, also for the "kill nobody" challenge.
+
+A second tab beside "Your route" draws their route. At a point marked wait, breach or flashbang they stop until you say so. Without a route they come with you.
+
+| Key | Order |
+| --- | --- |
+| **G** | Go on to the next stop, or hold where they are |
+| **Y** | Follow me, or stay |
+
+Both work with the map open. The corner panel shows what they are doing. They pick locks, carry two flashbangs and a sidearm set up like yours, and don't shoot through you. If you are being arrested while they follow you, they come to help. At the exit the mission waits for them, unless they are down or can't get to you.
+
+### Ammunition and armor
+
+Each named gun fires a real cartridge. `src/calibers.js` holds one published load per cartridge, with a link to its source, and barrel length adjusts its speed. `src/ballistics.js` turns that energy into damage. How many hits a guard takes is **game balance, not medical or ballistic fact**.
+
+- **Armor:** one guard wears armor by default, a vest in some missions and plates in others; the briefing says what to expect. Change **Armored enemies** and **Armor worn** in planning. A slim vest (bare head) stops handgun rounds. Rifle plates (helmet and pouches) stop most rifle rounds, but not standard .338, .300 Norma, .50 or 6.8x51. Armor wears out as it is hit, and never covers the head or limbs.
+- **Ammunition:** solid core beats armor one level up, for less damage. Hollow-point does more damage but loses a level. Standard sits between.
+- **Subsonic** is quieter and weaker. .300 Blackout and 8.6 Blackout have heavy subsonic loads made for it, so they lose the least.
+- Every weapon card in planning shows the chest hits needed against each kind of armor, for the model and ammunition chosen.
 
 ### Maps and penetration
 
@@ -119,7 +171,7 @@ During play, **Tab** opens and closes the carried inventory. Equip an item or we
 
 - **Assault rifle, pistol, shotgun, sniper rifle, M134 minigun:** distinct magazine sizes and firing behavior; the shotgun fires multiple spread pellets. The sniper has adjustable scope zoom. Press **5** to equip the M134: hold left mouse for rapid automatic fire from its 300-round belt, with a 4.5-second reload. Its six-barrel model rotates while firing. You can walk and creep with it equipped, but cannot run; switching to another weapon restores held-Shift sprinting. These are prototype balance values.
 - **Suppressor:** selectable on every weapon; reduces game alert distance and sound volume. Subsonic additionally reduces alert distance and damage. These are simplified hitscan modifiers, not a physical ballistics model.
-- **Projectile types:** standard has medium penetration; hollow-point increases body damage with the lowest penetration and wall/door damage; solid core trades body damage for the greatest penetration through drywall, timber, wooden doors, and multiple guards. Firearm and velocity also affect penetration. Masonry and props stop rounds. Live ammo changes preserve the remaining magazine count.
+- **Projectile types:** standard has medium penetration; hollow-point does the most body damage where there is no armor, but armor stops it more easily and it has the lowest wall and door damage; solid core trades body damage for beating armor and for the greatest penetration through drywall, timber, wooden doors, and multiple guards. Firearm and velocity also affect penetration. Masonry and props stop rounds. Live ammo changes preserve the remaining magazine count.
 - **Med kit:** restores 50 health, capped at 100; kept if you are already healthy.
 - **Knife:** equip in Tab inventory, close inventory, then left-click within melee range. An attack from behind kills silently without a noise alert or an injury call. Front attacks deal 55 damage and can trigger backup calls. The knife is reusable; the body can still be discovered visually.
 - **Breaching axe / crowbar:** reusable close-range tools. Both can open doors and strike walls; the axe is stronger and louder.
@@ -144,9 +196,12 @@ Wooden doors have 120 durability by default. Bullet hits accumulate damage, dark
 7. `src/weapons.js`: firing, hit resolution, damage, noise alerts, ammunition, and reloads. `src/audio.js` synthesises the original gunfire sound.
 8. `src/kit.js`: weapon/item catalog, loadout validation, carried inventory, and magazine preservation. `src/menus.js` builds the planning and inventory dialog.
 9. `src/equipment.js`: tool use, charges, thrown items, traps, flash, and fire. `src/combat.js` shares damage, alerts, and obstruction checks.
-10. `src/doors.js`: shared door damage and destruction state, used by gunfire, tools, and blasts.
-11. `src/combat-input.js`: independent mouse-button press/release handling so firing works while the aim button is held.
-12. `src/npc-body.js`: shared articulated poses, anatomical ray capsules, injury effects, and fixed-step ragdoll physics. `src/npc-visual.js` renders those poses as procedural body segments.
+10. `src/missions.js`: the designed missions, as plain data. Copy one to make your own. `src/objectives.js`: goals and challenges. `src/captive.js` is the person to rescue, and `src/records.js` keeps personal bests. A map lists the rooms a captive can be held in under `captives`.
+    `src/route.js` holds drawn routes, `src/route-editor.js` the drawing, and `src/route-visual.js` shows them on the tactical map.
+    `src/teammate.js` is the teammate: orders, fighting, hiding, breaching, and all their tuning at the top. `src/intruders.js` lists the people guards look for, and `src/walking.js` is the walk that guards and the teammate share.
+11. `src/doors.js`: shared door damage and destruction state, used by gunfire, tools, and blasts.
+12. `src/combat-input.js`: independent mouse-button press/release handling so firing works while the aim button is held.
+13. `src/npc-body.js`: shared articulated poses, anatomical ray capsules, injury effects, and fixed-step ragdoll physics. `src/npc-visual.js` renders those poses as procedural body segments.
 
 Art is procedural geometry created in this project. The rendering factories are the replacement boundary for future GLB assets; collision and mission data stay independent. No external models, fonts, textures, or sound files are included. No new dependencies were needed for the first-person/destruction milestone.
 
@@ -154,6 +209,6 @@ See `docs/DESIGN.md` for the vision, map-import path, and next milestones. Depen
 
 ## Current limits
 
-This is an early prototype, not the complete design. Guards patrol, share sightings, investigate damage and casualties, pursue last known positions, gather for detention, and use a coarse dynamic walking grid. They do not coordinate formations or model a complete arrest procedure. Retrieval allows lethal force; dedicated elimination objectives are not implemented. Interior partitions use coarse rectangular drywall tiles, segmented timber studs, and plates; they are a gameplay approximation. Exterior masonry resists bullets and tools but can be breached with explosives. Doors have whole-object damage, cracks, and break effects; they do not have localized holes or physical hinge simulation. No building collapse, armor, seasons, injuries persisting across deployments, teams, map editor, AI generation, saved campaigns, or gear economy yet. First-person movement supports crouched-height collision, stairs, outdoor slopes, jumping, window climbing, and falling through breaches. Assets and animations remain intentionally simple.
+This is an early prototype, not the complete design. Guards patrol, share sightings, investigate damage and casualties, pursue last known positions, gather for detention, and use a coarse dynamic walking grid. They do not coordinate formations or model a complete arrest procedure. Interior partitions use coarse rectangular drywall tiles, segmented timber studs, and plates; they are a gameplay approximation. Exterior masonry resists bullets and tools but can be breached with explosives. Doors have whole-object damage, cracks, and break effects; they do not have localized holes or physical hinge simulation. No building collapse, armor, seasons, injuries persisting across deployments, teams, map editor, AI generation, saved campaigns, or gear economy yet. First-person movement supports crouched-height collision, stairs, outdoor slopes, jumping, window climbing, and falling through breaches. Assets and animations remain intentionally simple.
 # DoorKickers
 

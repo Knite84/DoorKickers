@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Unarmored guard · model study</title>
+<title>Guard · model study</title>
 <style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style>
 <canvas></canvas>
 <script type="module">
@@ -19,7 +19,7 @@ function light(x,y,z,intensity) {
 }
 light(4,5,3,2.3);
 light(-3,3,-4,3);
-const guard = { id: 0, position: [0,0], heading: 0, health: 100 };
+const guard = { id: Number(new URLSearchParams(location.search).get('id')), armored: location.search.includes('armor'), position: [0,0], heading: 0, health: 100 };
 const visual = createGuardVisual(color => new THREE.MeshStandardMaterial({color}),
   { body: 'skinned', look: guardLook('martelli', guard, 4242) });
 scene.add(visual);

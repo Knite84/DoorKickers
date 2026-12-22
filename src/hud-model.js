@@ -45,10 +45,16 @@ export function healthTier(health) {
 // `target` is { kind: 'door' | 'window', open, locked, broken, climbable } or null.
 export function interactionPrompt(target) {
   if (!target) return '';
+  if (target.kind === 'captive') return { held: 'E · Free the captive', following: 'E · Ask them to wait', waiting: 'E · Ask them to follow' }[target.status];
+  if (target.kind === 'archive') return `E · Take the ${target.item ?? 'archive'}`;
   if (target.kind === 'window') return target.broken && target.climbable !== false ? 'E · Climb through' : '';
   if (target.broken) return '';
   return target.locked ? 'E · Locked' : target.open ? 'E · Close door' : 'E · Open door';
 }
+
+// The message box: a notice with `until` (mission seconds) clears itself, others stay
+// until the next one replaces them.
+export const noticeText = (notice, elapsed) => !notice || elapsed >= notice.until ? '' : notice.text;
 
 export function formatClock(seconds) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

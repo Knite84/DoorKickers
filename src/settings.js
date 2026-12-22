@@ -22,6 +22,7 @@ export const defaultSettings = Object.fromEntries(Object.entries(settingsSchema)
 export const bindingLabels = {
   forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right',
   run: 'Run (hold)', creep: 'Creep (hold)', crouch: 'Crouch', jump: 'Jump', interact: 'Interact',
+  mateGo: 'Teammate: go / hold', mateFollow: 'Teammate: follow me',
   reload: 'Reload', aim: 'Aim / scope', holster: 'Holster', cover: 'Take cover', peek: 'Peek (hold)', detonate: 'Detonate charges',
   nightvision: 'Night vision', thermal: 'Thermals', view: 'Change view', map: 'Tactical map', floor: 'Switch floor', pause: 'Pause',
   weapon1: 'Primary weapon', weapon2: 'Alternate weapon', weapon3: 'Frag grenade', weapon4: 'Flashbang', weapon5: 'Molotov',
@@ -30,6 +31,7 @@ export const bindingLabels = {
 export const defaultBindings = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD',
   run: 'ShiftLeft', creep: 'ControlLeft', crouch: 'KeyC', jump: 'Space', interact: 'KeyE',
+  mateGo: 'KeyG', mateFollow: 'KeyY',
   reload: 'KeyR', aim: 'KeyZ', holster: 'KeyH', cover: 'KeyQ', peek: 'KeyX', detonate: 'KeyB',
   nightvision: 'KeyN', thermal: 'KeyT', view: 'KeyV', map: 'KeyM', floor: 'KeyF', pause: 'KeyP',
   weapon1: 'Digit1', weapon2: 'Digit2', weapon3: 'Digit3', weapon4: 'Digit4', weapon5: 'Digit5',

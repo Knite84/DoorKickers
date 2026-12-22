@@ -11,6 +11,8 @@ export const courtyard = {
   entries: { courtyard: { position: [-10, 8], yaw: -0.55 }, 'west gallery': { position: [-3, -6], yaw: -Math.PI / 2 } },
   extraction: { position: [-10, 8], radius: 1.7 },
   objective: { position: [7, -5], radius: 1.5, label: 'Archive' },
+  // Where a rescue mission can hold its captive (src/objectives.js), in metres.
+  captives: [{ position: [4.2, -2.3], label: 'Archive room' }, { position: [-5.5, -2.3], label: 'West gallery' }],
   rooms: [
     { name: 'WEST GALLERY', center: [-5, -4], size: [6, 10] },
     { name: 'ARCHIVE', center: [5, -4], size: [10, 10] },

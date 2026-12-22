@@ -38,7 +38,6 @@ const ground = new THREE.Mesh(new THREE.BoxGeometry(30, 0.1, 12), new THREE.Mesh
 ground.position.y = -0.05; ground.receiveShadow = true; scene.add(ground);
 const materials = {}, material = color => materials[color] ??= new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
 const ghost = color => materials['g' + color] ??= new THREE.MeshStandardMaterial({ color: 0xff5a3c, transparent: true, opacity: 0.28, depthWrite: false });
-const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const map = { bounds: { minX: -15, maxX: 15, minZ: -6, maxZ: 6 }, doors: [], props: [] };
 const COUNT = 8;
 let state, visuals = [], seed = 4242, paused = false, aiming = false, surrender = false, spin = false, hit = false, angle = 0;
@@ -48,7 +47,7 @@ function build() {
   const looks = state.guards.map(g => guardLook(mapId, g, seed));
   visuals = state.guards.flatMap((g, i) => {
     const list = [];
-    if (mode !== 'capsules') list.push(createGuardVisual(material, { body: 'skinned', look: looks[i], bodyMaterial }));
+    if (mode !== 'capsules') list.push(createGuardVisual(material, { body: 'skinned', look: looks[i] }));
     if (mode !== 'skinned') list.push(createGuardVisual(mode === 'both' ? ghost : material, { body: 'capsules' }));
     list.forEach(v => { v.userData.guard = g; scene.add(v); });
     return list;

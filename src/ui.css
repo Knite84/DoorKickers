@@ -160,3 +160,67 @@ html { font-size: clamp(14px, 0.35vw + 11px, 20px); }
 
 /* Menus and briefings cover the HUD; the pause screen leaves it faintly visible. */
 .on-screen .hud, .on-screen .mission-card, .on-screen .map-stamp { visibility: hidden; }
+
+/* Chest hits to drop a guard, on each weapon card in the loadout. */
+.stopping { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; margin: 0 0 14px; font-size: 11px; }
+.stopping .stopping-title { grid-column: 1 / -1; font-size: 9px; letter-spacing: 0.12em; color: #a9b79c; }
+.stopping > div:not(.stopping-title) { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 8px; border-left: 3px solid #8b6746; background: #0f1a1566; }
+.stopping dt { color: #b8c4ad; } .stopping dd { margin: 0; font-weight: 700; color: #e6eddc; }
+.stopping > div[data-hits='good'] { border-color: #7fd39a; } .stopping > div[data-hits='fair'] { border-color: #ffd278; } .stopping > div[data-hits='poor'] { border-color: #ff7a5c; }
+
+/* Goal and challenges on the briefing; results and challenges on the debrief. */
+.fact-list dd small { display: block; margin-top: 4px; color: var(--ui-dim); font-size: var(--fs-xs); line-height: 1.5; }
+.fact-list select { width: 100%; padding: 6px 8px; font-size: var(--fs-sm); background: #1b3029; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); }
+.challenge-picks { display: grid; gap: 6px; }
+.challenge-picks label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.challenge-picks input { width: auto; margin: 0; accent-color: var(--ui-accent); }
+.challenge-picks select { width: auto; margin-left: auto; }
+.stat-grid.results { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.stat em { display: block; margin-top: 4px; font: normal var(--fs-xs) var(--ui-mono); color: var(--ui-dim); }
+.stat.is-best { border-color: var(--ui-ok); } .stat.is-best em { color: var(--ui-ok); }
+.challenge-results { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); color: #c1cbbb; }
+.challenge-results b { margin-left: 8px; color: var(--ui-danger); } .challenge-results li[data-met='true'] b { color: var(--ui-ok); }
+#challenges { display: flex; gap: 14px; font: 11px var(--ui-mono); color: #d3e3bd; text-shadow: 0 1px 4px #000; }
+#challenges [data-broken='true'] { color: #ff9c86; text-decoration: line-through; }
+.hud-minimal #challenges { display: none; }
+@media (max-width: 800px) { .stat-grid.results { grid-template-columns: 1fr 1fr; } }
+
+/* Choosing a mission, and what the briefing knows about it. */
+.mission-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-3) 0; }
+.mission-pick { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: var(--sp-4); text-align: left; background: #0b1914cc; color: #c1cbbb; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); font-size: var(--fs-sm); line-height: 1.5; cursor: pointer; }
+.mission-pick:hover, .mission-pick:focus-visible { border-color: var(--ui-accent); background: #1b3029; }
+.mission-pick strong { font: var(--fs-lg)/1.1 var(--ui-serif); color: var(--ui-text); }
+.mission-pick small { margin-top: auto; padding-top: 8px; font: var(--fs-xs) var(--ui-mono); color: var(--ui-dim); }
+.mission-pick em { font: normal var(--fs-xs) var(--ui-mono); color: var(--ui-dim); }
+.mission-pick.is-done em { color: var(--ui-ok); }
+.mission-pick.is-custom { gap: 4px; }
+.intel { margin: 6px 0 var(--sp-3); padding-left: 1.1em; font-size: var(--fs-sm); line-height: 1.5; color: #c1cbbb; } .intel li { margin-bottom: 6px; }
+.plan-strip :disabled { opacity: 0.55; cursor: not-allowed; }
+@media (max-width: 800px) { .mission-list { grid-template-columns: 1fr; } }
+
+/* Drawing a route on the briefing plan, and comparing it afterwards (src/route-editor.js). */
+.plan-box canvas { touch-action: none; }
+.route-bar { margin-top: var(--sp-2); }
+.screen-card .route-status { margin: var(--sp-2) 0; min-height: 3.2em; font-size: var(--fs-xs); line-height: 1.6; color: #c1cbbb; }
+.route-status b { font-weight: 600; }
+.route-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--ui-dim); }
+.route-tools label { display: flex; align-items: center; gap: var(--sp-2); margin-right: auto; }
+.route-tools select, .route-tools button { width: auto; padding: 6px 10px; font-size: var(--fs-xs); background: #1b3029; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: var(--ui-radius); }
+.route-tools :disabled { opacity: 0.45; }
+.debrief-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-4); margin-bottom: var(--sp-3); }
+.debrief-grid .timeline { max-height: 40vh; } .debrief-grid .plan-box { align-self: start; } .screen-card .debrief-grid .route-status { min-height: 0; }
+@media (max-width: 800px) { .debrief-grid { grid-template-columns: 1fr; } }
+#map-route { margin: 12px 0; padding: 10px; border: 1px solid #f08fc080; border-radius: 3px; } #map-route p { margin: 0 0 8px; color: #ffd0e6; font-size: 11px; line-height: 1.5; }
+#map-banner #route-skip { font-size: 10px; }
+
+/* Your teammate: status over your health, whose route is being drawn, and how it ended for them. */
+.mate-panel { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; border-color: #6fc3ff90; }
+.mate-panel[hidden], #map-mate[hidden] { display: none; }
+#mate-health { font: 700 18px/1 var(--ui-mono); color: #cfeaff; }
+#mate-status { grid-column: 1 / -1; font: 700 11px var(--ui-mono); letter-spacing: 0.6px; color: #6fc3ff; }
+#mate-keys { grid-column: 1 / -1; margin: 2px 0 0; font-size: 11px; color: var(--ui-dim); white-space: pre-wrap; } #mate-keys:empty { display: none; }
+.mate-panel[data-tier="hurt"] #mate-health { color: var(--ui-warn); }
+.mate-panel[data-tier="critical"], .mate-panel[data-tier="down"] { border-color: var(--ui-danger); } .mate-panel[data-tier="critical"] #mate-health, .mate-panel[data-tier="down"] :is(#mate-health, #mate-status) { color: var(--ui-danger); }
+#map-mate { margin: 0 0 12px; padding: 10px; border: 1px solid #6fc3ff80; border-radius: 3px; color: #cfeaff; font-size: 11px; line-height: 1.5; }
+.route-people { margin: var(--sp-2) 0 0; }
+.mate-fate { color: #cfeaff; } .mate-fate[data-fate="lost"], .mate-fate[data-fate="left"] { color: var(--ui-danger); }

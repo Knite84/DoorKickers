@@ -15,11 +15,11 @@ const mission = (model, config = {}) => {
   return state;
 };
 
-test('six rifles; the M4A1 URG-I is the default and keeps the old assault rifle numbers', () => {
+test('six rifles; the M4A1 URG-I is the default and keeps the old assault rifle handling', () => {
   assert.deepEqual(Object.keys(rifleModels), ['m4urgi', 'hk416', 'rattler', 'n4', 'boombox', 'honeybadger']);
   assert.equal(defaultLoadout().weapons.rifle.model, 'm4urgi');
   const m4 = weaponSpec('rifle:m4urgi'), old = weaponSpec('rifle');
-  for (const key of ['damage', 'penetration', 'interval', 'reload', 'magazine']) assert.equal(m4[key], old[key], key);
+  for (const key of ['penetration', 'interval', 'reload', 'magazine']) assert.equal(m4[key], old[key], key);
   const kit = defaultLoadout(); kit.weapons.rifle.model = 'boombox';
   assert.equal(validateLoadout(kit).weapons.rifle.model, 'boombox');
   kit.weapons.rifle.model = 'ak47'; assert.throws(() => validateLoadout(kit));
@@ -70,7 +70,7 @@ test('handling: the Rattler draws fastest, the Boombox climbs most, the HK416 le
 
 test('rifle shapes: real barrel lengths order the muzzles, and the sights sit on the crosshair', () => {
   const reach = id => -weaponModels[`rifle:${id}`].muzzle[2];
-  assert.ok(reach('rattler') < reach('boombox') && reach('boombox') < reach('honeybadger') && reach('honeybadger') < reach('m4urgi'));
+  assert.ok(reach('rattler') < reach('boombox') && reach('rattler') < reach('honeybadger') && reach('honeybadger') < reach('m4urgi') && reach('boombox') < reach('m4urgi') && reach('m4urgi') < reach('n4'));
   assert.ok(Math.abs(reach('m4urgi') - reach('hk416')) < 1e-9, 'same 14.5 in barrel');
   assert.equal(modelFor('rifle'), weaponModels['rifle:m4urgi']);
   for (const id of Object.keys(rifleModels)) {

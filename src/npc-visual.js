@@ -3,32 +3,145 @@ import { bodySegments, guardPose, guardWeaponPose } from './npc-body.js';
 import { boneFrames, restFrames, buildBody, guardLook } from './npc-shape.js';
 import { modelFor } from './weapon-models.js';
 
+// ---- Procedural PBR Material Palette (cached once, shared by all guards) --------
+
+let sharedBodyMaterials = null;
+
+function hash2d(x, y, seed) {
+  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function makeProceduralMaps(kind, size = 256) {
+  if (typeof document === 'undefined') return { bumpMap: null, roughnessMap: null };
+  const bumpCanvas = document.createElement('canvas');
+  const roughCanvas = document.createElement('canvas');
+  bumpCanvas.width = roughCanvas.width = size;
+  bumpCanvas.height = roughCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+  const bImg = bCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = (y * size + x) * 4;
+      let bump = 128, rough = 200;
+
+      if (kind === 'fabric') {
+        // Ripstop weave + subtle diagonal twill + soft cloth fold breakup.
+        const warp = (x % 4 === 0) ? 14 : -4;
+        const weft = (y % 4 === 0) ? 14 : -4;
+        const ripstop = (x % 16 === 0 || y % 16 === 0) ? 22 : 0;
+        const grain = (hash2d(x, y, 1) - 0.5) * 24;
+        const crease = Math.sin(x * 0.05 + Math.sin(y * 0.07) * 2.2) * 16;
+        bump = 128 + warp + weft + ripstop + grain + crease;
+        rough = 228 + (hash2d(x >> 1, y >> 1, 2) - 0.5) * 28 - ripstop * 0.5;
+      } else if (kind === 'gear') {
+        // Ballistic nylon / Cordura weave + matte polymer speckle.
+        const weave = ((x ^ y) & 2) ? 18 : -14;
+        const grit = (hash2d(x, y, 3) - 0.5) * 40;
+        bump = 128 + weave + grit;
+        rough = 162 + (hash2d(x >> 1, y >> 1, 4) - 0.5) * 44;
+      } else if (kind === 'skin') {
+        // Fine organic micro-pore variation.
+        const pore = (hash2d(x, y, 5) - 0.5) * 16 + (hash2d(x >> 1, y >> 1, 6) - 0.5) * 14;
+        bump = 128 + pore;
+        rough = 178 + (hash2d(x >> 2, y >> 2, 7) - 0.5) * 26;
+      } else if (kind === 'leather') {
+        // Pebbled leather grain with subtle worn sheen variation.
+        const pebble = Math.sin(x * 0.35 + hash2d(x >> 2, y >> 2, 8) * 6.28) * 18 + (hash2d(x, y, 9) - 0.5) * 22;
+        bump = 128 + pebble;
+        rough = 142 + (hash2d(x >> 2, y >> 2, 10) - 0.5) * 48;
+      } else {
+        // Brushed / anodized gunmetal hardware.
+        const brush = (hash2d(x >> 2, y, 11) - 0.5) * 26;
+        bump = 128 + brush;
+        rough = 90 + (hash2d(x >> 1, y, 12) - 0.5) * 32;
+      }
+
+      const bVal = Math.max(0, Math.min(255, Math.round(bump)));
+      const rVal = Math.max(0, Math.min(255, Math.round(rough)));
+      bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = bVal; bImg.data[idx + 3] = 255;
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rVal; rImg.data[idx + 3] = 255;
+    }
+  }
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  const setup = (canvas, repeat) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const repeat = kind === 'fabric' ? 3 : kind === 'gear' ? 4 : 2;
+  return { bumpMap: setup(bumpCanvas, repeat), roughnessMap: setup(roughCanvas, repeat) };
+}
+
+export function getGuardBodyMaterials() {
+  if (sharedBodyMaterials) return sharedBodyMaterials;
+  const specs = [
+    { kind: 'fabric', roughness: 0.94, metalness: 0.0, bumpScale: 0.008, envMapIntensity: 0.65 },
+    { kind: 'gear', roughness: 0.68, metalness: 0.06, bumpScale: 0.011, envMapIntensity: 0.9 },
+    { kind: 'skin', roughness: 0.58, metalness: 0.0, bumpScale: 0.003, envMapIntensity: 0.75 },
+    { kind: 'leather', roughness: 0.46, metalness: 0.05, bumpScale: 0.006, envMapIntensity: 1.0 },
+    { kind: 'metal', roughness: 0.34, metalness: 0.82, bumpScale: 0.004, envMapIntensity: 1.25 },
+  ];
+  sharedBodyMaterials = specs.map(({ kind, roughness, metalness, bumpScale, envMapIntensity }) => {
+    const { bumpMap, roughnessMap } = makeProceduralMaps(kind);
+    return new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      // Three multiplies roughness by the map. Its pixels already encode
+      // the finish, so use the scalar only when there is no texture.
+      roughness: roughnessMap ? 1 : roughness,
+      metalness,
+      bumpMap,
+      bumpScale,
+      roughnessMap,
+      envMapIntensity,
+    });
+  });
+  return sharedBodyMaterials;
+}
+
+// ---- Guard Visual --------------------------------------------------------------
+
 // A guard as drawn. The simulation's 16 joints (npc-body.js) drive everything.
-//   body: 'skinned' (step 5.1): one skinned mesh in the guard's outfit, from
-//         src/npc-shape.js, its bones following the joints every frame.
-//   body: 'capsules' (the default until the owner approves the skinned body in play):
-//         the old articulated capsules, which are exactly the hit zones.
-// `material(color)` makes a lit material for a flat colour (capsules, the pistol);
-// `bodyMaterial` is a lit material with vertex colours for the skinned body.
-// `look` comes from guardLook() in npc-shape.js (outfit, colours, gear).
+//   body: 'skinned'  -> multi-material procedural PBR skinned mesh from npc-shape.js
+//   body: 'capsules' -> articulated hit-zone capsules (legacy comparison mode)
 export function createGuardVisual(material, { body = 'capsules', look = null, bodyMaterial = null } = {}) {
   const group = new THREE.Group();
-  const update = body === 'capsules' ? capsuleBody(group, material) : skinnedBody(group, look ?? guardLook('', { id: 0 }), bodyMaterial ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-  // The pistol: the 5.2 first-person model without hands or suppressor, turned so its
-  // barrel runs along the attachment's +X.
+  const update = body === 'capsules'
+    ? capsuleBody(group, material)
+    : skinnedBody(group, look ?? guardLook('', { id: 0 }), bodyMaterial);
+
+  // Sidearm: first-person model without hands/suppressor, aligned with +X attachment.
   const weapon = new THREE.Group(); weapon.name = 'guard-pistol'; group.add(weapon);
   const model = new THREE.Group(); model.rotation.y = -Math.PI / 2; model.position.x = -0.03; weapon.add(model);
   const pistol = modelFor(`pistol:${look?.pistol ?? ''}`) ?? modelFor('pistol');
   weapon.userData.model = look?.pistol ?? null;
   for (const part of pistol.parts) {
     if (part.role) continue;
-    const geometry = part.shape === 'box' ? new THREE.BoxGeometry(...part.size) : new THREE.CylinderGeometry(part.radius, part.radius, part.length, 10).rotateX(Math.PI / 2);
+    const geometry = part.shape === 'box'
+      ? new THREE.BoxGeometry(...part.size)
+      : new THREE.CylinderGeometry(part.radius, part.radius, part.length, 10).rotateX(Math.PI / 2);
     const mesh = new THREE.Mesh(geometry, material(part.color));
-    mesh.position.set(...part.position); if (part.rotation) mesh.rotation.set(...part.rotation);
-    mesh.castShadow = true; model.add(mesh);
+    mesh.position.set(...part.position);
+    if (part.rotation) mesh.rotation.set(...part.rotation);
+    mesh.castShadow = true;
+    model.add(mesh);
   }
-  const muzzleFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), new THREE.MeshBasicMaterial({ color: 0xffd486 }));
-  muzzleFlash.position.x = -pistol.muzzle[2] + 0.02; weapon.add(muzzleFlash);
+
+  const muzzleFlash = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.06),
+    new THREE.MeshBasicMaterial({ color: 0xffd486 }),
+  );
+  muzzleFlash.position.x = -pistol.muzzle[2] + 0.02;
+  weapon.add(muzzleFlash);
+
   const forward = new THREE.Vector3(1, 0, 0), direction = new THREE.Vector3();
   group.userData.update = guard => {
     const pose = guardPose(guard);
@@ -42,24 +155,47 @@ export function createGuardVisual(material, { body = 'capsules', look = null, bo
   return group;
 }
 
-// One skinned mesh. Bones are flat children of the group (no hierarchy); each frame a
-// bone's matrix is set to carry its rest span onto the current span (npc-shape.js carry()).
+// One skinned mesh with multi-material PBR groups. Bones are flat children of the group;
+// each frame a bone's matrix carries its rest span onto the current span.
 function skinnedBody(group, look, bodyMaterial) {
   const data = buildBody(look), geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(data.colors, 3));
+  if (data.uvs?.length) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
-  geometry.setIndex(data.indices); geometry.computeVertexNormals();
+  geometry.setIndex(data.indices);
+  geometry.computeVertexNormals();
+  // Tubes and ellipsoids split their UV wrap. Smooth only those pairs,
+  // preserving sharp edges on the equipment.
+  const normal = geometry.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const [i, j] of data.seams) {
+    a.fromBufferAttribute(normal, i).add(b.fromBufferAttribute(normal, j)).normalize();
+    normal.setXYZ(i, a.x, a.y, a.z);
+    normal.setXYZ(j, a.x, a.y, a.z);
+  }
+
+  const useMultiMat = (!bodyMaterial || Array.isArray(bodyMaterial)) && Array.isArray(data.groups) && data.groups.length > 0;
+  if (useMultiMat) {
+    for (const g of data.groups) geometry.addGroup(g.start, g.count, g.materialIndex);
+  }
+  const resolvedMaterial = bodyMaterial ?? (useMultiMat ? getGuardBodyMaterials() : getGuardBodyMaterials()[0]);
+
   const rest = restFrames(), basis = new THREE.Matrix4(), stretch = new THREE.Matrix4();
-  const frameMatrix = (f, out) => out.makeBasis(new THREE.Vector3(...f.x), new THREE.Vector3(...f.y), new THREE.Vector3(...f.z)).setPosition(...f.origin);
+  const frameMatrix = (f, out) => out.makeBasis(
+    new THREE.Vector3(...f.x), new THREE.Vector3(...f.y), new THREE.Vector3(...f.z),
+  ).setPosition(...f.origin);
   const bones = rest.map(() => { const bone = new THREE.Bone(); bone.matrixAutoUpdate = false; group.add(bone); return bone; });
   const inverses = rest.map(f => frameMatrix(f, new THREE.Matrix4()).invert());
   const skeleton = new THREE.Skeleton(bones, inverses);
-  const mesh = new THREE.SkinnedMesh(geometry, bodyMaterial);
-  mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
-  group.add(mesh); mesh.bind(skeleton, new THREE.Matrix4());
+
+  const mesh = new THREE.SkinnedMesh(geometry, resolvedMaterial);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  group.add(mesh);
+  mesh.bind(skeleton, new THREE.Matrix4());
   group.userData.look = look;
+
   return (guard, pose) => {
     const now = boneFrames(pose);
     now.forEach((f, i) => {

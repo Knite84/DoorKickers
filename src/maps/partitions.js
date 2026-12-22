@@ -13,6 +13,8 @@ export const partitions = {
   },
   extraction: { position: [-11, 7], radius: 1.7 },
   objective: { position: [8, -6], radius: 1.5, label: 'Archive' },
+  // Where a rescue mission can hold its captive (src/objectives.js), in metres.
+  captives: [{ position: [7, -4.3], label: 'East archive' }, { position: [2, -7], label: 'Behind the second partition' }],
   rooms: [
     { name: 'WEST GALLERY →', center: [-7, -5], size: [5, 8] },
     { name: 'PARTITION 1 → 2', center: [-2, -5], size: [4, 8] },

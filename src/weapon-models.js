@@ -121,7 +121,7 @@ function pistolModel(spec) {
 // length and parts; the receiver, grip and magazine well sit where the old model had them,
 // so hands, ejection and aiming work the same. Keys are 'rifle:<model>' (kit.js rifleModels).
 // Barrel lengths: M4A1 URG-I and HK416 14.5 in, Rattler 5.5 in, Honey Badger 7 in (inside
-// its suppressor). The Noveske N4 (14.5 in) and Q Boombox (9 in) are assumptions.
+// its suppressor), Noveske N4 16 in, Q Boombox 12 in. kit.js uses the same lengths for damage.
 const inch = 0.0254;
 const rifleSpecs = {
   // Long free-float rail in a desert tan, collapsible stock, flash hider.
@@ -131,9 +131,9 @@ const rifleSpecs = {
   // Tiny: 5.5 in barrel, short rail, folding skeleton stock, no buffer tube.
   rattler: { barrel: 5.5 * inch, rail: 0.11, railColor: 0x2a2f31, body: 0x2a2f31, stock: 'folding', magazine: 'stanag', device: 'flash', casing: [0.0045, 0.035] },
   // Slim rail, wide flash hider.
-  n4: { barrel: 14.5 * inch, rail: 0.33, railColor: 0x30353a, body: 0x262b2d, stock: 'carbine', magazine: 'stanag', device: 'wide' },
+  n4: { barrel: 16 * inch, rail: 0.33, railColor: 0x30353a, body: 0x262b2d, stock: 'carbine', magazine: 'stanag', device: 'wide' },
   // 8.6 Blackout: big straight magazine, brake, pistol-style brace.
-  boombox: { barrel: 9 * inch, rail: 0.2, railColor: 0x50524c, body: 0x2c2f30, stock: 'pdw', magazine: 'big', device: 'brake', casing: [0.0055, 0.045], receiver: 1.12 },
+  boombox: { barrel: 12 * inch, rail: 0.2, railColor: 0x50524c, body: 0x2c2f30, stock: 'pdw', magazine: 'big', device: 'brake', casing: [0.0055, 0.045], receiver: 1.12 },
   // Integral suppressor makes up the whole fore end; PDW stock.
   honeybadger: { barrel: 7 * inch, rail: 0, railColor: 0x2a2d2e, body: 0x2a2d2e, stock: 'pdw', magazine: 'stanag', device: 'integral', casing: [0.0045, 0.035], can: [0.023, 0.27] },
 };

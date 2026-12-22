@@ -8,6 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test",
+    "score": "node scripts/score.mjs",
+    "views": "node scripts/views.mjs",
     "licenses": "node scripts/licenses.mjs"
   },
   "keywords": [],

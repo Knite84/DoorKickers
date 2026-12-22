@@ -6,10 +6,11 @@ import { createMission, interact, movePlayer, obstacles, lineOfSight } from '../
 import { stepEquipment } from '../src/equipment.js';
 import { fireWeapon } from '../src/weapons.js';
 import { equip } from '../src/kit.js';
+import { weaponSpec } from '../src/kit.js';
 
 const arena = { ...courtyard, walls: [], doors: [], props: [], patrols: [[[1, 0], [2, 0]]] };
 const doorMap = { ...arena, doors: [{ position: [0, 0], size: [0.2, 2] }] };
-const rules = { ...defaults, friendlyFire: false };
+const rules = { ...defaults, friendlyFire: false, armoredGuards: 0 };
 function ready(map = arena, options = rules) {
   const state = createMission(map, options); state.status = 'active'; state.player = [-5, 0]; return state;
 }
@@ -46,19 +47,20 @@ test('bullets accumulate door damage, break the door, and clear sight and player
   const state = ready(doorMap); state.guards[0].position = [2, 0];
   assert.equal(lineOfSight([-1, 0], [1, 0], obstacles(doorMap, state.doors, state.wallPieces)), false);
   assert.deepEqual(movePlayer([-1, 0], [2, 0], doorMap, state.doors, false, state.wallPieces), [-1, 0]);
-  for (const [index, expected] of [70, 20, 0].entries()) {
+  const hit = weaponSpec('rifle:m4urgi').damage;
+  for (const [index, expected] of [120 - hit, 120 - 2 * hit, 0].entries()) {
     state.elapsed = index;
-    const hit = fireWeapon(state, doorMap, rules, [-2, 1, 0], [1, 0, 0]);
-    assert.equal(state.doorHealth[0], expected);
-    assert.equal(hit.doorDestroyed, index === 2);
-    assert.equal(state.guards[0].health, Math.max(0, 100 - (index + 1) * 40));
+    const shot = fireWeapon(state, doorMap, rules, [-2, 1, 0], [1, 0, 0]);
+    assert.ok(Math.abs(state.doorHealth[0] - (expected)) < 1e-8);
+    assert.equal(shot.doorDestroyed, index === 2);
+    assert.ok(Math.abs(state.guards[0].health - (Math.max(0, 100 - (index + 1) * hit * 0.8))) < 1e-8);
   }
   assert.equal(state.doors[0], true);
   assert.equal(lineOfSight([-1, 0], [1, 0], obstacles(doorMap, state.doors, state.wallPieces)), true);
   assert.deepEqual(movePlayer([-1, 0], [2, 0], doorMap, state.doors, false, state.wallPieces), [1, 0]);
   state.player = [0.6, 0]; assert.match(interact(state, doorMap), /destroyed/i); assert.equal(state.doors[0], true);
   state.guards[0].health = 100;
-  state.elapsed = 4; fireWeapon(state, doorMap, rules, [-2, 1, 0], [1, 0, 0]); assert.equal(state.guards[0].health, 50);
+  state.elapsed = 4; fireWeapon(state, doorMap, rules, [-2, 1, 0], [1, 0, 0]); assert.ok(Math.abs(state.guards[0].health - (100 - hit)) < 1e-8);
   assert.equal(ready(doorMap).doorHealth[0], 120);
 });
 test('all weapons can shoot doors apart', () => {
@@ -76,7 +78,7 @@ test('solid-core rounds penetrate a damaged closed door, while disabling door da
     const state = ready(doorMap); state.guards[0].position = [2, 0]; state.inventory.weapons.rifle.ammoType = 'solid';
     fireWeapon(state, doorMap, { ...rules, destructibleDoors: breakable }, [-2, 1, 0], [1, 0, 0]);
     assert.equal(state.doors[0], false);
-    assert.equal(state.doorHealth[0], breakable ? 35 : 120);
+    assert.ok(Math.abs(state.doorHealth[0] - (breakable ? 120 - weaponSpec('rifle:m4urgi').damage * 0.85 * 2 : 120)) < 1e-8);
     assert.equal(state.guards[0].health < 100, breakable);
   }
 });

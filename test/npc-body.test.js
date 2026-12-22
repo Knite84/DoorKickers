@@ -11,10 +11,11 @@ import { createGuardVisual } from '../src/npc-visual.js';
 import * as THREE from 'three';
 
 const arena = { ...courtyard, walls: [], doors: [], props: [], patrols: [[[2, 0], [6, 0]], [[-5, 2], [-5, 4]]] };
-const rules = { ...defaults, awareness: 0, patrolSpeed: 1, gunshotAlerts: false };
+const rules = { ...defaults, awareness: 0, patrolSpeed: 1, gunshotAlerts: false, armoredGuards: 0 };
 const ready = () => { const state = createMission(arena, rules); state.status = 'active'; return state; };
 const advance = (state, seconds, map = arena, hz = 60) => { for (let i = 0; i < seconds * hz; i++) stepMission(state, map, rules, 1 / hz, { x: 0, z: 0 }); };
-const shoot = (state, y, z = 0) => { equip(state, 'pistol'); return fireWeapon(state, arena, { ...rules, weaponDamage: 10 }, [0, y, z], [1, 0, 0]); };
+// These tests are about how a guard falls, so one torso hit drops them here.
+const shoot = (state, y, z = 0) => { equip(state, 'pistol'); return fireWeapon(state, arena, { ...rules, weaponDamage: 10, gradedWounds: false }, [0, y, z], [1, 0, 0]); };
 
 test('engaging guards raise their arms, face the player and fire from the visible muzzle', () => {
   const state = ready(), guard = state.guards[0]; state.guards = [guard];
@@ -77,7 +78,7 @@ test('aiming follows elevation and injuries, then clears for cover, holstering a
 });
 
 test('shots distinguish legs, arms, stomach, chest and head, with heading-aware hit capsules', () => {
-  for (const [y, z, zone] of [[0.45, -0.15, 'leftLeg'], [0.45, 0.15, 'rightLeg'], [1.06, -0.36, 'leftArm'], [1.06, 0.36, 'rightArm'], [1, 0, 'stomach'], [1.43, 0, 'chest'], [1.65, 0, 'head']]) {
+  for (const [y, z, zone] of [[0.45, -0.15, 'leftLeg'], [0.45, 0.15, 'rightLeg'], [1.06, -0.26, 'leftArm'], [1.06, 0.26, 'rightArm'], [1, 0, 'stomach'], [1.43, 0, 'chest'], [1.65, 0, 'head']]) {
     const state = ready(), guard = state.guards[0];
     const result = shoot(state, y, z);
     assert.equal(result.impacts.find(p => p.kind === 'guard')?.zone, zone);
@@ -85,7 +86,7 @@ test('shots distinguish legs, arms, stomach, chest and head, with heading-aware 
     assert.equal(state.kills, zone === 'head' ? 1 : 0);
   }
   const guard = ready().guards[0]; guard.heading = Math.PI / 2;
-  assert.equal(hitGuard(guard, [2.36, 1.06, -2], [0, 0, 1]).zone, 'leftArm');
+  assert.equal(hitGuard(guard, [2.26, 1.06, -2], [0, 0, 1]).zone, 'leftArm');
   assert.equal(hitGuard(guard, [2, 1.65, -2], [0, 0, 1]).zone, 'head');
   assert.ok(Math.abs(rayCapsule([0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], 0.2) - 1.8) < 1e-8);
 });
@@ -105,7 +106,7 @@ test('leg wounds persist, reduce actual travel, animate a limp, and reset on dep
 });
 
 test('arm wounds bring the other hand across, slow fire, and two injured arms prevent firing', () => {
-  const state = ready(), guard = state.guards[0]; state.guards = [guard]; shoot(state, 1.06, -0.36);
+  const state = ready(), guard = state.guards[0]; state.guards = [guard]; shoot(state, 1.06, -0.26);
   const pose = guardPose(guard);
   assert.ok(pose.rightHand[2] < 0, 'healthy hand reaches across to wounded arm');
   assert.ok(pose.leftHand[1] > 1, 'wounded arm bends protectively');
@@ -215,4 +216,18 @@ test('a settled body stops simulating, and wakes when it is hit again', () => {
   assert.equal(guard.ragdoll.asleep, false);
   advance(state, 0.2);
   assert.notEqual(JSON.stringify(guard.ragdoll.points), settled, 'the new hit moves the body');
+});
+
+test('guards plant both feet at rest and settle after a walk without resetting stride', () => {
+  const guard = ready().guards[0];
+  const state = { guards: [guard], elapsed: 0 };
+  const idle = guardPose(guard);
+  assert.equal(idle.leftFoot[1], idle.rightFoot[1]);
+  guard.stride = 1.2;
+  stepBodies(state, arena, 0.1);
+  assert.ok(guardPose(guard).leftFoot[1] > idle.leftFoot[1]);
+  stepBodies(state, arena, 0.2);
+  assert.equal(guard.stride, 1.2);
+  assert.deepEqual(guardPose(guard).leftFoot, idle.leftFoot);
+  assert.deepEqual(guardPose(guard).rightFoot, idle.rightFoot);
 });

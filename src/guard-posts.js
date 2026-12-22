@@ -19,11 +19,17 @@ function pick(random, items, weightOf) {
 }
 
 // Draw a home post and a short round for each guard. Heavier posts are covered
-// more often but never always; rounds favour nearby posts on the same floor.
+// more often but never always; rounds favour nearby posts on the same floor. A designed
+// mission (src/missions.js) can name the rounds of its first guards; they start anywhere on them.
 export function assignGuards(map, count, seed) {
   const random = seededRandom(seed), posts = mapPosts(map), free = posts.map((_, i) => i), guards = [];
   const apart = (a, b) => posts[a].elevation !== posts[b].elevation || gap(posts[a].position, posts[b].position) > 3;
-  for (let g = 0; g < count; g++) {
+  for (const names of (map.rounds ?? []).slice(0, count)) {
+    const from = Math.floor(random() * names.length), stops = [...names.slice(from), ...names.slice(0, from)].map(name => posts.findIndex(post => post.name === name));
+    for (const stop of stops) if (free.includes(stop)) free.splice(free.indexOf(stop), 1);
+    guards.push({ stops, traits: rollTraits(random), routineSeed: Math.floor(random() * 4294967296), luck: Math.floor(random() * 4294967296) });
+  }
+  for (let g = guards.length; g < count; g++) {
     let options = free.filter(i => guards.every(other => apart(i, other.stops[0])));
     if (!options.length) options = free.length ? free : posts.map((_, i) => i);
     const home = pick(random, options, i => posts[i].weight);

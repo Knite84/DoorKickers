@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { maps } from '../src/maps/index.js';
-import { planBounds, planFit, drawPlan } from '../src/plan-view.js';
+import { planBounds, planFit, siteBounds, drawPlan } from '../src/plan-view.js';
 import { createTimeline, observeMission, summarize } from '../src/debrief.js';
 
 test('plan bounds and fit keep every map inside the canvas', () => {
@@ -43,4 +43,15 @@ test('the summary reports outcome, counts and the worst alert reached', () => {
   const summary = summarize(s, timeline);
   assert.deepEqual([summary.outcome, summary.time, summary.shots, summary.kills, summary.untouched, summary.peakAlert, summary.archive], ['success', '01:35', 7, 1, 1, 'Suspected', true]);
   assert.equal(summarize({ ...s, status: 'captured' }, timeline).outcome, 'failure');
+});
+
+test('the briefing plan has room for every way in and the way out', () => {
+  for (const map of Object.values(maps)) for (let level = 0; level < (map.levels?.length ?? 1); level++) {
+    const fit = planFit(siteBounds(map, level), 640, 480);
+    for (const place of [...Object.values(map.entries), map.extraction]) {
+      if (Math.round((place.elevation ?? 0) / 3.2) !== level) continue;
+      const x = fit.x(place.position[0]), z = fit.z(place.position[1]);
+      assert.ok(x > 10 && x < 630 && z > 10 && z < 470, `${map.id} ${place.label}`);
+    }
+  }
 });

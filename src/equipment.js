@@ -1,6 +1,6 @@
 import { damageWall, rayBox, removeUnsupportedPieces } from './destruction.js';
 import { items, weapons } from './kit.js';
-import { alertGuards, damageGuard, damagePlayer, segmentClear, shatterWindow } from './combat.js';
+import { alertGuards, damageCaptive, damageGuard, damageMate, damagePlayer, segmentClear, shatterWindow } from './combat.js';
 import { damageDoor } from './doors.js';
 import { doorCenter, doorSize, elevation, playerEye, windowCenter, windowSize, propBox, decorBox } from './world.js';
 import { damageProp, damageDecor } from './furniture-damage.js';
@@ -60,6 +60,8 @@ function blast(state, map, rules, position, radius = 3, power = 120, heading, in
     const torso = guardPose(guard).chest;
     return within([torso[0], torso[2]], torso[1] - 1);
   });
+  const captiveExposure = state.captive ? within(state.captive.position, state.captive.elevation) : 0;
+  const mateExposure = state.mate ? within(state.mate.position, state.mate.elevation) : 0;
   const exposed=playerEye(state);
   const playerExposure = Math.max(within(state.player, state.playerY ?? 0),within([exposed[0],exposed[2]],exposed[1]-1));
   if (rules.destructibleWalls) for (const piece of state.wallPieces) {
@@ -97,6 +99,8 @@ function blast(state, map, rules, position, radius = 3, power = 120, heading, in
   }
   (map.windows ?? []).forEach((window, index) => { if (Math.hypot(...windowCenter(window).map((v, axis) => v - position[axis])) < radius) shatterWindow(state, map, index); });
   state.guards.forEach((guard, index) => damageGuard(state, guard, guardExposure[index] * power * rules.blastDamage));
+  if (captiveExposure) damageCaptive(state, captiveExposure * power * rules.blastDamage);
+  if (mateExposure) damageMate(state, mateExposure * power * rules.blastDamage);
   if (rules.friendlyFire) damagePlayer(state, rules, playerExposure * power * rules.blastDamage);
   alertGuards(state, rules, position, 24, map); event(state, 'blast', position, { radius });
 }
@@ -245,6 +249,8 @@ export function stepEquipment(state, map, rules, delta) {
   for (const fire of state.fires) {
     const burning = (target, base = 0) => Math.hypot(target[0] - fire.position[0], target[1] - fire.position[2], base + 0.15 - fire.position[1]) < fire.radius && segmentClear(state, map, [fire.position[0], fire.position[1] + 0.35, fire.position[2]], [target[0], base + 0.5, target[1]]);
     for (const guard of state.guards) if (burning(guard.position, elevation(guard))) damageGuard(state, guard, delta * 35);
+    if (state.captive && burning(state.captive.position, state.captive.elevation)) damageCaptive(state, delta * 35);
+    if (state.mate && burning(state.mate.position, state.mate.elevation)) damageMate(state, delta * 25);
     if (rules.destructibleFurniture !== false) {
       // Fire burns furniture on its own level, through the room, not only what it can see.
       const reaches = box => box && Math.abs(box.center[1] - box.size[1] / 2 - fire.position[1]) < 1.6 && Math.hypot(...box.center.map((v, axis) => axis === 1 ? 0 : Math.max(0, Math.abs(v - fire.position[axis]) - box.size[axis] / 2))) < fire.radius;

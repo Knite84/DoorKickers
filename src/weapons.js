@@ -1,6 +1,6 @@
 import { damageWall, rayBox } from './destruction.js';
-import { weapons, ammoTypes, equippedWeapon, isSuppressed } from './kit.js';
-import { alertGuards, damageGuard, shatterWindow } from './combat.js';
+import { ammoTypes, equippedWeapon, gunFor } from './kit.js';
+import { alertGuards, damageCaptive, damageGuard, damageMate, shatterWindow } from './combat.js';
 import { damageDoor } from './doors.js';
 import { doorCenter, doorSize, elevation, windowCenter, windowSize, propBox, decorBox } from './world.js';
 import { damageProp, damageDecor } from './furniture-damage.js';
@@ -8,6 +8,7 @@ import { pushProp } from './furniture-tip.js';
 import { furnitureClass, durability } from './furniture.js';
 import { hitGuard } from './npc-body.js';
 import { roomLights } from './lighting.js';
+import { armorOf, projectileFor, throughArmor, tuning } from './ballistics.js';
 export const MAGAZINE = 30;
 // Drywall is easy to cross; framing and bodies consume the same heavier budget.
 const penetrationCosts = { drywall: 1, ceiling: 1, timber: 4, body: 4, door: 3, particleboard: 6, truss: 12, masonry: 8 };
@@ -27,10 +28,10 @@ export function finishReload(state) {
     state.inventory.magazines[state.inventory.equipped] = state.ammo; state.reloadUntil = 0;
   }
 }
-function traceShot(state, map, rules, origin, direction, damage, wallPower, penetration) {
+function traceShot(state, map, rules, gun, origin, direction, damage, wallPower, penetration, round, shooter) {
   const doorPower = wallPower;
   // Shotguns break furniture quicker than rifles and pistols; the multipliers are in furniture.js.
-  const source = state.inventory.equipped === 'shotgun' ? 'shotgun' : 'bullet';
+  const source = gun.id === 'shotgun' ? 'shotgun' : 'bullet';
   const hits = [];
   function consider(center, size, kind, object, zone) {
     const d = rayBox(origin, direction, center, size, 80);
@@ -47,9 +48,19 @@ function traceShot(state, map, rules, origin, direction, damage, wallPower, pene
     const hit = hitGuard(guard, origin, direction);
     if (hit) hits.push({ ...hit, kind: 'guard', object: guard });
   }
+  // Your teammate holds fire with the captive in the way; a wild shot must not cost you the mission.
+  if (state.captive?.health > 0 && !(shooter && shooter === state.mate)) {
+    const hit = hitGuard(state.captive, origin, direction);
+    // Someone pressed against you is beside the gun, not in front of it.
+    if (hit && hit.distance > 0.3) hits.push({ ...hit, kind: 'captive', object: state.captive });
+  }
+  if (state.mate?.health > 0 && shooter !== state.mate) {
+    const hit = hitGuard(state.mate, origin, direction);
+    if (hit && hit.distance > 0.3) hits.push({ ...hit, kind: 'mate', object: state.mate });
+  }
   if (direction[1] < 0) hits.push({ distance: origin[1] / -direction[1], kind: 'ground' });
   hits.sort((a, b) => a.distance - b.distance);
-  let last = { distance: 80, kind: 'miss' }, removed = [], killed = false, guardHit = false, headshot = false, doorDestroyed = false, doorHit = null;
+  let last = { distance: 80, kind: 'miss' }, removed = [], killed = false, guardHit = false, captiveHit = false, mateHit = false, headshot = false, doorDestroyed = false, doorHit = null;
   const hitGuards = new Set(), drywallImpacts = new Set();
   const impacts = [];
   // Drawn-only data for impact effects (src/impacts.js): soft furniture and decor the shot passed through.
@@ -75,20 +86,20 @@ function traceShot(state, map, rules, origin, direction, damage, wallPower, pene
     }
     last = hit;
     const position = origin.map((v, i) => v + direction[i] * hit.distance);
-    impacts.push({ position, material: hit.kind === 'door' ? 'timber' : hit.object?.material, kind: hit.kind, zone: hit.zone, wall: hit.kind === 'wall' ? hit.object.wall : null, damage, penetration,
+    impacts.push({ position, material: hit.kind === 'door' ? 'timber' : hit.object?.material, kind: ['captive', 'mate'].includes(hit.kind) ? 'guard' : hit.kind, zone: hit.zone, wall: hit.kind === 'wall' ? hit.object.wall : null, damage, penetration,
       // For drawing only: which piece or object was hit, and how far along the ray.
       piece: hit.kind === 'wall' ? hit.object.id : undefined, index: typeof hit.object === 'number' ? hit.object : undefined, distance: hit.distance });
     let resistance = Infinity;
     if (hit.kind === 'prop') {
       damageProp(state, map, rules, hit.object, source, damage, position);
       // A chair or stool hit hard enough tips over (src/furniture-tip.js).
-      pushProp(state, map, rules, hit.object, direction, state.inventory.weapons[state.inventory.equipped]?.ammoType === 'slug' ? 'slug' : source === 'shotgun' ? 'pellet' : equippedWeapon(state)?.push ?? 'bullet');
+      pushProp(state, map, rules, hit.object, direction, gun.config?.ammoType === 'slug' ? 'slug' : source === 'shotgun' ? 'pellet' : gun.weapon?.push ?? 'bullet');
       resistance = durability.classes[furnitureClass(map.props[hit.object])].bulletCost ?? Infinity;
     }
     if (hit.kind === 'wall' && rules.destructibleWalls) {
-      const heavy = !!equippedWeapon(state)?.breaksMasonry && hit.object.material === 'masonry' && !hit.object.floor && !hit.object.stair;
+      const heavy = !!gun.weapon?.breaksMasonry && hit.object.material === 'masonry' && !hit.object.floor && !hit.object.stair;
       if (heavy) removed.push(...damageWall(state.wallPieces, hit.object, wallPower * masonryBreak, 'heavy'));
-      else removed.push(...damageWall(state.wallPieces, hit.object, wallPower, ['pistol', 'rifle', 'sniper', 'dmr', 'smg', 'lmg'].includes(state.inventory.equipped) ? 'precise' : 'impact'));
+      else removed.push(...damageWall(state.wallPieces, hit.object, wallPower, ['pistol', 'rifle', 'sniper', 'dmr', 'smg', 'lmg'].includes(gun.id) ? 'precise' : 'impact'));
       resistance = heavy ? penetrationCosts.masonry : hit.object.material === 'masonry' ? Infinity : penetrationCosts[hit.object.material] ?? Infinity;
     }
     if (hit.kind === 'light') { (state.destroyedLights ??= [])[hit.object] = true; resistance = 0.1; }
@@ -100,18 +111,27 @@ function traceShot(state, map, rules, origin, direction, damage, wallPower, pene
         resistance = penetrationCosts.door;
       }
     }
+    if (hit.kind === 'captive') {
+      damageCaptive(state, hit.zone === 'head' ? hit.object.health : damage, { zone: hit.zone, joint: hit.joint, direction, position, origin });
+      captiveHit = true; resistance = penetrationCosts.body;
+    }
+    if (hit.kind === 'mate') { damageMate(state, hit.zone === 'head' ? hit.object.health : damage, { zone: hit.zone, joint: hit.joint, direction, position, origin }); mateHit = true; resistance = penetrationCosts.body; }
     if (hit.kind === 'guard') {
       headshot ||= hit.zone === 'head';
-      const protectedHit = hit.object.armored && (hit.object.armorHits ?? 0) > 0 && (hit.zone === 'chest' || hit.zone === 'stomach');
-      if (protectedHit) hit.object.armorHits--;
-      const bodyDamage = protectedHit ? damage * 0.35 : damage;
-      killed = damageGuard(state, hit.object, hit.zone === 'head' ? hit.object.health : bodyDamage, { zone: hit.zone, joint: hit.joint, direction, position, origin, protectedHit }) || killed;
-      hitGuards.add(hit.object); guardHit = true; resistance = penetrationCosts.body;
+      const torso = hit.zone === 'chest' || hit.zone === 'stomach', level = armorOf(hit.object);
+      const effect = torso ? throughArmor(level, hit.object.armorHits ?? 0, round, damage) : { damage, stopped: false };
+      if (torso) hit.object.armorHits = effect.left;
+      const left = hit.object.health - (hit.zone === 'head' ? hit.object.health : effect.damage);
+      // Graded wounds: a guard stays up until worn down. Without them any torso hit drops one,
+      // unless armor stopped it.
+      const standing = torso && rules.gradedWounds !== false && left > tuning.downAt, collapse = torso && rules.gradedWounds !== false && !standing;
+      killed = damageGuard(state, hit.object, hit.object.health - left, { zone: hit.zone, joint: hit.joint, direction, position, origin, standing, collapse, protectedHit: effect.stopped && !collapse }) || killed;
+      hitGuards.add(hit.object); guardHit = true; resistance = effect.stopped ? Infinity : penetrationCosts.body;
     }
     if (penetration <= resistance) { stopped = true; break; }
     penetration -= resistance; damage *= 0.8; wallPower *= 0.8;
   }
-  return { origin, position: origin.map((v, i) => v + direction[i] * last.distance), kind: guardHit ? 'guard' : last.kind, material: last.kind === 'door' ? 'timber' : last.object?.material, removed, killed, headshot, doorDestroyed, doorHit, impacts, softHits, stopped };
+  return { origin, position: origin.map((v, i) => v + direction[i] * last.distance), kind: captiveHit ? 'captive' : mateHit ? 'mate' : guardHit ? 'guard' : last.kind, material: last.kind === 'door' ? 'timber' : last.object?.material, removed, killed, headshot, doorDestroyed, doorHit, impacts, softHits, stopped };
 }
 export function fireWeapon(state, map, rules, origin, rawDirection) {
   if(state.playerCover&&!state.playerCover.peeking) return null;
@@ -120,13 +140,19 @@ export function fireWeapon(state, map, rules, origin, rawDirection) {
   const length = Math.hypot(...rawDirection);
   if (length < 1e-8) return null;
   const direction = rawDirection.map(value => value / length);
-  const config = state.inventory.weapons[state.inventory.equipped], ammo = ammoTypes[config.ammoType];
   if (!rules.unlimitedAmmo) state.ammo--;
   state.inventory.magazines[state.inventory.equipped] = state.ammo;
-  state.nextShot = state.elapsed + weapon.interval; state.shots++;
+  state.nextShot = state.elapsed + weapon.interval;
+  return shootGun(state, map, rules, gunFor(state.inventory, state.inventory.equipped), origin, direction);
+}
+// One pull of the trigger, whoever pulls it. `gun` comes from gunFor in kit.js.
+export function shootGun(state, map, rules, gun, origin, direction, shooter = null) {
+  const { config, weapon, suppressed } = gun, ammo = ammoTypes[config.ammoType];
+  if (!shooter) state.shots++;
   // Subsonic rounds lose damage and penetration; Blackout calibres, made for it, lose less.
   const subsonic = config.velocity === 'subsonic' ? weapon.subsonic ?? { damage: 0.8, penetration: 0.85 } : { damage: 1, penetration: 1 };
-  const damage = weapon.damage * rules.weaponDamage / 50 * ammo.damage * subsonic.damage;
+  const round = projectileFor(weapon, ammo, config.velocity === 'subsonic');
+  const damage = round.damage * rules.weaponDamage / 50;
   const pellets = [];
   // Slugs replace the shotgun's pellets with one projectile (ammo.pellets).
   const pelletCount = ammo.pellets ?? weapon.pellets;
@@ -138,10 +164,9 @@ export function fireWeapon(state, map, rules, origin, rawDirection) {
     const ray = direction.map((v, axis) => v + right[axis] * Math.cos(angle) * spread + up[axis] * Math.sin(angle) * spread);
     const norm = Math.hypot(...ray); ray.forEach((_, axis) => { ray[axis] /= norm; });
     const penetration = weapon.penetration * ammo.penetration * subsonic.penetration;
-    pellets.push(traceShot(state, map, rules, origin, ray, damage, rules.wallDamage * ammo.wall, penetration));
+    pellets.push(traceShot(state, map, rules, gun, origin, ray, damage, rules.wallDamage * ammo.wall, penetration, round, shooter));
   }
-  const suppressed = isSuppressed(state.inventory, state.inventory.equipped);
   const radius = (suppressed ? 6 : 18) * (config.velocity === 'subsonic' ? 0.5 : 1);
   alertGuards(state, rules, origin, radius, map);
-  return { ...pellets[0], kind: pellets.some(p => p.kind === 'guard') ? 'guard' : pellets[0].kind, removed: pellets.flatMap(p => p.removed), killed: pellets.some(p => p.killed), headshot: pellets.some(p => p.headshot), doorDestroyed: pellets.some(p => p.doorDestroyed), doorHit: pellets.find(p => p.doorHit !== null)?.doorHit ?? null, pellets, suppressed };
+  return { ...pellets[0], kind: pellets.some(p => p.kind === 'captive') ? 'captive' : pellets.some(p => p.kind === 'mate') ? 'mate' : pellets.some(p => p.kind === 'guard') ? 'guard' : pellets[0].kind, removed: pellets.flatMap(p => p.removed), killed: pellets.some(p => p.killed), headshot: pellets.some(p => p.headshot), doorDestroyed: pellets.some(p => p.doorDestroyed), doorHit: pellets.find(p => p.doorHit !== null)?.doorHit ?? null, pellets, suppressed };
 }

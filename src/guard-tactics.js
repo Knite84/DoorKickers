@@ -1,8 +1,9 @@
-import { segmentClear, damagePlayer } from './combat.js';
-import { elevation, playerEye, doorCenter, doorSize, propBox } from './world.js';
+import { segmentClear, damageMate, damagePlayer, shatterWindow } from './combat.js';
+import { elevation, playerEye, doorCenter, doorSize, windowCenter, windowSize, propBox } from './world.js';
 import { navigationFor, findGuardPath } from './navigation.js';
 import { rayBox } from './destruction.js';
-import { guardEye, guardWeaponPose, rayCapsule } from './npc-body.js';
+import { guardEye, guardWeaponPose, hitGuard, rayCapsule } from './npc-body.js';
+import { foeEye, mateUp } from './intruders.js';
 import { aimSpread } from './guard-wounds.js';
 
 const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -59,7 +60,7 @@ export function findWoundedCover(state,map,guard) {
 export function stepWoundedCover(state,map,rules,guard,delta,seen,walk) {
   // Wounded guards, and those with an empty or jammed weapon, fall back to cover.
   if (!(guard.wounded || guard.weaponBusy) || !guard.woundThreat) return null;
-  if (seen) guard.woundThreat=playerEye(state);
+  if (seen) guard.woundThreat=foeEye(state,guard);
   let cover=guard.cover;
   const changed=cover && (cover.signature!==navigationFor(state,map).signature || distance([cover.threat[0],cover.threat[2]],[guard.woundThreat[0],guard.woundThreat[2]])>1.5);
   if ((!cover || changed) && state.elapsed>=(guard.nextCoverAt??0)) {
@@ -111,7 +112,7 @@ export function stepWoundedCover(state,map,rules,guard,delta,seen,walk) {
   const peeking=cover.phase==='peek';
   guard.mode=peeking?'peek':'cover'; guard.duck=peeking?0:1; guard.lean=peeking?cover.peek:[0,0];
   guard.heading=Math.atan2(guard.woundThreat[2]-guard.position[1],guard.woundThreat[0]-guard.position[0]);
-  return {canFire:peeking && coverClear(state,map,guardEye(guard),playerEye(state))};
+  return {canFire:peeking && coverClear(state,map,guardEye(guard),foeEye(state,guard))};
 }
 
 // A seeded stream keeps injury dispersion reproducible without making every shot hit.
@@ -120,7 +121,7 @@ function random(guard) {
   return guard.aimSeed/4294967296;
 }
 export function fireGuardShot(state,map,rules,guard) {
-  const target=playerEye(state);
+  const target=foeEye(state,guard);
   // Wounds always disturb aim; guards with a temperament also have ordinary human dispersion.
   const severity=(100-guard.health)/100;
   const spread=(guard.wounded?0.055+severity*0.16+(guard.injuries?.leftArm||guard.injuries?.rightArm?0.06:0):0)+(guard.traits?aimSpread(state,guard,rules):0);
@@ -141,7 +142,15 @@ export function fireGuardShot(state,map,rules,guard) {
   map.doors.forEach((door,i)=> { if(!state.doors[i]) block(doorCenter(door),doorSize(door)); });
   map.props.forEach((_,index)=> { const box=propBox(state,map,index,'bullet'); if(box) block(box.center,box.size); });
   const exposed=playerEye(state);
-  const hit=rayCapsule(origin,direction,[state.player[0],(state.playerY??0)+0.3,state.player[1]],[exposed[0],exposed[1]-0.05,exposed[2]],0.28,stop);
+  const mateHit=mateUp(state)?hitGuard(state.mate,origin,direction,stop):null;
+  let hit=rayCapsule(origin,direction,[state.player[0],(state.playerY??0)+0.3,state.player[1]],[exposed[0],exposed[1]-0.05,exposed[2]],0.28,stop);
+  // Whichever of you is in front takes it.
+  if(mateHit&&(hit===null||mateHit.distance<hit)) { hit=null; stop=mateHit.distance; damageMate(state,rules.guardDamage,{zone:mateHit.zone,joint:mateHit.joint,direction,origin}); }
   if(hit!==null) { stop=hit; damagePlayer(state,rules,rules.guardDamage,[origin[0],origin[2]]); }
+  // Glass never stops the bullet, but it breaks, as it does for the player's shots. The guard
+  // who shot it out does not then report it as suspicious damage.
+  (map.windows??[]).forEach((window,i)=> {
+    if(state.windowHealth[i]>0&&rayBox(origin,direction,windowCenter(window),windowSize(window),stop)!==null) { shatterWindow(state,map,i); guard.evidenceSeen?.push(`window:${i}`); }
+  });
   state.events.push({type:'guard-shot',origin,position:origin.map((v,i)=>v+direction[i]*stop),hitPlayer:hit!==null});
 }

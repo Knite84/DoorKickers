@@ -133,15 +133,16 @@ export function lightGeometryKey(state) {
   const doors = state.doors?.map((open, index) => Number(open || state.doorHealth?.[index] <= 0)).join('') ?? '';
   return `${state.wallPieces ? damageCount(state) : 0}:${doors}`;
 }
-export function darknessSightFactor(state,map,rules) {
+// `person` is whoever is being looked at (src/intruders.js); without one, the player.
+export function darknessSightFactor(state,map,rules,person=null) {
   if((state.timeOfDay??rules.timeOfDay??'day')==='day'&&state.powerOn!==false&&!state.destroyedLights?.some(Boolean))return 1;
   let model=models.get(map);if(!model){model=createLightingModel(map);models.set(map,model);}
-  const eye=playerEye(state),base=Math.round((state.playerY??0)/3.2)*3.2;
+  const eye=person?.eye??playerEye(state),base=Math.round((person?.elevation??state.playerY??0)/3.2)*3.2,who=person?.who??'player';
   const baked = bakedSamples.get(state)?.(eye);
   if (baked) return Math.min(1,.28+.72*Math.sqrt(Math.max(0,lightLevel(baked,state,rules))));
   const geometry = map.fixtures ? lightGeometryKey(state) : '';
   const key=`${Math.round(eye[0]*2)},${Math.round(eye[2]*2)},${Math.round(eye[1]*4)},${base},${state.timeOfDay},${geometry},${(state.destroyedLights??[]).map(Number).join('')}`;
-  let cached=samples.get(state);
-  if(!cached||cached.map!==map||cached.key!==key){cached={map,key,sample:model.sample([eye[0],eye[2]],base,state.destroyedLights,map.fixtures?eye[1]-base:1.2,map.fixtures?state:undefined)};samples.set(state,cached);}
+  const kept=samples.get(state)??{};let cached=kept[who];
+  if(!cached||cached.map!==map||cached.key!==key){cached={map,key,sample:model.sample([eye[0],eye[2]],base,state.destroyedLights,map.fixtures?eye[1]-base:1.2,map.fixtures?state:undefined)};samples.set(state,{...kept,[who]:cached});}
   return Math.min(1,.28+.72*Math.sqrt(Math.max(0,lightLevel(cached.sample,state,rules))));
 }

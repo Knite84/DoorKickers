@@ -26,13 +26,13 @@ export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ??
   // Slabs between storeys (a half landing) are walkable platforms that join flights.
   const between = piece => piece.floor && !piece.stair && !piece.ceiling && bases.every(b => Math.abs(piece.center[1] + piece.size[1] / 2 - b) >= 0.15);
   bases.forEach((base, level) => {
-    const supported = new Uint8Array(plane).fill(level === 0 ? 1 : 0), landing = new Float32Array(plane).fill(NaN);
+    const supported = new Uint8Array(plane).fill(level === 0 ? 1 : 0), landing = new Float32Array(plane).fill(NaN), lowUnder = new Uint8Array(plane);
     const landingHere = top => top > base + 0.5 && top < (bases[level + 1] ?? base + 3.2) - 0.5;
     for (const piece of state.wallPieces) {
       if (piece.hp <= 0 || piece.stair) continue;
       const bottom = piece.center[1] - piece.size[1] / 2, top = piece.center[1] + piece.size[1] / 2;
       const center = [piece.center[0], piece.center[2]], size = [piece.size[0], piece.size[2]];
-      if (between(piece) && landingHere(top)) { raster(level, center, size, -0.05, id => { landing[id % plane] = top; }); continue; }
+      if (between(piece) && landingHere(top)) { raster(level, center, size, -0.05, id => { landing[id % plane] = top; }); if (bottom < base + 1.8) raster(level, center, size, radius, id => { lowUnder[id % plane] = 1; }); continue; }
       if (piece.floor && Math.abs(top - base) < 0.15) raster(level, center, size, 0.08, id => { supported[id % plane] = 1; });
       if (bottom < base + 1.8 && top > base + 0.12) raster(level, center, size, radius, id => { blocked[id] = 1; });
     }
@@ -45,7 +45,15 @@ export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ??
       heights[id] = stair ?? base;
       onStair[id] = Number(stair !== null);
       if (stair !== null) { if (level > 0 && stair < base - 0.5) blocked[id] = 1; }
-      else if (!supported[at]) blocked[id] = 1;
+      else if (!supported[at] || lowUnder[at]) blocked[id] = 1;   // no headroom under the edge of a landing
+    }
+    // On stairs and slopes the body is higher than the floor they start from, so the rails and
+    // walls beside it are checked at its own height, as movePlayer does.
+    for (const piece of state.wallPieces) {
+      if (piece.hp <= 0 || piece.stair || piece.floor) continue;
+      const bottom = piece.center[1] - piece.size[1] / 2, top = piece.center[1] + piece.size[1] / 2;
+      if (top < base || bottom > (bases[level + 1] ?? base) + 1.8) continue;
+      raster(level, [piece.center[0], piece.center[2]], [piece.size[0], piece.size[2]], radius, id => { if (onStair[id] && bottom < heights[id] + 1.8 && top > heights[id] + 0.12) blocked[id] = 1; });
     }
   });
   const graph = { signature, cell: CELL, x0, z0, width, depth, bases, plane, blocked, heights, onStair, point };
@@ -69,6 +77,9 @@ class Heap {
 }
 function visitNeighbors(g, id, visit) {
   const { width, depth, plane, blocked, heights, onStair } = g;
+  // A flight is climbed from its foot: stepping onto it higher up, over the side, is a wall to walk
+  // into. One cell of the steepest flight is as much as the first step can rise.
+  const firstStep = Math.min(0.5, g.cell + 0.06);
   const x = id % plane % width, z = Math.floor(id % plane / width), level = Math.floor(id / plane);
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
     if (!dx && !dz || x + dx < 0 || x + dx >= width || z + dz < 0 || z + dz >= depth) continue;
@@ -76,7 +87,11 @@ function visitNeighbors(g, id, visit) {
     for (let nextLevel = 0; nextLevel < g.bases.length; nextLevel++) {
       const next = nextLevel * plane + (z + dz) * width + x + dx;
       const rise = heights[next] - heights[id];
-      if (blocked[next] || Math.abs(rise) > 0.5 || rise > 0.12 && !onStair[next]) continue;
+      if (blocked[next] || Math.abs(rise) > 0.5 || rise > 0.12 && !onStair[next] || rise > firstStep) continue;
+      // Off the side of a ramp only straight: cutting the corner meets the ledge where it is higher.
+      if (dx && dz && rise > 0.05 && onStair[id] && !onStair[next]) continue;
+      // Beside a ramp (it runs on as high on the other side) keep clear of where the ledge gets too high.
+      if (rise > 0.06 && onStair[id] && !onStair[next] && !(dx && dz) && x - dx >= 0 && x - dx < width && z - dz >= 0 && z - dz < depth) { const behind = level * plane + (z - dz) * width + x - dx; if (onStair[behind] && Math.abs(heights[behind] - heights[id]) < 0.01) continue; }
       visit(next, dx, dz, rise);
     }
   }
@@ -100,16 +115,18 @@ export function findGuardPath(state, map, start, startY, target, targetY) {
   const g = navigationFor(state, map), { width, plane, blocked, heights, point, cell, x0, z0 } = g;
   // Plan position of a cell without allocating; searches call these constantly.
   const cellX = id => x0 + (id % plane % width) * cell, cellZ = id => z0 + Math.floor(id % plane / width) * cell;
-  function nearest(position, y) {
+  // `standing`: only cells that a body at this height can step onto. Beside a ramp, the ground
+  // above it is near but out of reach.
+  function nearest(position, y, standing = false) {
     let best = -1, score = Infinity;
     for (let id = 0; id < blocked.length; id++) {
-      if (blocked[id] || Math.abs(heights[id] - y) > 0.55) continue;
+      if (blocked[id] || Math.abs(heights[id] - y) > 0.55 || standing && heights[id] - y > 0.12 && !g.onStair[id]) continue;
       const d = Math.hypot(cellX(id) - position[0], cellZ(id) - position[1]);
       if (d < score) { score = d; best = id; }
     }
-    return best;
+    return best < 0 && standing ? nearest(position, y) : best;
   }
-  const source = nearest(start, startY), goal = nearest(target, targetY);
+  const source = nearest(start, startY, true), goal = nearest(target, targetY);
   if (source < 0 || goal < 0) return [];
   const finishX = cellX(goal), finishZ = cellZ(goal), heuristic = id => Math.hypot(cellX(id) - finishX, cellZ(id) - finishZ) + Math.abs(heights[id] - heights[goal]) * 2;
   // The search buffers are kept with the grid and wiped, rather than reallocated per search.

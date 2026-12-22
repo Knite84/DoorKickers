@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, healthTier, interactionPrompt, formatClock } from '../src/hud-model.js';
+import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, healthTier, interactionPrompt, formatClock, noticeText } from '../src/hud-model.js';
 
 const guard = extra => ({ health: 100, suspicion: 0, mode: 'patrol', ...extra });
 
@@ -52,4 +52,13 @@ test('health tiers, prompts and the clock', () => {
   assert.equal(interactionPrompt({ kind: 'window' }), '', 'intact glass has no prompt');
   assert.equal(interactionPrompt({ kind: 'window', broken: true, climbable: false }), '');
   assert.equal(formatClock(75.9), '01:15');
+});
+
+test('a timed message clears itself on the mission clock; others stay until replaced', () => {
+  const timed = { text: 'Enter from the front walk.', until: 15 };
+  assert.equal(noticeText(timed, 0), timed.text);
+  assert.equal(noticeText(timed, 14.9), timed.text);
+  assert.equal(noticeText(timed, 15), '');
+  assert.equal(noticeText({ text: 'Reloading' }, 9999), 'Reloading');
+  assert.equal(noticeText(null, 0), '');
 });

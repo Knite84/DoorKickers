@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { martelli } from '../src/maps/martelli.js';
 import { resolveMap } from '../src/maps/index.js';
-import { createMission, stepMission, interact, obstacles, intersectsBox } from '../src/simulation.js';
+import { createMission, distance, stepMission, interact, obstacles, intersectsBox } from '../src/simulation.js';
 import { defaults } from '../src/rules.js';
 import { supportHeight, propHeight } from '../src/world.js';
 import { removeUnsupportedPieces } from '../src/destruction.js';
@@ -217,4 +217,17 @@ test('the stair landing is walled off from the garage from the foundation floor 
   let top = spans[0][1];
   for (const [low, high] of spans.slice(1)) { assert.ok(low <= top + 1e-6, 'no gap between wall pieces'); top = Math.max(top, high); }
   assert.ok(top >= 3.2 + 2.8 - 1e-6, `wall reaches ${top}`);
+});
+
+test('guards climb the garage and deck steps from the foot, not over the side', () => {
+  const start = [[-4.6, 4.2], [-2.6, 4.2], [-3.4, 3], [-7, 3], [-9, 6]];
+  const goals = [[[-2.4, 1.08], 3.2], [[-2.4, -7.1], 3.2]];
+  for (const [index, from] of [...start.map(p => [0, [p, 2.48]]), [1, [[3.5, -11], 0]], [1, [[-1, -11], 0]]]) {
+    const map = { ...martelli, patrols: [[from[0], from[0]]], guardElevations: [from[1]] };
+    const state = createMission(map, { ...rules, guardCount: 1, guardVariation: false }); state.status = 'active'; state.player = [14, 12];
+    const guard = state.guards[0], [goal, height] = goals[index];
+    guard.path = [goal, goal]; guard.patrolElevation = height;
+    let seconds = 0; for (; seconds < 40 && (distance(guard.position, goal) > 0.6 || Math.abs(guard.elevation - height) > 0.3); seconds += 1 / 30) stepMission(state, map, rules, 1 / 30, { x: 0, z: 0 });
+    assert.ok(seconds < 40, `from ${from[0]}: stopped at ${guard.position.map(v => v.toFixed(1))}, ${guard.elevation.toFixed(2)} m`);
+  }
 });

@@ -1,5 +1,5 @@
 import { trait, roll } from './guard-traits.js';
-import { playerEye } from './world.js';
+import { foeEye } from './intruders.js';
 
 // Sidearm state for guards with a temperament sheet: a magazine that runs dry,
 // reloads, and the occasional stoppage. Fixed-patrol guards fire without limit.
@@ -15,7 +15,7 @@ function occupy(state, guard, kind, seconds, shout) {
   weapon.state = kind; weapon.until = state.elapsed + seconds;
   // Disciplined guards get behind something first; sloppy ones fumble in the open.
   guard.weaponBusy = trait(guard, 'discipline') >= 0.3;
-  if (guard.weaponBusy && !guard.wounded) { guard.woundThreat = playerEye(state); guard.cover = null; guard.nextCoverAt = 0; }
+  if (guard.weaponBusy && !guard.wounded) { guard.woundThreat = foeEye(state, guard); guard.cover = null; guard.nextCoverAt = 0; }
   // Talkative guards announce it, which the player can hear and exploit.
   if (shout && trait(guard, 'communication') >= 0.4) {
     state.lastGuardReport = `GUARD ${(guard.id ?? state.guards.indexOf(guard)) + 1}: ${shout}`;

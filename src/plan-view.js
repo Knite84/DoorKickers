@@ -1,5 +1,6 @@
 // A top-down floor plan of a map for the briefing screen, drawn on a 2D canvas.
-// planBounds / planFit are pure and tested; drawPlan only needs a canvas-like context.
+// planBounds / planFit are pure and tested; drawPlan and drawRoute only need a canvas-like context.
+import { onFloor, routeNotes } from './route.js';
 
 export function planBounds(map, level = null) {
   const levelOf = e => Math.round((e ?? 0) / 3.2);
@@ -17,15 +18,30 @@ export function planBounds(map, level = null) {
 export function planFit(bounds, width, height, margin = 16) {
   const w = bounds.maxX - bounds.minX || 1, h = bounds.maxZ - bounds.minZ || 1;
   const scale = Math.min((width - 2 * margin) / w, (height - 2 * margin) / h);
-  return { scale, x: x => margin + (width - 2 * margin - w * scale) / 2 + (x - bounds.minX) * scale, z: z => margin + (height - 2 * margin - h * scale) / 2 + (z - bounds.minZ) * scale };
+  const left = margin + (width - 2 * margin - w * scale) / 2, top = margin + (height - 2 * margin - h * scale) / 2;
+  // `place` is the way back: from a spot on the canvas to a place in the house.
+  return { scale, x: x => left + (x - bounds.minX) * scale, z: z => top + (z - bounds.minZ) * scale, place: (px, pz) => [(px - left) / scale + bounds.minX, (pz - top) / scale + bounds.minZ] };
 }
 
 const levelOf = e => Math.round((e ?? 0) / 3.2);
 
+// The house plus the ways in and out on this floor, which are usually outside it.
+export function siteBounds(map, level) {
+  const bounds = planBounds(map, level);
+  for (const place of [...Object.values(map.entries ?? {}), map.extraction]) {
+    if (!place?.position || levelOf(place.elevation) !== level) continue;
+    const [x, z] = place.position;
+    bounds.minX = Math.min(bounds.minX, x - 1); bounds.maxX = Math.max(bounds.maxX, x + 1); bounds.minZ = Math.min(bounds.minZ, z - 1); bounds.maxZ = Math.max(bounds.maxZ, z + 1);
+  }
+  return bounds;
+}
+
 // Draw one floor. `colors` lets the caller match the page theme.
-export function drawPlan(ctx, map, level, width, height, colors = {}) {
-  const c = { wall: '#b8c7a8', rail: '#6f8266', door: '#e5c98a', window: '#7fc2d0', stair: '#8a9a7c', mark: '#f3bb7c', label: '#9fb391', ...colors };
-  const fit = planFit(planBounds(map, level), width, height);
+// `marks` are the places to ring: the archive, or every room a captive may be in.
+// `entryPoint` is the way in that is chosen; the others are drawn small.
+export function drawPlan(ctx, map, level, width, height, colors = {}, marks = map.objective ? [map.objective] : [], entryPoint = null) {
+  const c = { wall: '#b8c7a8', rail: '#6f8266', door: '#e5c98a', window: '#7fc2d0', stair: '#8a9a7c', mark: '#f3bb7c', label: '#9fb391', exit: '#8fe3a8', ...colors };
+  const fit = planFit(siteBounds(map, level), width, height);
   ctx.clearRect(0, 0, width, height);
   const rect = (item, thickness = 0) => {
     const [cx, cz] = item.position ?? item.center, [sx, sz] = item.size;
@@ -42,13 +58,52 @@ export function drawPlan(ctx, map, level, width, height, colors = {}) {
   ctx.fillStyle = c.door; for (const d of map.doors ?? []) if (levelOf(d.elevation) === level) rect(d, 0.5);
   ctx.font = '10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = c.label;
   for (const room of map.rooms ?? []) if (levelOf(room.elevation) === level) ctx.fillText(room.name.replace(/ \(.*/, ''), fit.x(room.center[0]), fit.z(room.center[1]));
-  for (const entry of Object.values(map.entries ?? {})) {
-    if (!entry.position || levelOf(entry.elevation) !== level) continue;
-    ctx.fillStyle = c.mark; ctx.beginPath(); ctx.arc(fit.x(entry.position[0]), fit.z(entry.position[1]), 5, 0, Math.PI * 2); ctx.fill();
+  const exit = map.extraction;
+  if (exit && levelOf(exit.elevation) === level) {
+    ctx.strokeStyle = c.exit; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.arc(fit.x(exit.position[0]), fit.z(exit.position[1]), Math.max(9, exit.radius * fit.scale), 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = c.exit; ctx.fillText('EXIT', fit.x(exit.position[0]) + 30, fit.z(exit.position[1]) + 3);
   }
-  if (map.objective && levelOf(map.objective.elevation) === level) {
+  for (const [id, entry] of Object.entries(map.entries ?? {})) {
+    if (!entry.position || levelOf(entry.elevation) !== level) continue;
+    ctx.fillStyle = c.mark; ctx.beginPath(); ctx.arc(fit.x(entry.position[0]), fit.z(entry.position[1]), !entryPoint || id === entryPoint ? 6 : 3, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const mark of marks) if (levelOf(mark.elevation) === level) {
     ctx.strokeStyle = c.mark; ctx.lineWidth = 2; ctx.beginPath();
-    ctx.arc(fit.x(map.objective.position[0]), fit.z(map.objective.position[1]), 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.arc(fit.x(mark.position[0]), fit.z(mark.position[1]), 7, 0, Math.PI * 2); ctx.stroke();
   }
   return fit;
+}
+
+// The drawn route over a plan, and the way really taken (`track`). `fit` comes from drawPlan.
+export const routeColors = { plan: '#f08fc0', blocked: '#ff6f5e', track: '#ffffff', ink: '#2b1120', word: '#ffd0e6', mate: '#6fc3ff', mateInk: '#0c2233', mateWord: '#cfeaff' };
+// How each person's route is drawn: yours pink with round points, a teammate's blue with square ones.
+export const routeLook = { player: { line: routeColors.plan, ink: routeColors.ink, word: routeColors.word }, mate: { line: routeColors.mate, ink: routeColors.mateInk, word: routeColors.mateWord, square: true } };
+export function drawRoute(ctx, fit, level, { legs = [], points = [], selected = -1, track = null, ended = null, owner = 'player', faded = false }) {
+  const look = routeLook[owner];
+  ctx.globalAlpha = faded ? 0.45 : 1;
+  const line = (steps, color, width, dash = []) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.lineJoin = 'round'; ctx.beginPath();
+    steps.forEach((step, i) => { const x = fit.x(step.position[0]), z = fit.z(step.position[1]); if (i) ctx.lineTo(x, z); else ctx.moveTo(x, z); });
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  for (const leg of legs) for (const steps of onFloor(leg.path, level)) line(steps, leg.blocked ? routeColors.blocked : look.line, 3, leg.blocked ? [4, 5] : leg.straight ? [9, 5] : []);
+  if (track) for (const steps of onFloor(track, level)) line(steps, owner === 'mate' ? look.line : routeColors.track, 1.5);
+  const here = place => Math.round(place.elevation / 3.2) === level;
+  ctx.textAlign = 'center';
+  points.forEach((point, i) => {
+    if (!here(point)) return;
+    const x = fit.x(point.position[0]), z = fit.z(point.position[1]);
+    const size = i === selected ? 11 : 9;
+    ctx.fillStyle = look.line; ctx.beginPath(); if (look.square) ctx.rect(x - size + 1, z - size + 1, 2 * size - 2, 2 * size - 2); else ctx.arc(x, z, size, 0, Math.PI * 2); ctx.fill();
+    if (i === selected) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.fillStyle = look.ink; ctx.font = 'bold 12px monospace'; ctx.fillText(String(i + 1), x, z + 4);
+    const word = routeNotes[point.note]?.short;
+    if (word) { ctx.font = 'bold 11px monospace'; ctx.fillStyle = look.word; ctx.fillText(word, x, z - 15); }
+  });
+  if (ended && here(ended)) {
+    const x = fit.x(ended.position[0]), z = fit.z(ended.position[1]);
+    ctx.strokeStyle = owner === 'mate' ? look.line : routeColors.track; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 6, z - 6); ctx.lineTo(x + 6, z + 6); ctx.moveTo(x + 6, z - 6); ctx.lineTo(x - 6, z + 6); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }

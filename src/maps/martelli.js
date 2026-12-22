@@ -494,6 +494,8 @@ export const martelli = {
   },
   extraction: { position: point(677,1010), elevation: main, radius: 1.2 },
   objective: { position: point(1150,590), elevation: 0, radius: 1.2, label: 'Utility room archive' },
+  // Where a rescue mission can hold its captive (src/objectives.js), in metres.
+  captives: [{ position: [5.7, 3.3], elevation: 0, label: 'Gym' }, { position: [8.1, -6.1], elevation: 0, label: 'Bedroom 4' }, { position: [3.6, -7], elevation: main, label: 'Primary bedroom' }, { position: [9.6, 2], elevation: main, label: 'Bedroom 3' }],
   walls, doors, windows, rooms, floors, props, decor, surfaces,
   // Wall paint by room (src/surface-plan.js); accent walls and the cream vanity
   // alcoves of the navy shared bath are zones.

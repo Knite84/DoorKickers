@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-11-12. This is the current state of the project for a fresh session. Keep it short: replace outdated lines instead of adding history on top.
+Updated 2026-12-21. This is the current state of the project for a fresh session. Keep it short: replace outdated lines instead of adding history on top.
 
 **Read in this order:**
 1. This file.
@@ -33,6 +33,20 @@ Updated 2026-11-12. This is the current state of the project for a fresh session
 - `npm test`: 356 passing on 2026-11-12, about 3 seconds.
 
 ## Good next work
+
+**Start here (2026-12-21):** [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) proposes 13 efforts in order, with measured baselines. All are proposals until the owner picks one.
+
+**Built 2026-12-21, awaiting owner check, not committed:** efforts 1 (step 1) and 2.
+- **Arrests and Retry (effort 3, steps 1 and 2) are built, awaiting owner check, not committed.** Rule `arrests`, tuning in `src/arrest.js`. The same change fixed runners sticking on stairs at low frame rates.
+- **Guards recognise you faster up close** (rule `closeNotice`, `src/noticing.js`), built, awaiting owner check, not committed. Difficulty needs a human playtest; the slider is the first thing to adjust.
+- **Ammunition and armor (effort 4, steps 1 to 4) are built, awaiting owner check, not committed.** Real cartridge loads in `src/calibers.js`, tuning in `src/ballistics.js`, rules `armorType` and `gradedWounds` (off brings back the one-hit chest takedown). One guard is armored by default (owner's decision); tests about bare guards must set `armoredGuards: 0`. Steps 5 (accuracy that depends on you) and 6 (limited spare magazines) are not started.
+- **Goals, challenges and personal bests (effort 3, steps 3 to 5) are built, awaiting owner check, not committed.** `src/objectives.js`, `src/captive.js`, `src/records.js`; rules `objective` and `challenge…`. A new map needs a `captives` list to offer rescues.
+- **Three designed Martelli missions (effort 3, step 6) are built, awaiting owner check, not committed.** `src/missions.js` holds them as data: change a mission there. Everything in a mission's `intel` must stay true; `test/missions.test.js` checks it. `planned()` in `main.js` is the one place that combines the mission with the player's own rules. The test players in `scripts/score/missions.mjs` can now back away from guards and shoot. `navigation.js` changed on every map: guards step onto stairs only from the foot, and route around stair rails.
+- **Drawn routes (effort 3, step 7) are built for one person, awaiting owner check, not committed.** Pure logic in `src/route.js`. The owner wants a team eventually, so a route has an `owner` and `followRoute` takes any person's place, not just the player's.
+- **One teammate (stage 2 of the team) is built, awaiting owner check, not committed.** Rule `teammate` (none by default), logic and tuning in `src/teammate.js`, person in `state.mate`. Guards deal with one person at a time, `guard.foe`; anything about "where the player is" in guard code must go through `src/intruders.js`. Do not start a whole team without the owner's word. The shared walk moved to `src/walking.js`, and two walking faults were fixed for guards too: the gap at door sills and the side of ramps.
+- **Guard bodies (owner, 2026-12-21): the new ones stay.** Don't rewrite them again; fix the listed faults (`IMPROVEMENT_PLAN.md`, effort 10, step 1).
+- **Fixes:** guards sent to the wrong floor by upstairs noise (`noiseFloor` in `src/combat.js`); guard bullets now break windows (`fireGuardShot`); the map description clears after 15 mission seconds (`briefingSeconds` in `src/main.js`).
+- **Before and after any gameplay change, run `npm run score`.** Before and after any visual change, run `npm run views -- "name"` and compare on `scripts/score-views.html`. Don't move the existing cameras in `scripts/score/views-page.js`, or old pictures stop being comparable.
 
 Everything a Sonnet session could start alone is built. What remains in the [status table](POLISH_PLAN.md#status):
 1. **Owner's order from here:** the owner's check of 5.1 in play. Every numbered step in the plan is now built; what remains is owner checks, tuning, and the open proposals below.
@@ -72,7 +86,7 @@ These need the owner's machine or knowledge, so a session can't finish them. Rem
 
 ## Running and checking
 
-- `npm run dev` starts the game; `npm test` runs the suite; `npm run build` must still succeed (its chunk-size warning is known).
+- `npm run dev` starts the game; `npm test` runs the suite; `npm run score` and `npm run views` measure the game (see `IMPROVEMENT_PLAN.md`, effort 2); `npm run build` must still succeed (its chunk-size warning is known).
 - `.claude/launch.json` defines a `dev` server on port 5173 for the in-app browser preview.
 - **Game:**
   - To play Martelli: Start a mission → Loadout & planning → Map → Martelli House → Deploy with this kit. The briefing screen also has a direct **Deploy**.

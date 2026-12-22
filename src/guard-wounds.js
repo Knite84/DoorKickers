@@ -16,7 +16,9 @@ export function woundResponse(state, guard, hit) {
   guard.nextShot = Math.max(guard.nextShot ?? 0, now + 0.35 + (1 - handling) * 0.4);
   // Each further wound shortens the time a gut-shot guard can keep going.
   if (guard.gutUntil !== undefined) guard.gutUntil -= 4;
-  if (zone === 'stomach' && !hit.protectedHit && guard.gutUntil === undefined && !guard.ragdoll) {
+  // Still on their feet after a chest hit: staggered, so a quick second shot pays.
+  if (zone === 'chest' && hit.standing && !hit.protectedHit) { guard.flinchUntil += 0.4; guard.nextShot = Math.max(guard.nextShot, now + 0.7); }
+  if (zone === 'stomach' && !hit.protectedHit && !hit.collapse && guard.gutUntil === undefined && !guard.ragdoll) {
     // Gut shot: still in the fight for 6–20 s depending on nerve, then down.
     guard.gutUntil = now + 6 + nerve * 14; hit.standing = true;
   }

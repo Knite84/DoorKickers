@@ -23,8 +23,8 @@ function transmit(state, sender, report, imperfect) {
     guard.pendingReportAt = imperfect && guard.traits ? state.elapsed + 0.2 + (1 - discipline) * 1.5 : 0;
   }
   const descriptions = report.vague
-    ? { sighting: 'Contact! Somewhere near me — not sure where!', weapon: 'Gun! Gun! Somewhere close!', injury: "I'm hit! I'm hit!", body: "Someone's down... over here somewhere.", damage: 'Something got broken around here.', detain: 'Got someone. Come here.' }
-    : { sighting: report.armed ? 'Armed threat spotted. Pursuing.' : 'Unarmed person spotted. Moving to detain.', detain: 'Detaining an unarmed person. Backup, approach slowly.', injury: 'I am injured. Backup to my position!', body: 'Incapacitated guard found. Backup requested.', damage: `Damage found: ${report.label ?? 'structure'}. Investigate.`, weapon: 'Weapon drawn! Armed threat.' };
+    ? { escape: 'The prisoner is loose! Somewhere near me!', sighting: 'Contact! Somewhere near me — not sure where!', weapon: 'Gun! Gun! Somewhere close!', injury: "I'm hit! I'm hit!", body: "Someone's down... over here somewhere.", damage: 'Something got broken around here.', detain: 'Got someone. Come here.' }
+    : { escape: 'The prisoner is loose! Moving to them.', sighting: report.armed ? 'Armed threat spotted. Pursuing.' : 'Unarmed person spotted. Moving to detain.', detain: 'Detaining an unarmed person. Backup, approach slowly.', injury: 'I am injured. Backup to my position!', body: 'Incapacitated guard found. Backup requested.', damage: `Damage found: ${report.label ?? 'structure'}. Investigate.`, weapon: 'Weapon drawn! Armed threat.' };
   state.lastGuardReport = `GUARD ${senderId + 1}: ${descriptions[report.kind] ?? 'Backup requested.'}`;
   state.guardReportUntil = state.elapsed + 8;
 }

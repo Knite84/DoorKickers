@@ -53,7 +53,7 @@ test('the shape of things: calibre sets damage, and the .50s and the 8.6 hit har
   const most = kind => Object.keys(modelSets[kind]).reduce((a, b) => weaponSpec(`${kind}:${a}`).damage >= weaponSpec(`${kind}:${b}`).damage ? a : b);
   assert.equal(most('sniper'), 'tac50');
   assert.equal(most('lmg'), 'mmg338');
-  assert.equal(most('smg'), 'apc45');
+  assert.equal(most('smg'), 'apc10', 'twice the energy of the .45');
   assert.ok(weaponSpec('dmr:qfix86').damage > weaponSpec('dmr:m110a1').damage, 'bolt guns hit harder');
   assert.ok(weaponSpec('sniper:m107a1').interval < weaponSpec('sniper:tac50').interval, 'the M107A1 is semi-auto');
   assert.ok(weaponSpec('lmg:mk46').magazine === 200);

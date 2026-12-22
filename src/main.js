@@ -2,7 +2,7 @@ import './style.css';
 import './ui.css';
 import { schema, defaults, presets, restoreSavedRules } from './rules.js';
 import { maps, resolveMap } from './maps/index.js';
-import { createMission, stepMission, interact, distance, movementGait, toggleCrouch, jump } from './simulation.js';
+import { createMission, stepMission, interact, distance, movementGait, topMoveSpeed, toggleCrouch, jump } from './simulation.js';
 import { createScene } from './scene.js';
 import { fireWeapon, reload } from './weapons.js';
 import { weaponReady, drawWindow, handlingFor as weaponHandling } from './weapon-handling.js';
@@ -20,12 +20,17 @@ import { bindCombatMouse } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
 import { cutPower } from './lighting.js';
 import { exposureRange, graphicsPresets, loadGraphics, saveGraphics } from './graphics.js';
-import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, interactionPrompt, formatClock } from './hud-model.js';
+import { alertState, headingDegrees, compassPoint, damageBearing, damageArrowOpacity, interactionPrompt, formatClock, noticeText } from './hud-model.js';
 import { loadSettings, saveSettings, loadBindings, saveBindings, actionLookup, keyLabel } from './settings.js';
 import { createSettingsMenu } from './settings-menu.js';
 import { createScreens } from './screens.js';
-import { createTimeline, observeMission } from './debrief.js';
-import { nearbyInteraction } from './window-traversal.js';
+import { createTimeline, missionResult, observeMission } from './debrief.js';
+import { holdWarning } from './arrest.js';
+import { assistedBy, challengeStatus, goalText, interactionTarget, missionType } from './objectives.js';
+import { loadRecords, measures, recordKey, recordResult, saveRecords } from './records.js';
+import { missions, missionMap, missionRules, nextMission } from './missions.js';
+import { finishRun, followRoute, loadRoutes, mateNow, routeKey, routeNotes, saveRoutes, skipPoint, startRun, trackRun, validateRoute } from './route.js';
+import { giveRoute, mateLine, orderMate } from './teammate.js';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
@@ -48,6 +53,8 @@ app.innerHTML = `
         <strong>TACTICAL MAP · PAUSED</strong><span>M to return to play</span>
         <div class="map-kills">ENEMIES KILLED <strong id="map-kills">0/0</strong></div>
         <div class="map-floor-controls"><label for="map-floor">Viewing floor</label><select id="map-floor"></select><button id="floor-toggle" class="quiet" title="Cycle the displayed floor">F · Next floor</button></div>
+        <div id="map-route" hidden><p id="route-next" role="status"></p><button id="route-skip">Skip this point</button></div>
+        <p id="map-mate" hidden></p>
         <button id="scan" title="Spend $250 to track every guard for 10 mission seconds">Intel pulse <span>$250</span></button>
         <p id="scan-status" role="status" aria-live="polite">Reveal guards on every floor for 10 mission seconds.</p>
         <button id="cut-power">Cut building power</button><p id="power-status" role="status">Building electricity on.</p>
@@ -55,11 +62,12 @@ app.innerHTML = `
       <div class="mission-card"><div class="eyebrow">OPERATION / 01</div><h1>The quiet house</h1><p id="objective-card">Retrieve the archive and extract.</p><div class="mission-line"><span class="status-dot"></span><span id="phase">PLANNING</span><span id="clock">00:00</span></div><div id="render-stats" hidden aria-label="Rendering performance"></div></div>
       <div class="map-stamp">N ↑<br><span>COURTYARD RESIDENCE<br>1 UNIT = 1 METRE</span></div>
       <div class="hud" id="hud">
-        <div class="hud-top"><div id="compass" aria-hidden="true"></div><div id="compass-heading" aria-hidden="true">N 000°</div><div id="alert-pill" data-level="0" role="status" aria-label="Guard alert state">UNDETECTED</div><div id="objective">Retrieve the archive and extract.</div></div>
+        <div class="hud-top"><div id="compass" aria-hidden="true"></div><div id="compass-heading" aria-hidden="true">N 000°</div><div id="alert-pill" data-level="0" role="status" aria-label="Guard alert state">UNDETECTED</div><div id="objective">Retrieve the archive and extract.</div><div id="challenges"></div></div>
         <div class="hud-radio"><p id="guard-radio" hidden role="status" aria-live="polite"></p></div>
         <div id="interaction-prompt" hidden role="status"></div>
         <div class="hud-left">
           <p id="message" role="status" aria-live="polite">Choose your kit and plan your approach.</p>
+          <div class="hud-panel mate-panel" id="mate-panel" hidden><span class="eyebrow">TEAMMATE</span><strong id="mate-health"></strong><span id="mate-status" role="status"></span><p id="mate-keys"></p></div>
           <div class="hud-panel health-panel"><span class="eyebrow">HEALTH</span><div class="health-value"><strong id="health">100</strong><span>/ 100</span></div><div id="health-meter" role="meter" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div id="health-fill"></div></div><span id="health-status">HEALTHY</span><div class="stance-line"><span id="gait">WALK</span></div><div class="exposure-row"><span class="eyebrow">EXPOSURE</span><div class="meter"><div id="exposure"></div></div></div></div>
         </div>
         <div class="hud-right"><div class="hud-panel weapon-hud"><span class="name" id="equipped-name">ASSAULT RIFLE</span><strong id="ammo">30 / ∞</strong><div class="vision-line"><strong id="vision-status">DAY · NORMAL</strong></div><div><span class="eyebrow">FUNDS</span> <strong id="funds">$1,000</strong></div></div></div>
@@ -96,11 +104,15 @@ let playerSettings = loadSettings(), bindings = loadBindings(), lookup = actionL
 const timelineHolder = { current: createTimeline() };
 const screenActions = {};
 const screens = createScreens($('#screens'), new Proxy({}, { get: (_, name) => (...args) => screenActions[name]?.(...args) }));
-let plannedMap = 'courtyard';
+let plannedMap = 'martelli';
 try { const saved = localStorage.getItem('stealth-map-v1'); if (Object.hasOwn(maps, saved)) plannedMap = saved; } catch { /* Optional storage. */ }
-let map = resolveMap(plannedMap);
+// The mission being planned: one of the designed ones (src/missions.js), or null for a custom one.
+let plannedMission = Object.keys(missions)[0];
+try { const saved = localStorage.getItem('stealth-mission-v1'); if (saved === 'custom') plannedMission = null; else if (Object.hasOwn(missions, saved)) plannedMission = saved; } catch { /* Optional storage. */ }
+const planned = () => ({ mission: plannedMission, map: plannedMission ? missionMap(plannedMission) : resolveMap(plannedMap), rules: missionRules(rules, plannedMission) });
+let map = planned().map;
 function updateMapLabels() {
-  $('.mission-card h1').textContent = map.name;
+  $('.mission-card h1').textContent = map.mission?.name ?? map.name;
   $('.map-stamp').firstChild.textContent = map.id === 'martelli-01' ? 'LAKE / S ↑' : 'N ↑';
   $('.map-stamp span').textContent = `${map.stamp ?? 'COURTYARD RESIDENCE'} · 1 UNIT = 1 METRE`;
   const floors = map.levels ?? [{ name: 'Ground floor', elevation: 0 }];
@@ -110,9 +122,13 @@ function updateMapLabels() {
 }
 updateMapLabels();
 // Each deployment draws a fresh seed unless one is pinned in the rules.
-const missionRules = () => ({ ...rules, missionSeed: rules.guardVariation ? rules.missionSeed || 1 + Math.floor(Math.random() * 999999) : 0 });
+// The captive's room is drawn too, even when the guards never vary.
+const seeded = plan => {
+  const seed = plan.missionSeed || 1 + Math.floor(Math.random() * 999999);
+  return { ...plan, missionSeed: plan.guardVariation ? seed : 0, captiveSeed: seed };
+};
 const showSeed = () => { $('.mission-card .eyebrow').textContent = state.missionSeed ? `OPERATION / 01 · SEED ${state.missionSeed}` : 'OPERATION / 01'; };
-let state = createMission(map, missionRules(), loadout);
+let state = createMission(map, seeded(planned().rules), loadout);
 showSeed();
 const graphics = loadGraphics();
 const exposureControl = $('#graphics-exposure');
@@ -166,7 +182,7 @@ const settings = $('#settings');
 for (const group of [...new Set(Object.values(schema).map(field => field.group))]) {
   const section = document.createElement('section');
   section.className = 'settings-group';
-  section.innerHTML = `<h3>${group}</h3>`;
+  section.innerHTML = `<h3>${group}</h3>${group === 'Mission' ? '<p class="muted">The designed missions set their own goal, guards, armor and time of day. These are for a custom mission.</p>' : ''}`;
   for (const [key, field] of Object.entries(schema).filter(([, field]) => field.group === group)) {
     const row = document.createElement('div'); row.className = 'setting';
     const boolean = typeof field.value === 'boolean';
@@ -203,7 +219,14 @@ $('#preset').addEventListener('change', event => {
   rules = { ...presets[event.target.value] }; syncRules(); saveRules();
   $('#rules-message').textContent = 'Preset loaded. Deploy again to apply its guard count and budget.';
 });
-function message(text) { $('#message').textContent = text; }
+// Long enough to read the map's description once, then it gets out of the way.
+const briefingSeconds = 15;
+let notice = null;
+// `seconds` of mission time to show the message for; without it, it stays until the next one.
+function message(text, seconds) {
+  notice = seconds ? { text, until: state.elapsed + seconds } : { text };
+  $('#message').textContent = text;
+}
 const held = new Set();
 const audio = createGunAudio();
 const feelState = createMotion();   // movement feel: acceleration, bob and footsteps (src/player-motion.js)
@@ -224,7 +247,7 @@ new ResizeObserver(fitHud).observe($('.viewport')); fitHud();
 const hint = (label, ...codes) => `<span>${codes.map(code => `<kbd>${keyLabel(code)}</kbd>`).join('')}${label}</span>`;
 function renderHints() {
   const b = bindings;
-  $('#hints').innerHTML = [hint('Move', b.forward, b.left, b.back, b.right), hint('Inventory', 'Tab'), hint('Interact', b.interact), hint('Run', b.run), hint('Creep', b.creep), hint('Crouch', b.crouch), hint('Jump', b.jump),
+  $('#hints').innerHTML = [hint('Move', b.forward, b.left, b.back, b.right), hint('Inventory', 'Tab'), hint('Interact', b.interact), ...(state.mate ? [hint('Teammate', b.mateGo, b.mateFollow)] : []), hint('Run', b.run), hint('Creep', b.creep), hint('Crouch', b.crouch), hint('Jump', b.jump),
     hint('Fire', 'LMB'), hint('Aim', b.aim), hint('Reload', b.reload), hint('Holster', b.holster), hint('Cover', b.cover), hint('Peek', b.peek), hint('Map', b.map), hint('View', b.view), hint('Pause', b.pause)].join('');
 }
 renderHints(); applySettings();
@@ -308,7 +331,7 @@ $('#map-floor').addEventListener('change', event => {
 function saveLoadout(next) { loadout = validateLoadout(next); try { localStorage.setItem('stealth-loadout-v1', JSON.stringify(loadout)); } catch { /* Optional persistence. */ } }
 let menuWasActive = false, menuPaused = false;
 const kitMenu = createKitMenu({
-  getState: () => state, getRules: () => rules, getLoadout: () => loadout, saveLoadout, deploy,
+  getState: () => state, getRules: () => planned().rules, getPlan: planned, getLoadout: () => loadout, saveLoadout, deploy,
   getMaps: () => maps, getPlannedMap: () => plannedMap,
   changeMap: id => {
     if (!Object.hasOwn(maps, id)) return;
@@ -322,7 +345,7 @@ const kitMenu = createKitMenu({
     if (menuWasActive && menuPaused) state.status = 'paused';
     aimed = false; held.clear(); releaseMouse();
   },
-  onClose: () => { menuVisible = false; if (menuWasActive && menuPaused && state.status === 'paused') state.status = 'active'; if (screens.current() === 'briefing') showBriefing(); else if (!screens.current()) canvas.focus(); },
+  onClose: () => { menuVisible = false; if (menuWasActive && menuPaused && state.status === 'paused') state.status = 'active'; if (screens.current()) refreshScreen(); else canvas.focus(); },
   equip: id => { equip(state, id); aimed = false; }, detonate,
   // Menu (cheat mode): put any weapon in the primary or alternate slot mid-mission; if the
   // weapon it replaces was in hand, the new one comes out.
@@ -331,7 +354,7 @@ const kitMenu = createKitMenu({
   modelChanged: id => { const full = weaponSpec(weaponKey(state.inventory, id)).magazine; state.inventory.magazines[id] = full; if (state.inventory.equipped === id) { state.ammo = full; state.reloadUntil = 0; } },
   restock: () => restockEquipment(state),
 });
-function openKit() { kitMenu.open(['planning', 'complete', 'captured'].includes(state.status) ? 'planning' : 'inventory'); }
+function openKit() { kitMenu.open(['planning', 'complete', 'captured', 'arrested', 'failed'].includes(state.status) ? 'planning' : 'inventory'); }
 $('#inventory-toggle').addEventListener('click', openKit);
 function toggleAim() {
   if (view !== 'first' || mapOpen || menuVisible || state.status !== 'active' || !weapons[state.inventory.equipped]) return;
@@ -377,7 +400,7 @@ function soundFrame(ears, dt) {
   const now = state.elapsed ?? 0, simulated = now - soundClock;
   if (soundState !== state) { soundState = state; soundClock = now; doorsHeard = [...state.doors]; drawHeard = state.drawStart; flashHeard = state.flashUntil; guardTrackers = new Map(); radioHeard = new Map(state.guards.map(g => [g, g.lastRadio])); }
   // Guards: footsteps every stride, and radio chatter from whoever just transmitted (stage C).
-  for (const guard of state.guards) {
+  for (const guard of state.mate ? [...state.guards, state.mate] : state.guards) {
     let tracker = guardTrackers.get(guard);
     if (!tracker) guardTrackers.set(guard, tracker = {});
     const gait = simulated > 0 ? guardStep(tracker, guard, simulated) : null;
@@ -431,7 +454,9 @@ function shoot(now = performance.now()) {
     const config = state.inventory.weapons[state.inventory.equipped];
     audio.shot(state.inventory.equipped, { suppressed: !!shot.suppressed, subsonic: config?.velocity === 'subsonic' });
     if (shot.kind === 'guard') hitUntil = now + 150;
-    if (shot.headshot) message('Headshot. Guard down.');
+    if (shot.kind === 'mate') message('You hit your teammate!');
+    else if (shot.kind === 'captive') message('You hit the captive!');
+    else if (shot.headshot) message('Headshot. Guard down.');
     else if (shot.killed) message('Guard down. Gunfire can alert nearby guards.');
     else if (shot.doorDestroyed) message('Door shot apart. The doorway is clear.');
     else if (shot.doorHit !== null) message(rules.destructibleDoors ? `Door damaged. ${Math.ceil(state.doorHealth[shot.doorHit])} durability remaining.` : 'Door damage is disabled in Sandbox rules.');
@@ -445,21 +470,26 @@ function shoot(now = performance.now()) {
 }
 let deploying = false;
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
-async function deploy() {
+// What the last deployment used, so that Retry replays it even if the plan has changed since.
+let played = null;
+const setupRules = Object.keys(schema).filter(key => schema[key].setup);
+async function deploy({ again = false } = {}) {
   if (!scene || deploying) return;
   deploying = true; kitMenu.close();
   const progress = screens.loading(['Building the structure', 'Placing guards and gear', 'Capturing light']);
   try {
     await nextFrame(); await nextFrame();
-    const nextMap = resolveMap(plannedMap);
+    if (!again || !played) { const plan = planned(); played = { map: plan.map, rules: seeded(plan.rules) }; }
+    const nextMap = played.map, setup = { ...rules, ...Object.fromEntries(setupRules.map(key => [key, played.rules[key]])), captiveSeed: played.rules.captiveSeed };
     if (map !== nextMap) {
       releaseMouse(); scene.dispose(); map = nextMap; scene = createScene(canvas, map, scenePreset()); scene.setView(view);
       scene.setLook({ sensitivity: playerSettings.sensitivity, invertY: playerSettings.invertY });
       updateMapLabels();
     }
     progress.stage(1); await nextFrame();
-    held.clear(); state = createMission(map, missionRules(), loadout); showSeed(); resetStats();
-    timelineHolder.current = createTimeline();
+    held.clear(); state = createMission(map, setup, loadout); showSeed(); resetStats();
+    timelineHolder.current = createTimeline(); run = startRun(state, map, routeFor(map));
+    giveRoute(state, routeFor(map, 'mate')); if (state.mate && !state.mate.points.length) orderMate(state, 'follow'); mateRun = state.mate ? startRun(state, map, state.mate.points, 'mate') : null; mateSaid = null; renderHints();
     mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
     $('#map-banner').hidden = true; $('#map-toggle').setAttribute('aria-pressed', 'false');
     $('.viewport').classList.remove('map-open');
@@ -467,11 +497,71 @@ async function deploy() {
     for (const start = performance.now(); scene.capturingLight() && performance.now() - start < 4000;) await nextFrame();
     progress.finish(); await new Promise(resolve => setTimeout(resolve, 250));
     state.status = 'active'; screens.hide();
-    message(map.description ?? 'Mission live. Click to aim. V changes view; M opens map. Interior partition is breakable.');
+    message(map.mission ? `${map.mission.name}. ${map.mission.goal}, then reach the green ring.` : state.goals.includes('archive') ? map.description ?? 'Mission live. Click to aim. V changes view; M opens map. Interior partition is breakable.' : missionType({ objective: state.goals[0] }).brief, briefingSeconds);
     $('#world').focus();
   } finally { deploying = false; }
 }
-function showBriefing() { screens.briefing({ map: resolveMap(plannedMap), rules, loadout, weapons }); }
+// Drawn routes (src/route.js), one for each designed mission and each map, and the one being followed.
+const routes = loadRoutes();
+// `mateRun` is your teammate's. They walk it themselves (src/teammate.js), so it only watches.
+let run = null, mateRun = null, mateSaid = null;
+const routeFor = (site, owner) => validateRoute(routes[routeKey(site, owner)], site);
+function changeRoute(points, owner = 'player') { routes[routeKey(planned().map, owner)] = { owner, points }; saveRoutes(routes); }
+function watchMate() {
+  const { mate } = state, line = mateLine(state);
+  $('#mate-panel').hidden = $('#map-mate').hidden = !mate;
+  if (!mate) return;
+  const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  const key = (action, text) => text ? `${keyLabel(bindings[action])} · ${text}` : '';
+  set('#mate-health', String(Math.ceil(mate.health))); set('#mate-status', line.text); set('#mate-keys', [key('mateGo', line.go), key('mateFollow', line.follow)].filter(Boolean).join('   '));
+  set('#map-mate', `TEAMMATE · ${line.text}${line.go ? ` · ${key('mateGo', line.go)}` : ''}`);
+  $('#mate-panel').dataset.tier = mate.health <= 0 ? 'down' : mate.health <= 35 ? 'critical' : mate.health < 100 ? 'hurt' : 'ok';
+  if (mate.said && mate.said !== mateSaid) { mateSaid = mate.said; message(mate.said.text, 5); }
+  if (mateRun) { mateRun.next = mateRun.reached = mate.next; if (state.status === 'active' && mate.health > 0) trackRun(mateRun, mateNow(state)); }
+}
+function drawRouteStatus() {
+  const point = run?.points[run.next], text = !run?.points.length ? '' : point ? `NEXT POINT ${run.next + 1} OF ${run.points.length} · ${routeNotes[point.note].label}` : 'ROUTE FINISHED';
+  $('#map-route').hidden = !text; $('#route-skip').hidden = !point;
+  if ($('#route-next').textContent !== text) $('#route-next').textContent = text;
+}
+$('#route-skip').addEventListener('click', () => { if (run) skipPoint(run); });
+// Personal bests (src/records.js) for one kind of mission: the same map, goal and guard count.
+let records = loadRecords();
+function keepResult() {
+  const setup = { map: map.mission?.id ?? map.id, objective: state.goals.join('+'), guards: state.guards.length, assisted: state.assisted, team: !!state.mate };
+  const kept = recordResult(records, setup, missionResult(state, timelineHolder.current), challengeStatus(state).filter(item => !item.broken).map(item => item.key));
+  records = kept.records; saveRecords(records);
+  return kept;
+}
+function showBriefing({ keepFloor = false } = {}) {
+  const plan = planned(), entry = bestFor(plan);
+  const best = entry && measures.filter(({ key }) => Number.isFinite(entry[key])).map(({ key, label, show }) => `${label} ${show(entry[key])}`).join(' · ');
+  screens.briefing({ map: plan.map, rules: plan.rules, loadout, weapons, best, keepFloor, route: routeFor(plan.map), mateRoute: routeFor(plan.map, 'mate') });
+}
+function bestFor({ map: site, rules: setup }) {
+  const guards = setup.guardVariation ? Math.min(setup.guardCount, 8) : Math.min(setup.guardCount, site.patrols.length);
+  return records[recordKey({ map: site.mission?.id ?? site.id, objective: missionType(setup).goals.join('+'), guards, assisted: assistedBy(setup), team: setup.teammate !== 'none' })];
+}
+function showMissions() {
+  const list = Object.keys(missions).map(id => ({ id, ...missions[id], best: bestFor({ map: missionMap(id), rules: missionRules(rules, id) }) }));
+  screens.missions({ list, custom: `${resolveMap(plannedMap).name} · ${missionType(rules).name.toLowerCase()} · ${rules.guardCount} guards`, planned: plannedMission });
+}
+// Settings and the planning screen can change what these two show.
+function refreshScreen() {
+  if (screens.current() === 'briefing') showBriefing({ keepFloor: true });
+  if (screens.current() === 'missions') showMissions();
+}
+function chooseMission(id) {
+  plannedMission = Object.hasOwn(missions, id) ? id : null;
+  try { localStorage.setItem('stealth-mission-v1', plannedMission ?? 'custom'); } catch { /* Optional storage. */ }
+  showBriefing();
+}
+let challengesDrawn = '';
+function drawChallenges() {
+  const list = state.status === 'planning' ? [] : challengeStatus(state), left = (state.challenges?.minutes ?? 0) * 60 - state.elapsed;
+  const html = list.map(item => `<span data-broken="${item.broken}">${item.key.startsWith('time') && !item.broken ? `${formatClock(Math.ceil(left))} left` : item.label}</span>`).join('');
+  if (html !== challengesDrawn) { challengesDrawn = html; $('#challenges').innerHTML = html; }
+}
 function showPause() { screens.pause({ map, elapsed: formatClock(state.elapsed) }); }
 function resume() {
   if (state.status !== 'paused' || mapOpen || menuVisible) return;
@@ -488,10 +578,10 @@ const settingsMenu = createSettingsMenu({
     if (settingsWasActive) state.status = 'paused';
     aimed = false; held.clear(); releaseMouse();
   },
-  onClose: () => { menuVisible = false; if (settingsWasActive && state.status === 'paused') state.status = 'active'; if (!screens.current()) canvas.focus(); },
+  onClose: () => { menuVisible = false; if (settingsWasActive && state.status === 'paused') state.status = 'active'; if (screens.current()) refreshScreen(); else canvas.focus(); },
 });
 Object.assign(screenActions, {
-  start: showBriefing, settings: () => settingsMenu.open(), menu: () => screens.menu(), planning: () => kitMenu.open('planning'), deploy, resume,
+  start: showMissions, choose: chooseMission, changeRoute, redraw: () => showBriefing({ keepFloor: true }), next: () => chooseMission(nextMission(map.mission?.id)), changeMission: (key, value) => { rules[key] = value; syncRules(); saveRules(); showBriefing({ keepFloor: true }); }, settings: () => settingsMenu.open(), menu: () => screens.menu(), planning: () => kitMenu.open('planning'), deploy: () => deploy(), retry: () => deploy({ again: true }), resume,
   loadout: () => kitMenu.open('inventory'),
   abort: () => { releaseMouse(); state.status = 'planning'; screens.menu('Mission aborted.'); },
 });
@@ -542,6 +632,8 @@ window.addEventListener('keydown', event => {
     if (!event.repeat) { if (action === 'map') toggleMap(); else toggleFloor(); }
     return;
   }
+  // Orders work with the map open too, so a paused moment is enough to give them.
+  if ((action === 'mateGo' || action === 'mateFollow') && state.mate && (state.status === 'active' || mapOpen)) { event.preventDefault(); if (!event.repeat) orderMate(state, action === 'mateGo' ? 'go' : 'follow'); return; }
   if (event.code === 'Tab' && !event.shiftKey) {
     event.preventDefault();
     if (!event.repeat) openKit();
@@ -573,7 +665,7 @@ window.addEventListener('keydown', event => {
   if (action?.startsWith('weapon')) equipSlot(Number(action.slice(6)));
   if (action === 'jump' && !mapOpen) jump(state, map);
   if (action === 'interact') {
-    const target = nearbyInteraction(state, map), result = interact(state, map);
+    const target = interactionTarget(state, map), result = interact(state, map);
     if (result) message(result);
     if (target?.kind === 'door' && state.lockedDoors?.[target.index] && !state.doors[target.index]) heardEffect('doorLocked', doorCenter(map.doors[target.index]));
   }
@@ -610,9 +702,8 @@ function frame(now) {
   const frozen = state.status !== 'active' || !!state.playerCover;
   const shaped = shapeInput(feelState, { x: movement[0], z: movement[1] }, dt, { smoothing: playerSettings.moveSmoothing, frozen });
   const input = { ...localInput, x: shaped.x, z: shaped.z, pace: shaped.pace };
-  const before = [...state.player];
+  const before = [...state.player], topSpeed = topMoveSpeed(state, rules, gait);   // before the step, which may change who holds you
   stepMission(state, map, rules, dt, input);
-  const topSpeed = rules.playerSpeed * (gait === 'creep' || gait === 'crouch' ? rules.creepMultiplier : gait === 'run' ? rules.runMultiplier : 1);
   const feel = observeMotion(feelState, state, map, before, gait, topSpeed, dt, { localX: localInput.x, bobScale: playerSettings.viewBob });
   if (state.status === 'active') for (const step of feel.events) { state.events.push(step); }
   if (firing && weapons[state.inventory.equipped]?.automatic) shoot(now);
@@ -628,6 +719,11 @@ function frame(now) {
       continue;
     }
     // Guard gunfire, heard through whatever lies between (the same model guards use).
+    if (effect.type === 'mate-shot') {
+      for (const pellet of effect.shot.pellets) scene?.shotEffect(pellet, state);
+      audio.shot('pistol', { position: effect.position, heard: hearing(state, map, effect.position, ears, 18 * speakerReach), suppressed: !!effect.shot.suppressed, subsonic: effect.subsonic });
+      continue;
+    }
     if (effect.type === 'guard-shot' && effect.origin) audio.shot('guard', { position: effect.origin, heard: hearing(state, map, effect.origin, ears, 18 * speakerReach) });
     if (effect.type === 'furniture-break') heardEffect(`break-${breakEffect(map, effect)}`, effect.position);
     else if (eventSounds[effect.type]) heardEffect(eventSounds[effect.type], effect.position);
@@ -639,7 +735,7 @@ function frame(now) {
   // Keep the zoom inside the scope in hand (a DMR's LPVO stops at 4x).
   const scopeRange = equippedWeapon(state)?.scope;
   if (scopeRange) scopeZoom = Math.max(scopeRange[0], Math.min(scopeRange[1], scopeZoom));
-  scene?.draw(state, rules, dt, { moving: shaped.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? feel.view : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure });
+  scene?.draw(state, rules, dt, { moving: shaped.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? feel.view : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun });
   // The scope overlay waits until the scope has come up to the eye (src/weapon-handling.js).
   const scoped = exposed && !menuVisible && !!scene?.scoped();
   captureStatus.hidden = !scene?.capturingLight();
@@ -678,8 +774,8 @@ function frame(now) {
     const diff = ((tick.degrees - heading + 540) % 360) - 180;
     tick.element.hidden = Math.abs(diff) > 70; if (!tick.element.hidden) tick.element.style.left = `${50 + diff / 140 * 100}%`;
   }
-  const target = state.status === 'active' && !mapOpen && !menuVisible ? nearbyInteraction(state, map) : null;
-  const promptText = interactionPrompt(target && (target.kind === 'door'
+  const target = state.status === 'active' && !mapOpen && !menuVisible ? interactionTarget(state, map) : null;
+  const promptText = interactionPrompt(target && (['captive', 'archive'].includes(target.kind) ? target : target.kind === 'door'
     ? { kind: 'door', open: state.doors[target.index], locked: state.lockedDoors?.[target.index], broken: state.doorHealth[target.index] <= 0 }
     : { kind: 'window', broken: state.windowHealth[target.index] <= 0, climbable: map.windows[target.index].climbable }));
   $('#interaction-prompt').hidden = !promptText;
@@ -687,11 +783,16 @@ function frame(now) {
   const arrowOpacity = damageArrowOpacity(state);
   if (arrowOpacity > 0) $('#damage-arrow').style.setProperty('--bearing', `${damageBearing(state.player, state.facing, state.lastHit.from)}deg`);
   $('#damage-arrow').style.opacity = String(arrowOpacity);
-  if (state.status === 'active') observeMission(timelineHolder.current, state);
+  if (state.status === 'active') {
+    observeMission(timelineHolder.current, state, rules);
+    const reached = run && followRoute(run, state, map), say = routeNotes[reached?.note]?.say;
+    if (say) message(`Point ${run.next}: ${say}`, 6);
+  }
+  drawRouteStatus(); watchMate();
   $('#ammo').textContent = equipped === 'unarmed' ? 'H · DRAW WEAPON' : items[equipped] ? `${items[equipped].action} · ${state.inventory.items[equipped]} left` : state.reloadUntil > state.elapsed ? 'RELOADING' : !weaponReady(state, rules) ? 'DRAWING' : rules.unlimitedAmmo ? '∞ / ∞' : `${String(state.ammo).padStart(2, '0')} / ∞`;
-  const detaining = state.detainingGuardId !== null && state.detainingGuardId !== undefined;
-  $('#detainment-banner').hidden = !detaining || mapOpen || menuVisible;
-  const detentionText = detaining ? `GUARD ${state.detainingGuardId + 1} IS DETAINING YOU · Backup is approaching. You can still move and use inventory.` : '';
+  const detentionText = holdWarning(state, rules);
+  $('#detainment-banner').hidden = !detentionText || mapOpen || menuVisible || state.status !== 'active';
+  $('#detainment-banner').style.setProperty('--hold', String(state.arrestProgress));
   if ($('#detainment-banner').textContent !== detentionText) $('#detainment-banner').textContent = detentionText;
   const radioText = state.guardReportUntil > state.elapsed ? state.lastGuardReport : '';
   $('#guard-radio').hidden = !radioText;
@@ -718,17 +819,21 @@ function frame(now) {
   $('#scan').disabled = !mapOpen || state.status !== 'paused' || state.budget < 250 || pulseRemaining > 0;
   const scanStatus = pulseRemaining ? `Tracking guards · ${pulseRemaining}s remaining. Timer pauses with the map.` : state.budget < 250 ? 'Not enough support funds ($250 required).' : 'Reveal guards on every floor for 10 mission seconds.';
   if ($('#scan-status').textContent !== scanStatus) $('#scan-status').textContent = scanStatus;
+  if (notice?.until && !noticeText(notice, state.elapsed)) { notice = null; $('#message').textContent = ''; }
   $('#clock').textContent = formatClock(state.elapsed);
   $('#phase').textContent = state.status.toUpperCase();
-  const objectiveText = state.collected ? 'Archive secured. Return to extraction.' : `${map.objective?.label ?? 'Archive'}: retrieve it, then extract.`;
+  const objectiveText = goalText(state, map);
   $('#objective').textContent = objectiveText; $('#objective-card').textContent = objectiveText;
+  drawChallenges();
   if (state.status !== oldStatus) {
-    if (state.status === 'captured' || state.status === 'complete') {
+    if (['captured', 'arrested', 'failed', 'complete'].includes(state.status)) {
       const success = state.status === 'complete';
+      observeMission(timelineHolder.current, state, rules);   // whatever happened in the very last moment
+      if (success && run) finishRun(run, map);
       kitMenu.close();
       releaseMouse(); held.clear();
-      screens.debrief({ state, timeline: timelineHolder.current, map });
-      message(success ? 'Mission complete.' : 'Health depleted. Replan your kit and try again.');
+      screens.debrief({ state, timeline: timelineHolder.current, map, results: success ? keepResult() : null, run, mateRun });
+      message(success ? 'Mission complete.' : state.status === 'arrested' ? 'You were arrested.' : state.status === 'failed' ? 'The captive was killed.' : 'Health depleted. Replan your kit and try again.');
     }
     oldStatus = state.status;
   }

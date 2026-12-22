@@ -815,7 +815,7 @@ Done when (phase): a new player can go from the main menu through briefing, load
 
 Not polish, but the plan's destination. These need the owner's decisions before any work, and can be discussed at any time in parallel with the phases above:
 
-- Is the player one operator or a team that is given orders?
+- Is the player one operator or a team that is given orders? **Decided 2026-12-21: eventually both, one operator first.** One teammate is built, awaiting the owner's check.
 - Does planning mean drawing routes and timings on the floor plan before deployment, or choosing entry point and kit as now?
 - Objectives beyond retrieval: hostage rescue, arrest, clear, defuse?
 - Scoring and failure: time, noise, casualties, rules of engagement?

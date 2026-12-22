@@ -67,6 +67,8 @@ export const lodge = {
   spawn: [0, 15],
   entries: { courtyard: { position: [0, 15], yaw: 0, label: 'Front approach · locked entry' }, 'west gallery': { position: [-12, 0.5], yaw: 0, label: 'West stair hall · inside' } },
   objective: { position: [8, -9], elevation: 3.2, radius: 1.5, label: 'Archive' },
+  // Where a rescue mission can hold its captive (src/objectives.js), in metres.
+  captives: [{ position: [-8, -8.2], elevation: 3.2, label: 'Upper study' }, { position: [10, -6.7], elevation: 3.2, label: 'Locked archive' }, { position: [5, 9.5], elevation: 3.2, label: 'East suite' }, { position: [-6.7, -6.7], label: 'Library' }],
   extraction: { position: [0, 15], radius: 1.7 },
   walls, windows, doors, rooms,
   floors: [

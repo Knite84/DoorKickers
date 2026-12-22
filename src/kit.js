@@ -1,4 +1,5 @@
 import { schema } from './rules.js';
+import { ballisticsFor } from './ballistics.js';
 
 // Deliberately abstract game balance, not physical weapon specifications.
 export const weapons = {
@@ -11,7 +12,7 @@ export const weapons = {
   dmr: { name: 'DMR', penetration: 5, magazine: 20, reload: 1.8, interval: 0.25, damage: 78, pellets: 1, spread: 0, automatic: false, length: 0.75, color: 0x3d4a3c, scope: [2, 4], push: 'sniper' },
   smg: { name: 'SMG', penetration: 2, magazine: 30, reload: 1.2, interval: 0.075, damage: 35, pellets: 1, spread: 0, automatic: true, length: 0.4, color: 0x2b3031 },
   lmg: { name: 'LMG', penetration: 4, magazine: 100, reload: 5, interval: 0.085, damage: 50, pellets: 1, spread: 0, automatic: true, length: 0.9, color: 0x313a33 },
-  minigun: { name: 'M134 minigun', category: 'other', penetration: 4, magazine: 300, reload: 4.5, interval: 0.04, damage: 42, pellets: 1, spread: 0, automatic: true, canRun: false, length: 0.85, color: 0x323b3d },
+  minigun: { name: 'M134 minigun', category: 'other', caliber: '7.62 NATO', barrel: 22, penetration: 4, magazine: 300, reload: 4.5, interval: 0.04, damage: 42, pellets: 1, spread: 0, automatic: true, canRun: false, length: 0.85, color: 0x323b3d },
 };
 // Weapon categories, in menu order (owner, 2026-11-13). A weapon's category is its id
 // unless it says otherwise; categories with no weapon yet are not shown.
@@ -23,15 +24,15 @@ export const categoryOf = id => weapons[id]?.category ?? id;
 // and the shapes in src/weapon-models.js. Sizes in comments are published specs.
 export const pistolModels = {
   // 185 mm long, 102 mm barrel. Compact: quick to draw, a little snappier.
-  glock19: { name: 'Glock 19', magazine: 15, interval: 0.22, reload: 0.95 },
+  glock19: { name: 'Glock 19', barrel: 4.02, magazine: 15, interval: 0.22, reload: 0.95 },
   // 202 mm, 114 mm barrel. Full size: two more rounds, a touch steadier.
-  glock17: { name: 'Glock 17', magazine: 17, interval: 0.23, reload: 1 },
+  glock17: { name: 'Glock 17', barrel: 4.49, magazine: 17, interval: 0.23, reload: 1 },
   // 203 mm, 119 mm barrel. Full size, heavier slide, manual safety.
-  m17: { name: 'SIG M17', magazine: 17, interval: 0.24, reload: 1.05 },
+  m17: { name: 'SIG M17', barrel: 4.7, magazine: 17, interval: 0.24, reload: 1.05 },
   // 2011 double-stack: about 216 mm, 112 mm bull barrel. Light single-action trigger, heavy steel frame.
-  staccato: { name: 'Staccato 2011', magazine: 17, interval: 0.18, reload: 1 },
+  staccato: { name: 'Staccato 2011', barrel: 4.4, magazine: 17, interval: 0.18, reload: 1 },
   // 245 mm, 149 mm barrel, .45 ACP. Hits hardest and penetrates a little more; big, slow, 12 rounds.
-  mk23: { name: 'HK Mk 23', magazine: 12, interval: 0.3, reload: 1.25, damage: 50, penetration: 2.3 },
+  mk23: { name: 'HK Mk 23', barrel: 5.87, magazine: 12, interval: 0.3, reload: 1.25, penetration: 2.3 },
 };
 export const defaultPistol = 'glock19';
 // The owner's rifles (2026-11-13). Calibre sets the ballistics: `subsonic` is what subsonic
@@ -40,56 +41,56 @@ export const defaultPistol = 'glock19';
 const blackout = { damage: 0.95, penetration: 0.9 };
 export const rifleModels = {
   // 14.5 in barrel under a long free-float rail: the reference rifle, the old assault rifle's numbers.
-  m4urgi: { name: 'M4A1 URG-I', caliber: '5.56 NATO', magazine: 30 },
+  m4urgi: { name: 'M4A1 URG-I', barrel: 14.5, caliber: '5.56 NATO', magazine: 30 },
   // Piston-driven and heavier: steadier, a touch slower to cycle and reload.
-  hk416: { name: 'HK416', caliber: '5.56 NATO', magazine: 30, interval: 0.115, reload: 1.5 },
+  hk416: { name: 'HK416', barrel: 14.5, caliber: '5.56 NATO', magazine: 30, interval: 0.115, reload: 1.5 },
   // 5.5 in barrel, folding stock: quickest to handle; Blackout hits a bit harder, penetrates less.
-  rattler: { name: 'SIG MCX Rattler', caliber: '.300 BLK', magazine: 30, damage: 55, penetration: 3.2, reload: 1.35, subsonic: blackout },
+  rattler: { name: 'SIG MCX Rattler', barrel: 5.5, caliber: '.300 BLK', magazine: 30, penetration: 3.2, reload: 1.35, subsonic: blackout },
   // Longer barrel: a little more damage and penetration.
-  n4: { name: 'Noveske N4', caliber: '5.56 NATO', magazine: 30, damage: 52, penetration: 4.4 },
+  n4: { name: 'Noveske N4', barrel: 16, caliber: '5.56 NATO', magazine: 30, penetration: 4.4 },
   // 8.6 Blackout: the heavy hitter. 20-round magazine, slower cadence, more climb.
-  boombox: { name: 'Q Boombox', caliber: '8.6 BLK', magazine: 20, interval: 0.14, reload: 1.6, damage: 70, penetration: 5, subsonic: blackout },
+  boombox: { name: 'Q Boombox', barrel: 12, caliber: '8.6 BLK', magazine: 20, interval: 0.14, reload: 1.6, penetration: 5, subsonic: blackout },
   // Integral suppressor: always quiet. Compact with a PDW stock.
-  honeybadger: { name: 'Q Honey Badger', caliber: '.300 BLK', magazine: 30, damage: 55, penetration: 3.2, subsonic: blackout, integralSuppressor: true },
+  honeybadger: { name: 'Q Honey Badger', barrel: 7, caliber: '.300 BLK', magazine: 30, penetration: 3.2, subsonic: blackout, integralSuppressor: true },
 };
 // SMGs (owner, 2026-11-13).
 export const smgModels = {
-  mp5: { name: 'HK MP5', caliber: '9mm', magazine: 30 },
+  mp5: { name: 'HK MP5', barrel: 8.9, caliber: '9mm', magazine: 30 },
   // Ultra-compact: fastest cadence and draw, more climb, a little less damage.
-  mp5k: { name: 'HK MP5K', caliber: '9mm', magazine: 30, interval: 0.067, damage: 33, penetration: 1.9 },
+  mp5k: { name: 'HK MP5K', barrel: 4.5, caliber: '9mm', magazine: 30, interval: 0.067, penetration: 1.9 },
   // .45: hits harder; the hydraulic buffer keeps it flat. 25 rounds.
-  apc45: { name: 'B&T APC45', caliber: '.45 ACP', magazine: 25, interval: 0.09, damage: 48, penetration: 2.2, reload: 1.25 },
+  apc45: { name: 'B&T APC45', barrel: 6.9, caliber: '.45 ACP', magazine: 25, interval: 0.09, penetration: 2.2, reload: 1.25 },
   // 10mm: the heavy hitter of the SMGs, with the most penetration and climb.
-  apc10: { name: 'B&T APC10', caliber: '10mm Auto', magazine: 30, interval: 0.08, damage: 45, penetration: 2.8, reload: 1.25 },
+  apc10: { name: 'B&T APC10', barrel: 6.9, caliber: '10mm Auto', magazine: 30, interval: 0.08, penetration: 2.8, reload: 1.25 },
 };
 // DMRs (owner, 2026-11-13). The Q Fix and SIG Cross are bolt actions: slower to fire, harder
 // hitting, smaller magazines. `cycle: 'bolt'` is in weapon-handling.js.
 export const dmrModels = {
-  m110a1: { name: 'HK M110A1 CSASS', caliber: '7.62 NATO', magazine: 20, interval: 0.22, damage: 80, penetration: 5.5 },
-  sr25: { name: 'KAC SR-25 / M110', caliber: '7.62 NATO', magazine: 20, interval: 0.25, damage: 82, penetration: 5.7, reload: 1.9 },
-  mrggs: { name: 'Geissele MRGG-S', caliber: '6.5 CM', magazine: 20, interval: 0.22, damage: 76, penetration: 6.2 },
-  mk20: { name: 'FN Mk 20 SSR', caliber: '7.62 NATO', magazine: 20, interval: 0.24, damage: 80, penetration: 5.6 },
-  qfix86: { name: 'Q Fix', caliber: '8.6 BLK', magazine: 10, interval: 0.9, damage: 90, penetration: 6.5, reload: 2, subsonic: blackout },
-  qfix65: { name: 'Q Fix', caliber: '6.5 CM', magazine: 10, interval: 0.9, damage: 88, penetration: 7, reload: 2 },
-  cross: { name: 'SIG Sauer Cross', caliber: '6.5 CM', magazine: 5, interval: 0.95, damage: 88, penetration: 7, reload: 2 },
+  m110a1: { name: 'HK M110A1 CSASS', barrel: 16.5, caliber: '7.62 NATO', magazine: 20, interval: 0.22, penetration: 5.5 },
+  sr25: { name: 'KAC SR-25 / M110', barrel: 20, caliber: '7.62 NATO', magazine: 20, interval: 0.25, penetration: 5.7, reload: 1.9 },
+  mrggs: { name: 'Geissele MRGG-S', barrel: 18, caliber: '6.5 CM', magazine: 20, interval: 0.22, penetration: 6.2 },
+  mk20: { name: 'FN Mk 20 SSR', barrel: 20, caliber: '7.62 NATO', magazine: 20, interval: 0.24, penetration: 5.6 },
+  qfix86: { name: 'Q Fix', barrel: 16, caliber: '8.6 BLK', magazine: 10, interval: 0.9, penetration: 6.5, reload: 2, subsonic: blackout },
+  qfix65: { name: 'Q Fix', barrel: 16, caliber: '6.5 CM', magazine: 10, interval: 0.9, penetration: 7, reload: 2 },
+  cross: { name: 'SIG Sauer Cross', barrel: 16, caliber: '6.5 CM', magazine: 5, interval: 0.95, penetration: 7, reload: 2 },
 };
 // LMGs (owner, 2026-11-13): belts and long reloads.
 export const lmgModels = {
-  mk46: { name: 'FN Mk 46', caliber: '5.56 NATO', magazine: 200, interval: 0.075, damage: 50, penetration: 4, reload: 5 },
-  mk48: { name: 'FN Mk 48', caliber: '7.62 NATO', magazine: 100, interval: 0.085, damage: 72, penetration: 5.5, reload: 5.5 },
-  m240l: { name: 'M240L', caliber: '7.62 NATO', magazine: 100, interval: 0.09, damage: 72, penetration: 5.5, reload: 6 },
-  m250: { name: 'SIG M250', caliber: '6.8x51 Common', magazine: 100, interval: 0.09, damage: 78, penetration: 6.5, reload: 5 },
-  mmg338: { name: 'SIG MMG 338', caliber: '.338 NM', magazine: 100, interval: 0.1, damage: 95, penetration: 8, reload: 6.5 },
+  mk46: { name: 'FN Mk 46', barrel: 16.3, caliber: '5.56 NATO', magazine: 200, interval: 0.075, penetration: 4, reload: 5 },
+  mk48: { name: 'FN Mk 48', barrel: 19.75, caliber: '7.62 NATO', magazine: 100, interval: 0.085, penetration: 5.5, reload: 5.5 },
+  m240l: { name: 'M240L', barrel: 20.9, caliber: '7.62 NATO', magazine: 100, interval: 0.09, penetration: 5.5, reload: 6 },
+  m250: { name: 'SIG M250', barrel: 17.5, caliber: '6.8x51 Common', magazine: 100, interval: 0.09, penetration: 6.5, reload: 5 },
+  mmg338: { name: 'SIG MMG 338', barrel: 24, caliber: '.338 NM', magazine: 100, interval: 0.1, penetration: 8, reload: 6.5 },
 };
 // Sniper rifles (owner, 2026-11-13). The M107A1 is semi-automatic; the rest are bolt actions.
 // The .50s knock chairs over at one hit (`push`) and break masonry walls (`breaksMasonry`,
 // owner 2026-11-13): see weapons.js.
 export const sniperModels = {
-  mrad338: { name: 'Barrett Mk22 MRAD', caliber: '.338 NM', magazine: 10, damage: 115, penetration: 8 },
-  mrad300: { name: 'Barrett Mk22 MRAD', caliber: '.300 NM', magazine: 10, interval: 1.05, damage: 108, penetration: 7.5 },
-  axsr: { name: 'Accuracy International AXSR', caliber: '.338 LM', magazine: 10, damage: 115, penetration: 8 },
-  tac50: { name: 'McMillan TAC-50', caliber: '.50 BMG', magazine: 5, interval: 1.4, reload: 2.6, damage: 160, penetration: 12, push: 'slug', breaksMasonry: true },
-  m107a1: { name: 'Barrett M107A1', caliber: '.50 BMG', magazine: 10, interval: 0.45, reload: 2.6, damage: 150, penetration: 11, push: 'slug', breaksMasonry: true },
+  mrad338: { name: 'Barrett Mk22 MRAD', barrel: 27, caliber: '.338 NM', magazine: 10, penetration: 8 },
+  mrad300: { name: 'Barrett Mk22 MRAD', barrel: 26, caliber: '.300 NM', magazine: 10, interval: 1.05, penetration: 7.5 },
+  axsr: { name: 'Accuracy International AXSR', barrel: 27, caliber: '.338 LM', magazine: 10, penetration: 8 },
+  tac50: { name: 'McMillan TAC-50', barrel: 29, caliber: '.50 BMG', magazine: 5, interval: 1.4, reload: 2.6, penetration: 12, push: 'slug', breaksMasonry: true },
+  m107a1: { name: 'Barrett M107A1', barrel: 20, caliber: '.50 BMG', magazine: 10, interval: 0.45, reload: 2.6, penetration: 11, push: 'slug', breaksMasonry: true },
 };
 for (const model of Object.values(pistolModels)) model.caliber ??= '9mm';
 pistolModels.mk23.caliber = '.45 ACP';
@@ -106,20 +107,25 @@ export function weaponSpec(key) {
   if (!key) return undefined;
   const [id, model] = key.split(':');
   if (!weapons[id]) return undefined;
-  if (!model || !modelSets[id]?.[model]) return weapons[id];
-  return specs[key] ??= { ...weapons[id], ...modelSets[id][model], model };
+  if (specs[key]) return specs[key];
+  // Damage comes from the cartridge and barrel; the hand-set numbers cover everything else.
+  const chosen = modelSets[id]?.[model], gun = { ...weapons[id], ...chosen, ...(chosen && { model }) }, shot = ballisticsFor(gun.caliber, gun.barrel);
+  if (!shot) return chosen ? specs[key] = gun : weapons[id];
+  return specs[key] = { ...gun, ...(shot && { damage: shot.damage, pierce: shot.pierce, handgun: shot.handgun, joules: shot.joules, subsonicPierce: shot.subsonicPierce, subsonic: { damage: shot.subsonicDamage, penetration: gun.subsonic?.penetration ?? 0.85 } }) };
 }
 // Whether a weapon fires suppressed: a fitted suppressor, or one built in.
 export const isSuppressed = (inventory, id) => !!(inventory?.weapons?.[id]?.suppressor || weaponSpec(weaponKey(inventory, id))?.integralSuppressor);
 // The weapon in hand, as its exact model; undefined for items and empty hands.
+// Everything a shot needs to know about one of the guns in an inventory.
+export const gunFor = (inventory, id) => ({ id, config: inventory.weapons[id], weapon: weaponSpec(weaponKey(inventory, id)), suppressed: isSuppressed(inventory, id) });
 export const equippedWeapon = state => weaponSpec(weaponKey(state.inventory, state.inventory.equipped));
 export const ammoTypes = {
   standard: { name: 'Standard', damage: 1, wall: 1, penetration: 1, description: 'Medium penetration; depends on firearm and remaining wall layers.' },
-  hollow: { name: 'Hollow-point', damage: 1.3, wall: 0.5, penetration: 0.2, description: 'More body damage; lowest penetration, but not guaranteed to stop.' },
-  solid: { name: 'Solid core', damage: 0.85, wall: 2, penetration: 4, description: 'Highest penetration through soft walls and guards; reduced body damage.' },
+  hollow: { name: 'Hollow-point', pierce: -1.2, blunt: 0.1, damage: 1.35, wall: 0.5, penetration: 0.2, description: 'More body damage; armor stops it more easily. Lowest penetration, but not guaranteed to stop.' },
+  solid: { name: 'Solid core', pierce: 1.2, damage: 0.85, wall: 2, penetration: 4, description: 'Highest penetration through soft walls and guards; reduced body damage.' },
   // Shotgun only: one heavy projectile in place of the buckshot spread (owner, 2026-11-12).
   // Damage and penetration multiply the shotgun's per-pellet numbers: 12 x 7 = 84 in one hit.
-  slug: { name: 'Slug', damage: 7, wall: 2.5, penetration: 3, pellets: 1, only: ['shotgun'], description: 'Shotgun only. One heavy slug instead of buckshot: no spread, hits hard and punches through walls and furniture.' },
+  slug: { name: 'Slug', pierce: 0.9, blunt: 0.45, damage: 7, wall: 2.5, penetration: 3, pellets: 1, only: ['shotgun'], description: 'Shotgun only. One heavy slug instead of buckshot: no spread, hits hard and punches through walls and furniture.' },
 };
 // The ammo a weapon can load: every general type, plus any made for it alone.
 export const ammoFor = id => Object.fromEntries(Object.entries(ammoTypes).filter(([, ammo]) => !ammo.only || ammo.only.includes(id)));
