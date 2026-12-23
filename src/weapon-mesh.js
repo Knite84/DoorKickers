@@ -1,7 +1,10 @@
 // Turns firearm parts (src/weapon-parts.js) into merged geometry: one per moving group, so a
 // whole gun with hands is a handful of draw calls. Colour and finish travel per vertex.
 import * as THREE from 'three';
+import { gloveTextures } from './glove-textures.js';
+import { gloveShape } from './glove-mesh.js';
 import { finishes } from './weapon-parts.js';
+import { panelKinds, gloveShader } from './glove-surface.js';
 
 const scratch = new THREE.Color();
 
@@ -66,21 +69,24 @@ function profileShape({ outline, holes, depth, axis, bevel, steps }, rough) {
 }
 
 // Rounded sections along a path, with domed ends. `square` above 2 flattens the sides.
-function sweepShape({ path, side, sides, square = 2, folds = 0, flat = false }, rough) {
+function sweepShape({ path, side, sides, panel, digit, square = 2, folds = 0, flat = false }, rough) {
   const count = rough ? 6 : sides, rings = [], tangent = new THREE.Vector3(), across = new THREE.Vector3(), thick = new THREE.Vector3();
   let points = path.map(s => new THREE.Vector3(...s.p)), radii = path.map(s => s.r), run = 0;
+  const spacing = panel === 'sleeve' ? 0.018 : 0.014;
   if (folds && !rough) {
     // Cloth needs more rings than the path has, to carry its creases.
     const p = [points[0]], r = [radii[0]];
-    for (let i = 1; i < points.length; i++) { const n = Math.max(1, Math.round(points[i].distanceTo(points[i - 1]) / 0.014)); for (let k = 1; k <= n; k++) { p.push(points[i - 1].clone().lerp(points[i], k / n)); r.push(radii[i].map((v, j) => radii[i - 1][j] + (v - radii[i - 1][j]) * k / n)); } }
+    for (let i = 1; i < points.length; i++) { const n = Math.max(1, Math.round(points[i].distanceTo(points[i - 1]) / spacing)); for (let k = 1; k <= n; k++) { p.push(points[i - 1].clone().lerp(points[i], k / n)); r.push(radii[i].map((v, j) => radii[i - 1][j] + (v - radii[i - 1][j]) * k / n)); } }
     points = p; radii = r;
   }
-  const ring = (centre, a, b, crease = 0) => {
+  const distances = [];
+  const ring = (centre, a, b, crease = 0, offset = 0) => {
+    distances.push(run + offset);
     const out = [], e = 2 / square;
     for (let k = 0; k < count; k++) {
       const t = k / count * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
       // Two sets of slanting creases that fade in and out around the arm.
-      const grow = crease && crease * (Math.sin(run * 190 + Math.sin(t + 0.6) * 2.2) * (0.55 + 0.45 * Math.sin(2 * t + run * 23)) + 0.5 * Math.sin(run * 105 - 2 * t));
+      const grow = crease && crease * (Math.sin(run * (panel ? 121 : 190) + Math.sin(t + 0.6) * 2.2) * (0.55 + 0.45 * Math.sin(2 * t + run * 23)) + 0.5 * Math.sin(run * 105 - 2 * t));
       out.push(centre.clone().addScaledVector(across, Math.sign(c) * Math.abs(c) ** e * (a + grow)).addScaledVector(thick, Math.sign(s) * Math.abs(s) ** e * (b + grow)));
     }
     rings.push(out);
@@ -90,14 +96,35 @@ function sweepShape({ path, side, sides, square = 2, folds = 0, flat = false }, 
     across.set(...side).addScaledVector(tangent, -tangent.dot(across)).normalize(); thick.crossVectors(tangent, across);
     if (i) run += p.distanceTo(points[i - 1]);
     const [a, b] = radii[i], dome = Math.min(a, b);
-    if (i === 0 && !flat) for (const t of rough ? [0.7] : [0.2, 0.62]) ring(p.clone().addScaledVector(tangent, -dome * Math.sqrt(1 - t * t)), a * t, b * t);
+    const cap = (scale, sign) => {
+      const offset = sign * dome * Math.sqrt(1 - scale * scale);
+      ring(p.clone().addScaledVector(tangent, offset), a * scale, b * scale, 0, offset);
+    };
+    if (i === 0 && !flat) for (const t of rough || panel === 'finger' ? [0.7] : [0.2, 0.62]) cap(t, -1);
     ring(p, a, b, folds);
-    if (i === points.length - 1 && !flat) for (const t of rough ? [0.7] : [0.62, 0.2]) ring(p.clone().addScaledVector(tangent, dome * Math.sqrt(1 - t * t)), a * t, b * t);
+    if (i === points.length - 1 && !flat) for (const t of rough ? [0.7] : panel ? [0.81, 0.38] : [0.62, 0.2]) cap(t, 1);
   });
-  const positions = [], face = (a, b, c) => positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < count; k++) { const n = (k + 1) % count, [a, b] = [rings[i], rings[i + 1]]; face(a[k], a[n], b[n]); face(a[k], b[n], b[k]); }
-  for (let k = 1; k < count - 1; k++) { face(rings[0][0], rings[0][k + 1], rings[0][k]); const end = rings.at(-1); face(end[0], end[k], end[k + 1]); }
-  return { positions, edges: new Array(positions.length / 9).fill(0), smooth: flat ? 0.3 : -0.2 };
+  // Carry continuous coordinates around each panel, duplicating the seam at
+  // one full turn. Length is normalised on the glove and in mm on the sleeve.
+  const positions = [], tailoring = [], end = rings.length - 1;
+  const kind = panelKinds[panel];
+  const vertex = (i, k) => {
+    const v = rings[i][k % count];
+    positions.push(v.x, v.y, v.z);
+    if (!kind) return;
+    const length = distances[i] - distances[0];
+    const y = panel === 'sleeve' ? length * 1000 : length / (distances[end] - distances[0]);
+    tailoring.push(k / count, y, kind, digit ?? 0);
+  };
+  for (let i = 0; i < end; i++) for (let k = 0; k < count; k++) {
+    vertex(i, k); vertex(i, k + 1); vertex(i + 1, k + 1);
+    vertex(i, k); vertex(i + 1, k + 1); vertex(i + 1, k);
+  }
+  for (let k = 1; k < count - 1; k++) {
+    vertex(0, 0); vertex(0, k + 1); vertex(0, k);
+    vertex(end, 0); vertex(end, k); vertex(end, k + 1);
+  }
+  return { positions, tailoring, edges: new Array(positions.length / 9).fill(0), smooth: flat ? 0.3 : -0.2 };
 }
 
 function faceNormal(p, i) {
@@ -133,17 +160,40 @@ const shapeOf = (part, rough) => {
 
 // Joins parts into one geometry in the weapon's frame. `rough` leaves out bevels and small
 // facets, for guns seen in other people's hands. `paint: false` leaves out colour and finish.
-export function buildParts(parts, { rough = false, paint = true } = {}) {
-  const positions = [], normals = [], colors = [], finish = [];
+export function buildParts(parts, { rough = false, paint = true, skin = false } = {}) {
+  const positions = [], normals = [], colors = [], finish = [], tailoring = [];
+  const indices = [], weights = [];
+  const joined = new Set();
+  // Preview meshes can contain both hands. Only sew complete groups, so
+  // isolated part measurements still work for individual finger guides.
+  if (!rough) for (const p of parts) {
+    if (p.panel !== 'palm' || p.digits.length !== 5 || !p.digits.every(d => parts.includes(d))) continue;
+    joined.add(p);
+    for (const digit of p.digits) joined.add(digit);
+  }
   const euler = new THREE.Euler(), matrix = new THREE.Matrix4(), v = new THREE.Vector3();
   for (const part of parts) {
-    const shape = shapeOf(part, rough), normal = crease(shape.positions, shape.smooth ?? 0.8);
+    if (joined.has(part) && part.panel !== 'palm') continue;
+    const shape = joined.has(part) ? gloveShape(part) : shapeOf(part, rough);
+    const normal = shape.normals ?? crease(shape.positions, shape.smooth ?? 0.8);
     matrix.makeRotationFromEuler(euler.set(...(part.rotation ?? [0, 0, 0]))).setPosition(...part.position);
     for (let i = 0; i < shape.positions.length; i += 3) {
       v.set(shape.positions[i], shape.positions[i + 1], shape.positions[i + 2]).applyMatrix4(matrix); positions.push(v.x, v.y, v.z);
       v.set(normal[i], normal[i + 1], normal[i + 2]).transformDirection(matrix); normals.push(v.x, v.y, v.z);
     }
+    if (skin) {
+      if (shape.indices) {
+        indices.push(...shape.indices); weights.push(...shape.weights);
+      } else {
+        // Non-deforming pieces in a merged draw stay on the wrist.
+        for (let i = 0; i < shape.positions.length; i += 3) {
+          indices.push(0, 0, 0, 0); weights.push(1, 0, 0, 0);
+        }
+      }
+    }
     if (!paint) continue;
+    if (shape.tailoring?.length) tailoring.push(...shape.tailoring);
+    else for (let i = 0; i < shape.positions.length; i += 3) tailoring.push(0, 0, 0, 0);
     const [rough0, metal] = finishes[part.finish] ?? finishes.metal, { r, g, b } = scratch.set(part.color);
     // Worn edges: handling polishes the chamfers of hard parts a little lighter.
     const worn = metal > 0 ? 1.9 : 1.35, add = metal > 0 ? 0.012 : 0.004;
@@ -156,6 +206,11 @@ export function buildParts(parts, { rough = false, paint = true } = {}) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   if (paint) { geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); geometry.setAttribute('finish', new THREE.Float32BufferAttribute(finish, 2)); }
+  if (paint) geometry.setAttribute('tailoring', new THREE.Float32BufferAttribute(tailoring, 4));
+  if (skin) {
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(indices, 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
+  }
   return geometry;
 }
 
@@ -166,22 +221,33 @@ export function createWeaponMaterial(prepare = material => material) {
   const previous = material.onBeforeCompile, previousKey = material.customProgramCacheKey?.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     previous?.call(material, shader, renderer);
-    shader.vertexShader = 'attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish; vGrain = position;');
+    const maps = gloveTextures();
+    shader.uniforms.gloveCloth = { value: maps.cloth };
+    shader.uniforms.gloveLeather = { value: maps.leather };
+    shader.vertexShader = 'attribute vec4 tailoring; varying vec4 vPanel; attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish; vGrain = position; vPanel = tailoring;');
     // A little grain, so large plain areas do not look like plastic: coarse on cloth, faint on the rest.
-    shader.fragmentShader = `varying vec2 vFinish; varying vec3 vGrain;
+    shader.fragmentShader = `varying vec4 vPanel; varying vec2 vFinish; varying vec3 vGrain;
       float grainHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float grainNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(grainHash(i), grainHash(i + vec3(1, 0, 0)), f.x), mix(grainHash(i + vec3(0, 1, 0)), grainHash(i + vec3(1, 1, 0)), f.x), f.y),
           mix(mix(grainHash(i + vec3(0, 0, 1)), grainHash(i + vec3(1, 0, 1)), f.x), mix(grainHash(i + vec3(0, 1, 1)), grainHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-      ` + shader.fragmentShader
+      ${gloveShader}` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
+        float gloveRough = 1.0, gloveHeight = 0.0;
         { float cloth = step(0.84, vFinish.x) * step(vFinish.y, 0.01);
           float grain = grainNoise(vGrain * 420.0 + 40.0) * 0.6 + grainNoise(vGrain * 95.0 + 9.0) * 0.4 - 0.5;
-          diffuseColor.rgb *= 1.0 + grain * mix(0.16, 0.42, cloth); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vFinish.x;')
+          if (vPanel.z > 0.5) diffuseColor.rgb *= gloveSurface(vPanel, grain, gloveRough, gloveHeight);
+          else diffuseColor.rgb *= 1.0 + grain * mix(0.16, 0.42, cloth); }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPanel.z > 0.5 ? gloveRough : vFinish.x;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (vPanel.z > 0.5) {
+          normal = gloveNormal(-vViewPosition, normal, gloveHeight);
+          // Preserve the relief in rooms where the light field is scalar.
+          diffuseColor.rgb *= 0.76 + 0.44 * dot(normal, vec3(-0.32, 0.88, 0.34));
+        }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vFinish.y;')
       // Indoors, metal keeps more of its reflections than polymer (src/scene-lighting.js).
-      .replace('mix(1.0,indoorSpecular,indoor)', 'mix(1.0,mix(0.12,0.6,vFinish.y),indoor)');
+      .replace('mix(1.0,indoorSpecular,indoor)', 'mix(1.0,vPanel.z > 0.5 ? 0.36 : mix(0.12,0.6,vFinish.y),indoor)');
   };
   material.customProgramCacheKey = () => `${previousKey ? previousKey() : ''}-weapon`;
   return material;

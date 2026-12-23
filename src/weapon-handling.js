@@ -295,7 +295,7 @@ export function cycleProgress(state, id) {
 export const ejectsBetween = (before, after) => after !== null && after >= cycleEject && (before === null || before < cycleEject);
 
 // Camera-space pose of the held firearm. Returns
-// { position, rotation, aim, parts: { magazine, support, bolt, pump, shell } }
+// { position, rotation, aim, parts: { magazine, support, release, bolt, pump, shell } }
 // where each part entry is an offset [x, y, z] in the model's frame
 // (`magazine.visible` false while it is off screen, `shell` null when none).
 export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover = false, strike = 0 } = {}) {
@@ -316,7 +316,10 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
   // Melee strike swings the weapon across.
   position[0] += strike * 0.12; rotation[2] -= strike * 0.55;
 
-  const parts = { magazine: { offset: [0, 0, 0], visible: true }, support: [0, 0, 0], bolt: [0, 0, 0], pump: [0, 0, 0], shell: null };
+  const parts = { magazine: { offset: [0, 0, 0], visible: true }, support: [0, 0, 0], release: 0, bolt: [0, 0, 0], pump: [0, 0, 0], shell: null };
+  const sinceShot = h.time - h.lastShot;
+  parts.trigger = h.lastWeapon && baseWeapon(h.lastWeapon) === baseWeapon(id)
+    ? 1 - ease((sinceShot - 0.095) / 0.14) : 0;
   const weapon = weaponSpec(id), now = state.elapsed ?? 0;
   if (weapon && state.inventory.equipped === baseWeapon(id) && state.reloadUntil > now) {
     const r = clamp(1 - (state.reloadUntil - now) / weapon.reload, 0, 1);
@@ -335,17 +338,23 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
       const reach = window4(r, 0.05, 0.18, 0.76, 0.88);
       // The free hand goes to the magazine, takes it away and brings the new one up.
       const carry = model?.carry ?? [0, 0, 0.04];
-      parts.support = [carry[0] * reach, (carry[1] + dy) * reach, carry[2] * reach];
+      // Clear the fore-end before sliding back. Close around the magazine
+      // while it moves, then open again on the way back to the fore-end.
+      const clear = 4 * reach * (1 - reach);
+      parts.release = 0.63 * clear;
+      parts.support = [carry[0] * reach - 0.045 * clear, (carry[1] + dy) * reach - 0.055 * clear, carry[2] * reach];
     } else if (spec?.reload === 'shells') {
       rotation[2] -= 0.5 * tilt; rotation[0] += 0.1 * tilt;
       // One shell per missing round, pushed up into the loading port.
       const count = clamp(weapon.magazine - (state.ammo ?? 0), 1, weapon.magazine);
-      if (r >= 0.15 && r < 0.85) {
-        const q = (r - 0.15) / 0.7 * count, f = q - Math.floor(q);
-        const lift = f < 0.6 ? -0.12 + 0.12 * ease(f / 0.6) : 0;
-        parts.shell = f < 0.6 ? [0, lift - 0.02, -0.12] : null;
-        parts.support = [0, f < 0.6 ? lift : -0.12 * ease((f - 0.6) / 0.4), 0.32];
-      }
+      const reach = window4(r, 0.03, 0.15, 0.80, 0.88);
+      const q = clamp((r - 0.15) / 0.65, 0, 1) * count, f = q - Math.floor(q);
+      const lift = f < 0.6 ? -0.12 + 0.12 * ease(f / 0.6) : -0.12 * ease((f - 0.6) / 0.4);
+      // The pump grip is centred at z = -300 mm. Bring its palm under the
+      // port (-53 mm) and cradle the shell for the whole upward stroke.
+      if (r >= 0.15 && r < 0.80 && f < 0.6) parts.shell = [0, lift - 0.016, -0.053];
+      parts.support = [0, (lift - 0.012) * reach, 0.247 * reach];
+      parts.release = reach * (0.18 + 0.38 * window4(f, 0.48, 0.65, 0.72, 0.96));
       if (r >= 0.88) { const pump = window4(r, 0.88, 0.93, 0.94, 0.99) * 0.08; parts.pump = [0, 0, pump]; parts.support = [0, 0, pump]; }
     } else if (spec?.reload === 'box') {
       position[1] -= 0.25 * tilt; rotation[0] -= 0.4 * tilt;

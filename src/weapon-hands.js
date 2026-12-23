@@ -1,9 +1,12 @@
 // Gloved hands for the first-person firearms, as parts (src/weapon-parts.js). Each finger is
 // bent joint by joint until it lies against the thing held, so the hands wrap whatever grip,
 // fore-end or magazine well they are given. Millimetres throughout, y from the bore line.
-import { limb, tint } from './weapon-parts.js';
+import { BORE, curve, limb, tint } from './weapon-parts.js';
 
-export const gloveColors = { glove: tint(0x5b5a50, 'glove'), pad: tint(0x36393a, 'rubber'), strap: tint(0x34362f, 'fabric'), cuff: tint(0x525a47, 'fabric'), sleeve: tint(0x656d56, 'fabric') };
+export const gloveColors = {
+  glove: tint(0x716957, 'glove'), strap: tint(0x41413a, 'fabric'),
+  cuff: tint(0x535743, 'fabric'), sleeve: tint(0x62684f, 'fabric'),
+};
 
 const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
 const unit = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
@@ -30,6 +33,25 @@ export function wrapFinger(start, bones, radius, section, limits = [1.2, 1.75, 1
   return joints;
 }
 
+const metres = ([x, y, z]) => [x / 1000, BORE + y / 1000, z / 1000];
+
+// Round a bend inside the available bone length. On the little finger the old
+// fixed offsets overlapped, making the mesh turn back on itself.
+function fingerLine(path, r) {
+  const line = [[path[0], r * 1.13, r * 1.22]];
+  for (let k = 1; k < path.length - 1; k++) {
+    const p = path[k], before = add(path[k - 1], p, -1), after = add(path[k + 1], p, -1);
+    const a = add(p, unit(before), Math.min(13, Math.hypot(...before) * 0.46));
+    const b = add(p, unit(after), Math.min(13, Math.hypot(...after) * 0.46));
+    const bend = t => p.map((v, j) => a[j] * (1 - t) ** 2 + 2 * v * t * (1 - t) + b[j] * t * t);
+    const width = r * (k === 1 ? 1 : 0.92);
+    line.push([a, width * 0.95, width], [bend(0.34), width * 1.04, width * 1.08],
+      [bend(0.66), width * 1.04, width * 1.06], [b, width * 0.94, width * 0.96]);
+  }
+  line.push([path.at(-1), r * 0.89, r * 0.81]);
+  return line;
+}
+
 // One hand. The section held lies across `along` (the direction from little finger to index):
 // `out` points to the side the knuckles are on and `round` the way the fingers set off, with
 // half sizes section = [out, round, corner radius]. `at` is the point on the axis level with
@@ -51,15 +73,25 @@ export function hand({ at, along, out, round, section, sections, knuckle = 0, wr
     let path;
     if (i === 0 && index) path = [to([0, base, knuckle]), ...index];
     else path = wrapFinger([base - (i === 3 ? 1 : 0), knuckle - [1, 0, 2, 6][i]], [l1, l2, l3], r, sections?.[i] ?? section).map(([u, v]) => to([s, u, v]));
-    // Round the joints: each bend becomes two points either side of it.
-    const line = [[path[0], r * 1.12]];
-    for (let k = 1; k < path.length - 1; k++) { const back = unit(add(path[k - 1], path[k], -1)), on = unit(add(path[k + 1], path[k], -1)); line.push([add(path[k], back, 13), r * 0.96], [add(path[k], back, 4.5), r * 1.04], [add(path[k], on, 4.5), r * 1.02], [add(path[k], on, 12), r * 0.93]); }
-    line.push([path.at(-1), r * 0.86]);
-    parts.push(put(line, c.glove, { side: S, sides: 8 }));
-    // Knuckle guard, and a pad on the back of the first bone.
-    const away = add(path[0], U, r * 0.55), ahead = unit(add(path[1], path[0], -1));
-    parts.push(put([[add(away, ahead, -7), r * 0.8, r * 0.62], [add(away, ahead, 7), r * 0.8, r * 0.62]], c.pad, { side: S, sides: 6 }));
-    if (!(i === 0 && index)) { const m = add(add(path[0], add(path[1], path[0], -1), 0.62), U, r * 0.42); parts.push(put([[add(m, ahead, -6), r * 0.72, r * 0.6], [add(m, ahead, 6), r * 0.72, r * 0.6]], c.pad, { side: S, sides: 6 })); }
+    const indexed = i === 0 && !!index;
+    // Some straight trigger-finger guides only specify two landmarks. Split
+    // their second segment so the distal joint can still flex independently.
+    if (path.length === 3) path.splice(2, 0, add(path[1], add(path[2], path[1], -1), 0.55));
+    const finger = put(fingerLine(path, r), c.glove, {
+      panel: 'finger', digit: i, side: S, sides: 12, square: 2.23,
+      joints: path.map(metres), indexed,
+    });
+    // Target directions, not positions. The rig rotates the phalanges
+    // without changing their lengths. The little finger stays more curled.
+    finger.directions = [0, 1, 2].map(j => {
+      if (indexed) {
+        const forward = unit(add(path[j + 1], path[j], -1));
+        return unit(add(add(forward, S, [-0.23, -0.24, 0.04][j]), U, [0.04, -0.35, -1.65][j]));
+      }
+      const curl = 0.13 * (j + 1) + 0.07 * i;
+      return unit(add(add(V.map(v => v * Math.cos(curl)), U, -Math.sin(curl)), S, (1.4 - i) * 0.105));
+    });
+    parts.push(finger);
   });
   // Back of the hand and palm, from the knuckles to the wrist.
   // It leaves the knuckles straight back, then turns to the wrist; a hand that lies along the thing
@@ -67,17 +99,36 @@ export function hand({ at, along, out, round, section, sections, knuckle = 0, wr
   const mid = -grip * 1.45, W = to(wrist), K = to([mid, base + 1, knuckle - 6]), behind = add(W, K, -1).reduce((sum, v, i) => sum - v * V[i], 0);
   const bow = behind > 30 ? add(add(K, V, -34), U, 4) : add(add(K, add(W, K, -1), 0.5), U, 5);
   const q = t => K.map((v, i) => v * (1 - t) ** 2 + 2 * bow[i] * t * (1 - t) + W[i] * t * t);
-  parts.push(put([[q(0), 40, 11], [q(0.2), 41.5, 14], [q(0.45), 41, 17], [q(0.7), 37, 19], [q(0.88), 32, 20], [q(1), 29, 20]], c.glove, { side: S, sides: 14, square: 2.6 }));
-  // Thumb, with the muscle at its root buried in the palm.
-  const t = thumb.map(to), widths = [17, 14.5, 12, 11.2, 9.4];
-  parts.push(put(t.map((p, i) => [p, widths[Math.min(i + widths.length - t.length, widths.length - 1)]]), c.glove, { side: S, sides: 10 }));
+  const palm = put([[q(0), 41, 12], [q(0.2), 42, 15], [q(0.45), 41, 18], [q(0.7), 37, 20], [q(0.88), 32, 21], [q(1), 29, 20]], c.glove, { panel: 'palm', side: S, sides: 14, square: 2.45, out: U, round: V });
+  parts.push(palm);
+  // The thumb flares into the heel of the palm. A second sample between
+  // joints softens its outline where it crosses the handle.
+  const widths = [18, 16.5, 12.9, 11.4, 9.6].slice(-thumb.length);
+  const thumbLine = amount => thumb.map(([s, u, v], i) => {
+    const spread = amount * (i / (thumb.length - 1)) ** 1.5;
+    const centre = to([s + spread * 36, u - spread * 6, v - spread * 20]);
+    // Bury the root towards the wrist so the thumb flows into the palm.
+    const p = i === 0 ? add(centre, add(W, centre, -1), 0.35) : centre;
+    return [...p, widths[i], widths[i] * 0.94];
+  });
+  const closed = thumbLine(0), spread = thumbLine(1);
+  const landmarks = [0, closed.length - 3, closed.length - 2, closed.length - 1];
+  const thumbPart = limb(curve(closed, 2), c.glove, {
+    ...o, panel: 'thumb', digit: 4, side: S, sides: 16, square: 2.22,
+    joints: landmarks.map(i => metres(closed[i])),
+    directions: landmarks.slice(1).map((i, j) => unit(add(spread[i].slice(0, 3), spread[landmarks[j]], -1))),
+  });
+  parts.push(thumbPart);
+  // Keep the guides individually measurable. The renderer sews a complete
+  // set together into one continuous surface, including the thumb socket.
+  palm.digits = [...parts.filter(p => p.panel === 'finger'), thumbPart];
   // Wrist strap, cuff and sleeve, widening towards the elbow.
   const E = unit(elbow), arm = d => add(W, E, d), half = unit(add(E, unit(add(W, K, -1)))), wide = S;
-  parts.push(put([[add(W, half, -8), 29.5, 21], [add(W, half, 4), 30, 22]], c.glove, { side: wide, sides: 14, square: 2.4 }));
-  parts.push(put([[add(W, half, 1), 32, 24], [add(W, half, 8), 32.5, 25], [arm(24), 32, 27.5], [arm(44), 32, 29]], c.strap, { side: wide, sides: 14, square: 2.3, flat: true }));
-  parts.push(put([[arm(38), 35, 32], [arm(42), 38.5, 35.5], [arm(58), 39.5, 36.5], [arm(62), 37, 34]], c.cuff, { side: wide, sides: 14, square: 2.1, flat: true }));
-  const sleeve = [[56, 36, 33.5], [80, 39, 37], [120, 41, 39], [170, 43, 41.5], [230, 47, 45.5], [330, 52, 50], ...(reach > 330 ? [[reach, 54, 52]] : [])];
-  parts.push(put(sleeve.map(([d, a, b]) => [arm(d), a, b]), c.sleeve, { side: wide, sides: 14, square: 2.1, folds: 2.4 }));
+  parts.push(put([[add(W, half, -8), 27, 18], [add(W, half, 8), 29, 21]], c.glove, { panel: 'wrist', side: wide, sides: 14, square: 2.4, flat: true }));
+  parts.push(put([[add(W, half, 0), 31, 23], [add(W, half, 3), 33, 25], [arm(12), 32, 25], [arm(32), 33, 28], [arm(44), 32, 29]], c.strap, { panel: 'strap', side: wide, sides: 18, square: 2.3, flat: true }));
+  parts.push(put([[arm(37), 34, 31], [arm(40), 38, 35], [arm(44), 38, 35], [arm(59), 39, 36], [arm(63), 37, 34]], c.cuff, { panel: 'cuff', side: wide, sides: 18, square: 2.1, flat: true }));
+  const sleeve = [[56, 34, 31], [80, 39, 37], [120, 41, 39], [170, 43, 41.5], [230, 47, 45.5], [330, 52, 50], ...(reach > 330 ? [[reach, 54, 52]] : [])];
+  parts.push(put(sleeve.map(([d, a, b]) => [arm(d), a, b]), c.sleeve, { panel: 'sleeve', side: wide, sides: 16, square: 2.1, folds: 3.2, flat: true }));
   return parts;
 }
 

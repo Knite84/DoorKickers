@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { modelFor, suppressorFor } from './weapon-models.js';
 import { rod, tint, BORE } from './weapon-parts.js';
 import { buildParts, createWeaponMaterial } from './weapon-mesh.js';
+import { heldMesh, poseGrip } from './hand-rig.js';
 import { handlingFor } from './weapon-handling.js';
 
 // First-person items are drawn in front of everything else, so a barrel never
@@ -65,7 +66,7 @@ export function createWeaponView({ decorate, parent }) {
     const lists = {};
     for (const part of model.parts) (lists[part.role === 'suppressor' ? 'suppressor' : part.moves ?? 'still'] ??= []).push(part);
     for (const [name, parts] of Object.entries(lists)) {
-      const mesh = entry.meshes[name] = new THREE.Mesh(buildParts(parts), material);
+      const mesh = entry.meshes[name] = heldMesh(parts, material);
       if (name === 'rotor') { mesh.geometry.translate(0, -BORE, 0); mesh.position.y = BORE; }
       mesh.name = `${key}-${name}`; entry.group.add(mesh);
     }
@@ -95,6 +96,8 @@ export function createWeaponView({ decorate, parent }) {
       const { magazine, support, bolt, pump, shell } = pose.parts, { meshes } = shown;
       if (meshes.suppressor) meshes.suppressor.visible = fitted;
       if (meshes.magazine) { meshes.magazine.position.set(...magazine.offset); meshes.magazine.visible = magazine.visible; }
+      poseGrip(meshes.support, pose.parts.release);
+      poseGrip(meshes.still, 0, pose.parts.trigger);
       meshes.support?.position.set(...support); meshes.bolt?.position.set(...bolt); meshes.pump?.position.set(...pump);
       if (meshes.rotor) meshes.rotor.rotation.z += spin;
       if (shown.shell) { shown.shell.visible = !!shell; if (shell) shown.shell.position.set(...shell); }

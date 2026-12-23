@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BORE } from './weapon-parts.js';
 import { buildParts, createWeaponMaterial } from './weapon-mesh.js';
+import { heldMesh, poseGrip } from './hand-rig.js';
 import { toolModels, heldParts, worldParts } from './tool-models.js';
 import { thrown } from './equipment.js';
 
@@ -16,7 +17,10 @@ export function createToolView({ material, parent }) {
     if (built.has(id)) return built.get(id);
     const lists = {}, entry = { group: new THREE.Group(), meshes: {} };
     for (const part of heldParts(id)) (lists[(part.moves ?? part.role ?? 'item') + (part.arm ? '-arm' : '')] ??= []).push(part);
-    for (const [name, parts] of Object.entries(lists)) { const mesh = entry.meshes[name] = new THREE.Mesh(buildParts(parts), material); mesh.name = `${id}-${name}`; mesh.userData.wrist = parts[0].arm; entry.group.add(mesh); }
+    for (const [name, parts] of Object.entries(lists)) {
+      const mesh = entry.meshes[name] = heldMesh(parts, material);
+      mesh.name = `${id}-${name}`; mesh.userData.wrist = parts[0].arm; entry.group.add(mesh);
+    }
     entry.group.visible = false; group.add(entry.group); built.set(id, entry);
     return entry;
   }
@@ -31,6 +35,8 @@ export function createToolView({ material, parent }) {
       if (id !== shown) { if (shown) built.get(shown).group.visible = false; shown = id; build(id).group.visible = true; }
       group.position.set(...pose.position); group.rotation.set(...pose.rotation);
       const { meshes } = built.get(id); meshes.item.visible = pose.item;
+      poseGrip(meshes.hand, pose.release);
+      poseGrip(meshes.support, pose.release);
       // The forearm keeps to its own angle and stays joined at the wrist.
       turned.copy(group.quaternion).invert().multiply(forearm.setFromEuler(euler.set(...pose.arm)));
       for (const mesh of Object.values(meshes)) if (mesh.userData.wrist) { mesh.quaternion.copy(turned); wrist.set(...mesh.userData.wrist); mesh.position.copy(wrist).sub(bent.copy(wrist).applyQuaternion(turned)); }

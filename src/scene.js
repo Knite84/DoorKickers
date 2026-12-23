@@ -855,6 +855,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       const geometries = new Set(), sceneMaterials = new Set(Object.values(materials)), textures = new Set();
       scene.traverse(object => {
         if (object.isInstancedMesh || object.isBatchedMesh) object.dispose();
+        if (object.isSkinnedMesh) object.skeleton.dispose();
         if (object.geometry) geometries.add(object.geometry);
         if (object.material) for (const mat of Array.isArray(object.material) ? object.material : [object.material]) sceneMaterials.add(mat);
         object.shadow?.map?.dispose();

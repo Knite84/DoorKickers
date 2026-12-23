@@ -56,5 +56,8 @@ export function toolPose(h, state, rules, id, { time = h.time, bob = 0, cover = 
   const drop = drawDrop(state, rules);
   position[1] -= 0.34 * drop; rotation[0] -= 0.5 * drop; arm[0] -= 0.2 * drop;
   if (cover) { position[1] -= 0.07; rotation[0] -= 0.35; arm[0] -= 0.1; }
-  return { position, rotation, arm, item: !gone };
+  // The projectile has already left at t=0. Finish uncurling during follow-through
+  // and close below the frame before the next item becomes visible.
+  const release = gone ? (kind === 'throw' ? 1 : 0.66) * (0.45 + 0.55 * ease(t / 0.12)) * (1 - ease((t - 0.4) / 0.15)) : 0;
+  return { position, rotation, arm, item: !gone, release };
 }
