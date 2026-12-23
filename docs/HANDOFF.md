@@ -10,6 +10,12 @@ Updated 2026-12-22. This is the current state of the project for a fresh session
 
 ## Where things stand
 
+- **A second dressed house, New Haven, was added on 2026-12-22, awaiting owner check** (`src/maps/newhaven.js`, tests in `test/newhaven.test.js`).
+  - The owner asked for it from a builder's web page. The plan pictures are not in the repo and should not be added.
+  - Room positions follow the plan. Guessed: ceiling heights, roof, yard, colours and all furniture. Angled walls are squared off, because walls run along x or z only.
+  - It is a custom-mission building only; there is no designed mission there.
+  - `scripts/score/views-page.js` has 14 `newhaven-…` pictures after the Martelli ones.
+  - With it came three shared changes: guards path round low furniture on ground between floors, climbing out of a window can land on higher ground, and swapping to a building with more walls no longer freezes the game (this also hit Meridian Lodge).
 - **The loadout and menu screens were rebuilt on 2026-12-22, awaiting owner check** (improvement plan, effort 6, steps 2 to 5; the owner chose "workbench + armoury" from three sketches). The kit lies on a bench (`src/bench-layout.js`, `src/kit-view.js`), guns are compared in an armoury (`src/kit-stats.js`), mission settings are a screen of their own (`setup` in `src/screens.js`), and the other screens are paper on the same table (`src/screens.css`). The game's name (step 6) is still the owner's to choose.
 - **The in-mission HUD was rebuilt on 2026-12-22, awaiting owner check** (improvement plan, effort 6, step 1; the owner chose "quiet until it matters" with a kit strip on switching, from three sketches). What shows and for how long is `watchHud` in `src/hud-model.js`, with its times in `linger`; `src/hud.js` only draws. Holding ` shows everything. The page header is gone, so the mission fills the window.
 - **Polish steps 0.1 to 3.4 are built.** The [status table](POLISH_PLAN.md#status) gives each step's state and the checks still open. Steps marked ◐ are waiting on the owner. Don't treat them as finished, and don't redo them.

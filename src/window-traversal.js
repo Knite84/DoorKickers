@@ -50,12 +50,14 @@ export function climbWindow(state,map,index){
     for(const distance of [.65,.85,1.1,1.4,1.7]){
       const target=[...window.position];target[along]+=offset;target[axis]-=side*distance;
       if(target[0]<=map.bounds.minX+radius||target[0]>=map.bounds.maxX-radius||target[1]<=map.bounds.minZ+radius||target[1]>=map.bounds.maxZ-radius)continue;
-      if(!sweep(target,target,base,bodyHeight(state),solids))continue;
+      // Ground outside may stand a few steps above the floor, as it does around a walk-out basement.
+      const ground=Math.max(base,supportHeight(state,map,target,base+.43));
+      if(!sweep(target,target,ground,bodyHeight(state),solids))continue;
       for(const lift of [sill+.06,sill+height-vaultHeight-.06]){
         if(!sweep(source,target,base+lift,vaultHeight,solids))continue;
         // The sill is crossed at crouched vault height, but the landing must
         // clear the player's actual posture. Never ignore a wall along the way.
-        const support=supportHeight(state,map,target,base+.15),drop=base-support;
+        const support=ground>base?ground:supportHeight(state,map,target,base+.15),drop=base-support;
         state.player=target;state.playerY=drop<.25?support:base;state.velocityY=0;
         return drop>.6?'Climbed through the broken window. Lower ground beyond: you will drop; use the stairs to return to this floor.':'Climbed through the broken window.';
       }

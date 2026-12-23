@@ -58,6 +58,11 @@ export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ??
       if (top < base || bottom > (bases[level + 1] ?? base) + 1.8) continue;
       raster(level, [piece.center[0], piece.center[2]], [piece.size[0], piece.size[2]], radius, id => { if (onStair[id] && bottom < heights[id] + 1.8 && top > heights[id] + 0.12) blocked[id] = 1; });
     }
+    // Likewise low things on ground between two floors, such as boxes on a garage slab.
+    for (const prop of activeProps(state, map)) if (!(moved && moved.has(prop))) {
+      const bottom = elevation(prop), top = bottom + propHeight(prop);
+      if (bottom > base - 0.6 && bottom < (bases[level + 1] ?? base + 3.2)) raster(level, prop.position, prop.size, radius, id => { if (onStair[id] && bottom < heights[id] + 1.8 && top > heights[id] + 0.12) blocked[id] = 1; });
+    }
   });
   const graph = { signature, cell: CELL, x0, z0, width, depth, bases, plane, blocked, heights, onStair, point };
   cache.set(state, graph); return graph;

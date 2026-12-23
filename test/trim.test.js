@@ -69,7 +69,7 @@ test('rails and exterior faces get no baseboard, and other maps get no trim', ()
   const rails = new Set(martelli.walls.flatMap((w, i) => w.height === 1 ? [i] : []));
   assert.ok(rails.size > 0);
   for (const box of trim) if (box.kind === 'baseboard') assert.ok(!rails.has(pieces[box.piece].wall));
-  for (const [id, map] of Object.entries(maps)) if (map !== martelli) assert.deepEqual(trimFor(map, buildWallPieces(map)), [], id);
+  for (const [id, map] of Object.entries(maps)) if (!map.surfaces) assert.deepEqual(trimFor(map, buildWallPieces(map)), [], id);
 });
 
 test('plain passages are recorded apart from doors and get drywall returns, never casings', () => {
@@ -95,7 +95,7 @@ test('plain passages are recorded apart from doors and get drywall returns, neve
   // Without passages their wall ends count as free ends instead, so compare the rest of the trim.
   const rest = boxes => boxes.filter(box => !box.freeEnd).length;
   assert.equal(rest(trim) - rest(without), returns.length, 'passages add returns and nothing else');
-  for (const map of Object.values(maps)) if (map !== martelli) assert.equal(trimFor(map, buildWallPieces(map)).filter(box => box.kind === 'return').length, 0);
+  for (const map of Object.values(maps)) if (!map.surfaces) assert.equal(trimFor(map, buildWallPieces(map)).filter(box => box.kind === 'return').length, 0);
 });
 
 test('interior wall ends that stop in open space get drywall returns; ends at walls, doors, windows and passages do not', () => {

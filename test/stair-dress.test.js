@@ -38,7 +38,7 @@ test('the lower flight is carpeted tread by tread, and the upper flight is not',
 
 test('dressing is drawn-only: collision walls are unchanged and other maps get none', () => {
   assert.equal(martelli.walls.filter(w => w.height === 1).length, 6);
-  for (const [id, map] of Object.entries(maps)) if (map !== martelli) assert.deepEqual(stairDressFor(map, buildWallPieces(map)), [], id);
+  for (const [id, map] of Object.entries(maps)) if (!map.surfaces) assert.deepEqual(stairDressFor(map, buildWallPieces(map)), [], id);
 });
 
 test('fireplaces keep their collision height and gain mantel, hearth and firebox detail', () => {

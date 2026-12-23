@@ -9,12 +9,14 @@ const point = (x, z) => [(x - 600) * 0.02, (z - 500) * 0.02];
 const kindAt = (x, z, level) => surfaceAt(martelli, ...point(x, z), level)?.kind;
 
 test('only maps that declare finishes get them, and every finish is a known kind on a real floor', () => {
-  for (const [id, map] of Object.entries(maps)) if (map !== martelli) assert.equal(map.surfaces, undefined, `${id} would change look`);
-  const floors = martelli.levels.map(l => l.elevation);
-  for (const s of martelli.surfaces) {
+  assert.deepEqual(Object.keys(maps).filter(id => maps[id].surfaces), ['martelli', 'newhaven'], 'the others keep their plain look');
+  for (const map of [martelli, maps.newhaven]) {
+  const floors = map.levels.map(l => l.elevation);
+  for (const s of map.surfaces) {
     assert.ok(surfaceKinds.includes(s.kind) && s.kind !== 'none', s.kind);
     assert.ok(floors.includes(s.elevation), `${s.kind} at elevation ${s.elevation}`);
     assert.ok(s.rect[0] < s.rect[2] && s.rect[1] < s.rect[3], `${s.kind} rect is inverted`);
+  }
   }
 });
 

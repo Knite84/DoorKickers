@@ -454,13 +454,15 @@ async function deploy({ again = false } = {}) {
       scene.setLook({ sensitivity: playerSettings.sensitivity, invertY: playerSettings.invertY });
       updateMapLabels();
     }
-    progress.stage(1); await nextFrame();
+    // No pause between a new building and its mission: a frame drawn in between would show the
+    // last mission's walls in the new scene, and stop the game if the new building has more of them.
     held.clear(); state = createMission(map, setup, loadout); resetStats();
     timelineHolder.current = createTimeline(); run = startRun(state, map, routeFor(map));
     giveRoute(state, routeFor(map, 'mate')); if (state.mate && !state.mate.points.length) orderMate(state, 'follow'); mateRun = state.mate ? startRun(state, map, state.mate.points, 'mate') : null; mateSaid = null; renderHints();
     mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
     $('#map-banner').hidden = true;
     $('.viewport').classList.remove('map-open');
+    progress.stage(1); await nextFrame();
     progress.stage(2);
     for (const start = performance.now(); scene.capturingLight() && performance.now() - start < 4000;) await nextFrame();
     progress.finish(); await new Promise(resolve => setTimeout(resolve, 250));

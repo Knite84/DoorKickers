@@ -224,3 +224,5 @@ Tests of the simulation never load `src/scene.js`. A missing import there passed
 An arm that is one solid piece with the tool in its hand swings its sleeve across the view when the tool tips. Bend it at the wrist, and look at the middle of a movement, not only at rest.
 
 A dialog's `cancel` event cannot always be refused: Chrome closes it anyway when nobody has clicked or typed since the last one, and no code of ours runs. Handle Escape on `keydown`, and tidy up on the dialog's `close` event, which always comes.
+
+Swap a scene and its mission together, with no pause between them. Deploying used to wait a frame after building the new house, and that frame drew the old mission's walls in it. It only failed when the new house had more wall pieces, so Martelli never showed it and Meridian Lodge froze.

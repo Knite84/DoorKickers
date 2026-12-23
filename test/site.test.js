@@ -79,7 +79,7 @@ test('retaining walls hold the higher grade and site geometry faces outward', ()
 });
 
 test('maps without site dressing get none', () => {
-  for (const [id, map] of Object.entries(maps)) if (map !== martelli) assert.deepEqual(siteFor(map), [], id);
+  for (const [id, map] of Object.entries(maps)) if (!map.surfaces) assert.deepEqual(siteFor(map), [], id);
 });
 
 // --- 4.3 leftovers: fence, shrubs, curbs and open-tread deck stairs (all drawn only)
@@ -105,7 +105,7 @@ test('fence, shrubs and curbs are drawn only: no collision, no wall pieces', () 
   const plain = { ...martelli, fences: [], shrubs: [], curbs: [] };
   assert.equal(buildWallPieces(martelli).length, buildWallPieces(plain).length);
   assert.ok(martelli.shrubs.length > 10 && martelli.shrubs.every(shrub => shrub.radius > 0));
-  for (const map of Object.values(maps)) if (map !== martelli) assert.deepEqual(fenceFor(map), []);
+  for (const map of Object.values(maps)) if (!map.surfaces) assert.deepEqual(fenceFor(map), []);
 });
 
 test('the deck stairs draw open treads over unchanged solid steps', () => {

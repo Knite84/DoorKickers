@@ -95,6 +95,7 @@ Four authored maps are registered in `src/maps/index.js`:
 - **The long house:** three successive interior partitions with a side inspection corridor for penetration comparisons.
 - **Meridian Lodge:** two stories, twelve rooms plus hallways, a west stairwell, windows, locked entries and an upstairs archive.
 - **Martelli House:** a two-storey lake house traced from local floorplans. It has furnished rooms, a roof, sloped side yards, a deck with stairs, and a lower-level archive. Authoring notes: [docs/MARTELLI_REFERENCE.md](docs/MARTELLI_REFERENCE.md).
+- **New Haven:** a ranch house over a walk-out basement, drawn from a builder's published plan (`src/maps/newhaven.js`; one plan unit is 2.6 cm). It has finishes, trim and a dressed site like Martelli. Yard levels are 0.54 m steps, so the navigation grid can climb them.
 
 Map/gameplay positions use `[x, z]` in metres. Three-dimensional positions use `[x, y, z]`, with Y up. Player height is stored separately in `playerY`; map doors, props, rooms, objectives and guards can have an `elevation`. Lodge stories are at 0 and 3.2 m.
 
