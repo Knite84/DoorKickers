@@ -4,7 +4,7 @@ import { ballisticsFor } from './ballistics.js';
 // Deliberately abstract game balance, not physical weapon specifications.
 export const weapons = {
   rifle: { name: 'Assault rifle', penetration: 4, magazine: 30, reload: 1.4, interval: 0.11, damage: 50, pellets: 1, spread: 0, automatic: true, length: 0.48, color: 0x354438 },
-  pistol: { name: 'Pistol', penetration: 2, magazine: 12, reload: 1, interval: 0.25, damage: 35, pellets: 1, spread: 0, automatic: false, length: 0.22, color: 0x56605b },
+  pistol: { name: 'Pistol', penetration: 2, magazine: 12, reload: 1, interval: 0.08, damage: 35, pellets: 1, spread: 0, automatic: false, length: 0.22, color: 0x56605b },
   shotgun: { name: 'Shotgun', penetration: 1.3, magazine: 6, reload: 2, interval: 0.8, damage: 12, pellets: 8, spread: 0.055, automatic: false, length: 0.65, color: 0x8b6746 },
   sniper: { name: 'Sniper rifle', penetration: 6, magazine: 5, reload: 2.2, interval: 1.1, damage: 100, pellets: 1, spread: 0, automatic: false, length: 0.8, color: 0x52614a, scope: [2, 8], push: 'sniper' },
   // Added with the owner's lists (2026-11-13). `scope` is the magnification range the mouse
@@ -22,17 +22,19 @@ export const categoryOf = id => weapons[id]?.category ?? id;
 // Each overrides the generic pistol's balance above; magazines are the real standard
 // capacities. Handling (draw, climb, kick) is in src/weapon-handling.js `pistolHandling`
 // and the shapes in src/weapon-models.js. Sizes in comments are published specs.
+// `interval` is short enough that a pistol fires about as fast as you can click (owner,
+// 2026-12-23): the slide sets the limit, and the climb is what fast shooting costs you.
 export const pistolModels = {
   // 185 mm long, 102 mm barrel. Compact: quick to draw, a little snappier.
-  glock19: { name: 'Glock 19', barrel: 4.02, magazine: 15, interval: 0.22, reload: 0.95 },
+  glock19: { name: 'Glock 19', barrel: 4.02, magazine: 15, interval: 0.08, reload: 0.95 },
   // 202 mm, 114 mm barrel. Full size: two more rounds, a touch steadier.
-  glock17: { name: 'Glock 17', barrel: 4.49, magazine: 17, interval: 0.23, reload: 1 },
+  glock17: { name: 'Glock 17', barrel: 4.49, magazine: 17, interval: 0.08, reload: 1 },
   // 203 mm, 119 mm barrel. Full size, heavier slide, manual safety.
-  m17: { name: 'SIG M17', barrel: 4.7, magazine: 17, interval: 0.24, reload: 1.05 },
+  m17: { name: 'SIG M17', barrel: 4.7, magazine: 17, interval: 0.085, reload: 1.05 },
   // 2011 double-stack: about 216 mm, 112 mm bull barrel. Light single-action trigger, heavy steel frame.
-  staccato: { name: 'Staccato 2011', barrel: 4.4, magazine: 17, interval: 0.18, reload: 1 },
+  staccato: { name: 'Staccato 2011', barrel: 4.4, magazine: 17, interval: 0.07, reload: 1 },
   // 245 mm, 149 mm barrel, .45 ACP. Hits hardest and penetrates a little more; big, slow, 12 rounds.
-  mk23: { name: 'HK Mk 23', barrel: 5.87, magazine: 12, interval: 0.3, reload: 1.25, penetration: 2.3 },
+  mk23: { name: 'HK Mk 23', barrel: 5.87, magazine: 12, interval: 0.1, reload: 1.25, penetration: 2.3 },
 };
 export const defaultPistol = 'glock19';
 // The owner's rifles (2026-11-13). Calibre sets the ballistics: `subsonic` is what subsonic

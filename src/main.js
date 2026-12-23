@@ -21,7 +21,7 @@ import { createMotion, resetMotion, shapeInput, observeMotion } from './player-m
 import { weapons, items, ammoTypes, weaponKey, equippedWeapon, weaponSpec, defaultLoadout, validateLoadout, equip, toggleHolster, restockEquipment, slotOrder, cycleEquipped, equipSlot as equipKitSlot, equipmentCycle, assignSlot } from './kit.js';
 import { useEquipment, detonateCharges, weaponStrike } from './equipment.js';
 import { createKitMenu } from './menus.js';
-import { bindCombatMouse } from './combat-input.js';
+import { bindCombatMouse, clickWaits } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
 import { cutPower } from './lighting.js';
 import { exposureRange, graphicsPresets, loadGraphics, saveGraphics } from './graphics.js';
@@ -237,6 +237,7 @@ function renderHints() {
 }
 renderHints(); applySettings();
 let view = 'first', mapOpen = false, mapWasActive = false, firing = false, captureFailed = false, hitUntil = 0, menuVisible = false, aimed = false, scopeZoom = 4;
+let waitingClick = null;   // the gun a click is waiting for (clickWaits in combat-input.js)
 const canvas = $('#world');
 function releaseMouse() {
   firing = false;
@@ -263,7 +264,8 @@ bindCombatMouse(canvas, window, {
     if (state.status !== 'active' || mapOpen || menuVisible) return;
     audio.unlock(); canvas.focus();
     if (view === 'first' && document.pointerLockElement !== canvas && !captureFailed) captureMouse();
-    firing = true; shoot();
+    firing = true;
+    if (clickWaits(state, equippedWeapon(state))) waitingClick = state.inventory.equipped; else shoot();
   },
   primaryUp: () => { firing = false; },
   secondaryDown: () => { if (document.pointerLockElement === canvas) toggleAim(); },
@@ -691,6 +693,8 @@ function frame(now) {
     feelView = feel.view;
     if (state.status === 'active') for (const step of feel.events) { state.events.push(step); }
     if (firing && weapons[state.inventory.equipped]?.automatic) shoot(now);
+    if (waitingClick && (state.status !== 'active' || waitingClick !== state.inventory.equipped)) waitingClick = null;
+    if (waitingClick && state.elapsed >= state.nextShot) { waitingClick = null; shoot(now); }
   }
   const part = clock.part, bob = feelBefore && feelView ? Object.fromEntries(Object.keys(feelView).map(key => [key, feelBefore[key] + (feelView[key] - feelBefore[key]) * part])) : feelView;
   // Sound (src/audio.js, src/sound-plan.js): the player's ears follow the camera, the room sets the echo.

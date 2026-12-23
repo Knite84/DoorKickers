@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bindCombatMouse } from '../src/combat-input.js';
+import { bindCombatMouse, clickWaits, earlyClick } from '../src/combat-input.js';
 import { createMission } from '../src/simulation.js';
 import { courtyard } from '../src/maps/courtyard.js';
 import { defaults } from '../src/rules.js';
-import { equip, equippedWeapon } from '../src/kit.js';
+import { equip, equippedWeapon, pistolModels, weaponSpec } from '../src/kit.js';
 import { fireWeapon } from '../src/weapons.js';
 
 function mouse(target, type, button, buttons) {
@@ -46,4 +46,19 @@ test('mouse button 4 triggers melee independently of left and right buttons', ()
   bindCombatMouse(surface, releaseTarget, { primaryDown: () => shots++, primaryUp: () => {}, secondaryDown: () => {}, meleeDown: () => strikes++ });
   mouse(surface, 'mousedown', 3, 8); mouse(surface, 'mousedown', 0, 9);
   assert.equal(strikes, 1); assert.equal(shots, 1);
+});
+
+test('a pistol keeps up with fast clicking', () => {
+  for (const id of Object.keys(pistolModels)) assert.ok(weaponSpec(`pistol:${id}`).interval <= 0.1, `${id} allows ten shots a second`);
+});
+
+test('a click just before the gun is ready waits; one far too early, or with an automatic, does not', () => {
+  const state = { status: 'active', elapsed: 10, nextShot: 10.05, reloadUntil: 0 }, pistol = weaponSpec('pistol:glock19');
+  assert.equal(clickWaits(state, pistol), true);
+  assert.equal(clickWaits({ ...state, nextShot: 10 }, pistol), false, 'ready: it simply fires');
+  assert.equal(clickWaits({ ...state, nextShot: 10 + earlyClick + 0.01 }, weaponSpec('dmr:qfix86')), false);
+  assert.equal(clickWaits(state, weaponSpec('smg:mp5')), false);
+  assert.equal(clickWaits({ ...state, reloadUntil: 11 }, pistol), false);
+  assert.equal(clickWaits({ ...state, status: 'paused' }, pistol), false);
+  assert.equal(clickWaits(state, undefined), false);
 });

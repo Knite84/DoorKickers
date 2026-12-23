@@ -232,3 +232,5 @@ A pure tone above a few hundred hertz sounds like a machine, however short, and 
 Turning one direction onto another with `setFromUnitVectors` leaves the roll to chance, so a gun aimed the opposite way can come out upside down. Build the rotation from forward, up and side.
 
 Measure shots at the pose people really shoot at. The gun figures were tested on a guard with arms at their sides, so they were right on paper, but in play over a third of upper-chest shots at a guard aiming a pistol met a forearm first and stopped counting there.
+
+A wait between shots that ignores early clicks makes fast clicking slower than steady clicking: at six clicks a second, a 0.22 s wait threw away every other one. Remember a click that comes just before the gun is ready.
