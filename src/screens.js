@@ -28,7 +28,7 @@ const floorOf = (map, place) => Math.max(0, (map.levels ?? [{ elevation: 0 }]).f
 const missionRows = (state, timeline, results) => results?.rows ?? recordResult({}, {}, missionResult(state, timeline)).rows.map(row => ({ ...row, improved: false }));
 
 export function createScreens(root, callbacks) {
-  let current = null, floor = 0;
+  let current = null, covers = false, floor = 0;
   const routeMemory = { player: {}, mate: {} };   // what was chosen and cleared in the route editor
   let drawing = 'player';   // whose route the briefing edits
   function mount(name, html, { light = false } = {}) {
@@ -36,7 +36,7 @@ export function createScreens(root, callbacks) {
     const screen = document.createElement('div');
     screen.className = `screen${light ? ' is-light' : ''}`; screen.dataset.screen = name;
     screen.innerHTML = html;
-    root.append(screen); current = name;
+    root.append(screen); current = name; covers = !light;
     for (const button of screen.querySelectorAll('[data-action]')) button.addEventListener('click', () => callbacks[button.dataset.action]?.());
     (screen.querySelector('[data-autofocus]') ?? screen.querySelector('button'))?.focus();
     return screen;
@@ -44,7 +44,8 @@ export function createScreens(root, callbacks) {
 
   const api = {
     current: () => current,
-    hide() { root.replaceChildren(); current = null; },
+    covers: () => covers,   // whether the open screen hides the building behind it
+    hide() { root.replaceChildren(); current = null; covers = false; },
 
     menu(note = '') {
       mount('menu', `<div class="title-card"><p class="title-mark">A stealth sandbox</p><h1 class="title-line">Untitled</h1>

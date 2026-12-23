@@ -234,3 +234,5 @@ Turning one direction onto another with `setFromUnitVectors` leaves the roll to 
 Measure shots at the pose people really shoot at. The gun figures were tested on a guard with arms at their sides, so they were right on paper, but in play over a third of upper-chest shots at a guard aiming a pistol met a forearm first and stopped counting there.
 
 A wait between shots that ignores early clicks makes fast clicking slower than steady clicking: at six clicks a second, a 0.22 s wait threw away every other one. Remember a click that comes just before the gun is ready.
+
+Work given a fixed slice of each frame takes longest on the machines that can least afford it: relighting got 3 ms a frame and never finished at two frames a second. Give it to a worker. And log what is drawn while loading: the slowest part was a last picture of the building being left.

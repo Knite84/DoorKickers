@@ -77,7 +77,7 @@ The build currently produces a JavaScript chunk above Vite's size-warning thresh
 | `src/surface-plan.js`, `src/surface-materials.js`, `src/surface-textures.js` | Room floor finishes and wall paint as data, applied as world-space textures |
 | `src/trim.js`, `src/stair-dress.js`, `src/door-visual.js` | Baseboards and casings, stair railings and carpet, panelled doors (all drawn only) |
 | `src/roof.js`, `src/site.js` and their `*-mesh.js` files | Drawn-only roof, lawn slopes, retaining walls, porch screens and trees |
-| `src/scene-lighting.js`, `src/scene-sky.js`, `src/scene-shadows.js`, `src/scene-post.js`, `src/contact-shading.js`, `src/light-rebake.js`, `src/graphics.js` | Light field and material patch, sky, sun shadows, post-processing, baked contact shading, rebakes after damage, quality presets |
+| `src/scene-lighting.js`, `src/scene-sky.js`, `src/scene-shadows.js`, `src/scene-post.js`, `src/contact-shading.js`, `src/light-rebake.js`, `src/light-field.js`, `src/light-worker.js`, `src/scene-batches.js`, `src/graphics.js` | Light field and material patch, sky, sun shadows, post-processing, baked contact shading, rebakes after damage, quality presets |
 | `src/guard-traits.js`, `src/guard-posts.js`, `src/guard-wounds.js`, `src/guard-weapon.js`, `src/guard-radio.js` | Guard variety systems; see `docs/HANDOFF.md` |
 | `src/settings.js`, `src/settings-menu.js`, `src/screens.js`, `src/debrief.js`, `src/plan-view.js`, `src/ui.css` | Settings and key bindings, menu screens, debrief timeline, briefing floor plan |
 | `src/weapon-models.js` | First-person firearm models as data |

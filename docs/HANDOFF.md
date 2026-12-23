@@ -13,7 +13,7 @@ Updated 2026-12-23. The current state of the project for a fresh session. Keep i
 - Everything built so far is on `main`, pushed, and live at https://knite84.github.io/DoorKickers/. Pushing `main` runs the tests and publishes the site. Changes made on or after 2026-12-23 may not be committed: run `git status` and `git log -3` first.
 - Five buildings (courtyard, partitions, Meridian Lodge, Martelli House, New Haven) and three designed missions, all at Martelli (`src/missions.js`).
 - **Every numbered polish step except phase 8 is built (◐), and almost nothing has been checked by the owner.** Don't redo built steps, and don't treat them as finished.
-- Newest work, all awaiting the owner's check: pistols that fire as fast as you click (2026-12-23; an early click also waits for any one-shot-per-click gun, `clickWaits` in `src/combat-input.js`), choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
+- Newest work, all awaiting the owner's check: speed-ups that leave the look alone (2026-12-23, effort 8), pistols that fire as fast as you click (2026-12-23; an early click also waits for any one-shot-per-click gun, `clickWaits` in `src/combat-input.js`), choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
 
 ## Good next work
 
@@ -21,7 +21,7 @@ Ask the owner which. Suggested order:
 
 1. **The owner plays, and we fix what they notice.** The backlog of unchecked steps is the biggest risk; see "Waiting on the owner".
 2. **Effort 7, guard behaviour.** Not started: guard bullets still stop at drywall while the player's do not, and pass through an open door's leaf, which stops or slows the player's; guards don't work together. Their guns are a first step: pistols and submachine guns only, as the owner asked. It makes the game harder, so check win rates with `npm run score` after each step.
-3. **Effort 8, frame time.** Not started as an effort.
+3. **Effort 8, frame time.** The part that leaves the look alone is built. Next: a Low setting that is really low (offered 2026-12-23, and the owner said not now; show pictures first), and sharpness that adjusts itself. The owner means to keep adding detail to people, guns and rooms: join pieces that share a material, and time each addition.
 4. **Smaller pieces:** a designed mission at New Haven; variety among the suited guards, who share one face (effort 10); accuracy that depends on the player and limited spare magazines (effort 4, steps 5 and 6); splitting `scene.js` and `main.js` (effort 13); mantling over low cover (needs a proposal first).
 5. **Known faults:** soft dark smudges on a few doors at New Haven, and 108 pitch-black light samples in windowless closets at Martelli. Both come from light samples that fall inside or behind walls. `npm run map-check -- martelli` lists 11 hints, among them that nobody can walk into LOWER BATH; not looked into, and the owner has deferred layout changes there.
 
@@ -41,7 +41,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 - **Play and judge:** how bodies fall, armored guards at a distance, the HUD staying quiet, the kit bench and armoury, New Haven's layout against the plan, difficulty (rule `closeNotice` is the first slider to try), arrests, the three missions, the teammate, weapon climb and draw times, impact effects, furniture damage, which way doors swing, movement feel, how the guards' submachine guns feel to face, whether guards in plates should fall over rather than go to a knee when a heavy round is stopped, and whether long guns should also point straight ahead at rest (only the pistol was changed).
 - **Listen:** Claude has heard none of the sound. The owner heard birds and seventies casino beeps; casings, metal, glass, china and the radio were pure notes and are now short bursts of noise, and the birds and crickets are gone. The owner has since played it and says it feels and sounds better. Gun reports, footsteps, direction of guard gunfire, reloads, doors, explosions, radio, ambience balance, whether suppressed shots behind walls draw a sensible reaction.
 - **Look at Martelli against the real house:** window highlights, reflections, contact shading, light fittings, roof, level strips along the side walls, fence layout, where the sun comes from.
-- **Frame time** on their machine, Low to High at 1080p.
+- **Frame time** on their machine, Low to High at 1080p, and on any ordinary laptop: no weak machine has been tried.
 
 ## Traps in the code
 
@@ -53,6 +53,8 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 - **Guards fight a person, not "the player".** Go through `guard.foe` and `src/intruders.js`.
 - **Resting bodies sleep.** Anything new that moves one must call `disturb` (`src/npc-body.js`). Look at `scripts/fall-study.html?t=5` before and after.
 - **Swap a scene and its mission together,** with no wait in between (`deploy` in `src/main.js`).
+- **Doors, window frames, trees and loose lamps are drawn in batches** (`src/scene-batches.js`). A door's own mesh only says where it is; its colour and visibility go through `leafBatch.sync`.
+- **The light arrives a moment after a door moves,** from a worker (`src/light-worker.js`). What it needs from a map is listed in `lightMap` (`src/light-field.js`): add to that if the light reads something new.
 - **Tests never load `src/scene.js` or `src/main.js`.** All of them can pass while the game does not start. Run `npm run play-check`.
 - **Tests about bare guards** must set `armoredGuards: 0`; tests about a guard's pistol, `guardGuns: 'pistols'`.
 - **Every start goes building, mission, kit, start** (`src/flow-steps.js`): only the kit screen starts a mission, apart from "Try again" and "Play again", which replay the last one at once.
@@ -113,10 +115,9 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 
 - **Run `views` and `play-check` one at a time.** Together, one timed out and the other never ended.
 - In `views`, add cameras at the end and leave the existing ones alone. Unchanged Martelli pictures come out identical byte for byte, so `cmp` finds any change; `screen-loadout` and `newhaven-storage` can differ a little.
-- `npm run dev` starts the game (`.claude/launch.json` uses port 5173). To play a building: Start a mission → the building → Custom mission (buildings without designed missions go straight there). **M** opens the map, **F** switches floors, and holding **`** shows the whole HUD. "Live guard tracking" in Settings → Game shows the guards.
+- `npm run dev` starts the game (port 5173). To play a building: Start a mission → the building → Custom mission (buildings without designed missions go straight there). **M** opens the map, **F** switches floors, and holding **`** shows the whole HUD. "Live guard tracking" in Settings → Game shows the guards.
 - **Preview pages** (`/scripts/*.html` on the dev server): `interior-preview` (the real renderer from fixed places, with frame times), `furniture-preview`, `weapon-preview`, `tool-preview`, `npc-preview`, `guard-study`, `fall-study`, and others for cover, lighting and windows.
 - The desktop app's browser pane may slow a hidden page to about one frame a second, so don't time frames there. `scripts/score/chrome.mjs` drives a hidden Chrome with the graphics card, which can.
-- A leftover worktree, `.claude/worktrees/agent-a413f5f1c60856216`, holds an agent's working copy from the firearm rebuild, with uncommitted changes. That work is already on `main`. Never commit the folder; ask the owner before removing it.
 
 ## System notes
 

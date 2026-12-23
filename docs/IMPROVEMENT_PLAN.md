@@ -306,6 +306,33 @@ The evidence below describes the game before this change.
 
 **Done when:** High stays under 14 ms at 1080p, the slowest 5% of frames in a fight stay under 20 ms, and draw instructions are at least halved.
 
+**Measured again (2026-12-23), for weaker machines.** Hidden Chrome on the owner's computer (RTX 4070 SUPER), Martelli unless said. No weak machine was tested: the processor was slowed 4 to 6 times, and pixels were drawn by the processor to see which effects cost most. Step 1 above is done (effort 9). These are the figures from before the changes listed under **Built** below.
+- **Low is no faster than Medium** here: 11.0 against 10.7 ms of work a frame, 517 against 539 draw instructions. It only lowers the picture size and drops two effects.
+- **Relighting never rests.** Guards working doors changed the light 8 times in 15 s, and 73% of frames spent up to 3 ms on it. The slice is per frame, so slow machines take longest: at under 2 frames a second it had not finished after 30 s.
+- **Small separate objects.** Skipping about 200 plain boxes and cones (window frames, trees) took draw instructions from 576 to 373 and work from 4.5 to 3.3 ms. Joining them should come close.
+- **Sun shadows** are redrawn every frame: 375 of 576 draw instructions, about 1.5 of 4.5 ms.
+- With relighting moved away, those objects skipped and shadows every third frame, work fell by about a third at 6 times slower (about 15 to 10.6 ms, three rounds).
+- **Surface shading is most of the pixel cost:** a plain shader took a Low frame from 672 to 222 ms when the processor drew it. Drawing depth first did not help.
+- **The title and planning screens** cover the building, yet it is still drawn behind them as fast as the screen allows (160 a second here).
+- **Deploying to Martelli takes 4.6 to 5.8 s:** about 2.5 s is the first picture (mostly preparing shaders, 56 to 64 of them) and about 1.1 s is light, worked out twice.
+
+**Built (2026-12-23): the speed-ups that leave the look alone.**
+- **Light in the background:** `src/light-field.js` does the sums and `src/light-worker.js` runs them. The last 8 results are kept, since guards work the same few doors. Without a worker the page does it as before.
+- **Joined objects:** window frames, trees, loose lamps, doors and handles are drawn in batches (`src/scene-batches.js`).
+- **Menus:** nothing is drawn behind a screen that hides the building, and four pictures a second behind the title and pause screens, where it shows through.
+- **Loading:** shaders are prepared side by side (`scene.prepare`), and the building being left is no longer drawn again while the next one loads.
+- **Measured** on Low with the processor slowed 4 times, old and new in turn (a hidden Chrome from `scripts/score/chrome.mjs`, `Emulation.setCPUThrottlingRate`, and one full turn of the view over 240 frames; the script was not kept):
+
+| Building | Work a frame | Slowest 5% | Draw instructions | Time to start |
+|---|---|---|---|---|
+| Martelli | 18.7 → 14.2 ms | 28.2 → 21.5 ms | 516 → 324 | 7.0 → 2.7 s |
+| New Haven | 17.4 → 13.7 ms | 29.1 → 21.1 ms | 498 → 304 | 7.1 → 2.8 s |
+| Lodge | 9.3 → 8.1 ms | 13.0 → 10.8 ms | 315 → 121 | 1.4 → 1.6 s |
+
+- Memory in use rose by roughly 40 MB in the big houses; not looked into.
+- **Looks the same:** 53 comparison views and 18 more (doors, lamps, power cut, optics, overhead, tactical map) differ clearly in under 0.1% of their pixels.
+- **Still to do:** a Low setting that is really low (plainer surfaces, shadows less often; show the owner pictures first), sharpness that adjusts itself, and a try on a real weak machine.
+
 ## 9. Firearm models
 
 **Evidence:** 33 models use 1,078 boxes, 145 cylinders and no other shape. The six rifles have almost the same outline. In first person you mostly see the back of the stock and a flat green box for an arm ([screenshot](audit/first-person-weapon.jpg)).

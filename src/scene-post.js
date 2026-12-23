@@ -38,6 +38,8 @@ export function createScenePost(renderer, scene, camera) {
   resize(renderer.domElement.width, renderer.domElement.height);
   return {
     resize,
+    // What the scene itself is drawn into: its shaders are prepared for this, not for the screen.
+    get target() { return composer.readBuffer; },
     draw(dt, preset) {
       occlusion.enabled = Boolean(preset.occlusion);
       bloom.enabled = Boolean(preset.bloom);

@@ -448,7 +448,7 @@ let played = null;
 const setupRules = Object.keys(schema).filter(key => schema[key].setup);
 async function deploy({ again = false } = {}) {
   if (!scene || deploying) return;
-  deploying = true; kitMenu.close();
+  deploying = preparing = true; kitMenu.close();   // the building being left is not worth drawing again
   const progress = screens.loading(['Building the structure', 'Placing guards and gear', 'Capturing light']);
   try {
     await nextFrame(); await nextFrame();
@@ -467,7 +467,7 @@ async function deploy({ again = false } = {}) {
     mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
     $('#map-banner').hidden = true;
     $('.viewport').classList.remove('map-open');
-    progress.stage(1); await nextFrame();
+    progress.stage(1); await nextFrame(); await prepareScene();
     progress.stage(2);
     for (const start = performance.now(); scene.capturingLight() && performance.now() - start < 4000;) await nextFrame();
     progress.finish(); await new Promise(resolve => setTimeout(resolve, 250));
@@ -475,7 +475,7 @@ async function deploy({ again = false } = {}) {
     // The HUD opens with the goal; only say what it does not.
     message(map.mission ? '' : state.goals.includes('archive') ? map.description ?? '' : missionType({ objective: state.goals[0] }).brief, briefingSeconds);
     $('#world').focus();
-  } finally { deploying = false; }
+  } finally { deploying = preparing = false; }
 }
 // Drawn routes (src/route.js), one for each designed mission and each map, and the one being followed.
 const routes = loadRoutes();
@@ -667,6 +667,23 @@ screens.menu(webglFailed ? '3D rendering is unavailable. This prototype needs a 
 let previous = performance.now(), oldStatus = state.status;
 const clock = createClock();
 let shoveSaid = null, stepBefore = null, feelView = null, feelBefore = null;
+// The building is not drawn behind a screen that hides it, and only now and then behind the title
+// and pause screens, where it shows through but stands still.
+let preparing = false, lastDrawn = -Infinity;
+// Shaders are made ready first, side by side, so that the first picture does not freeze the page.
+// If the browser never says they are, the picture is drawn anyway.
+async function prepareScene() {
+  preparing = true;
+  try { await Promise.race([scene.prepare(state, rules, { exposure: graphics.exposure }), new Promise(resolve => setTimeout(resolve, 10000))]); }
+  catch (error) { console.error(error); }
+  finally { preparing = false; }
+}
+if (scene) prepareScene();
+function worthDrawing(now) {
+  if (preparing || kitMenu.isOpen()) return false;
+  if (screens.current() && screens.current() !== 'loading' && (screens.covers() || now - lastDrawn < 250)) return false;
+  lastDrawn = now; return true;
+}
 function frame(now) {
   const frameTime = now - previous;
   const dt = Math.min(frameTime / 1000, 0.05); previous = now;
@@ -725,7 +742,7 @@ function frame(now) {
   // Keep the zoom inside the scope in hand (a DMR's LPVO stops at 4x).
   const scopeRange = equippedWeapon(state)?.scope;
   if (scopeRange) scopeZoom = Math.max(scopeRange[0], Math.min(scopeRange[1], scopeZoom));
-  drawBetween(stepBefore, state, part, () => scene?.draw(state, rules, dt, { moving: feelState.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? bob : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun }));
+  if (worthDrawing(now)) drawBetween(stepBefore, state, part, () => scene?.draw(state, rules, dt, { moving: feelState.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? bob : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun }));
   // The scope overlay waits until the scope has come up to the eye (src/weapon-handling.js).
   const scoped = exposed && !menuVisible && !!scene?.scoped();
   captureStatus.hidden = !scene?.capturingLight();

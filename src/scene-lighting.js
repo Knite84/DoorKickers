@@ -1,38 +1,29 @@
 import * as THREE from 'three';
 import { createLightingModel, lightGeometryKey, lightingProfile, sunDirection, useBakedLightSamples } from './lighting.js';
 import { affectedLightColumns, captureLightState } from './light-rebake.js';
+import { bakeLight, lightGrid, lightMap } from './light-field.js';
 import { bakeContactField, contactGrid, CONTACT_RANGE } from './contact-shading.js';
 import { damageCount } from './spatial.js';
 import { activeProps } from './world.js';
 
+// The worker that bakes light in the background; null where there is none (Node, old browsers).
+function startWorker(map) {
+  if (typeof Worker === 'undefined') return null;
+  try {
+    const worker = new Worker(new URL('./light-worker.js', import.meta.url), { type: 'module' });
+    worker.postMessage({ map: lightMap(map) });
+    return worker;
+  } catch { return null; }
+}
+const keptFields = 8;   // finished fields to remember: guards open and close the same few doors
+
 export function createSceneLighting(map, pieces = []) {
-  const model=createLightingModel(map),cell=.65;
-  const width=Math.ceil((map.bounds.maxX-map.bounds.minX)/cell),depth=Math.ceil((map.bounds.maxZ-map.bounds.minZ)/cell);
-  const levels=map.levels??[{elevation:0}];
-  const heights = map.fixtures ? [0.2, 1.2, 2.2] : [1.2];
-  const layers = levels.length * heights.length;
-  const data=new Uint8Array(width*depth*layers*4);
-  function* bakeField(target, state, columns) {
-    let at = 0;
-    for (const level of levels) for (const height of heights) {
-      for (let z = 0; z < depth; z++) for (let x = 0; x < width; x++) {
-        if (columns && !columns[z*width+x]) {
-          at += 4;
-          continue;
-        }
-        const sample = model.sample([map.bounds.minX+(x+.5)*cell,map.bounds.minZ+(z+.5)*cell],
-          level.elevation, state?.destroyedLights, height, map.fixtures ? state : { timeOfDay: state?.timeOfDay });
-        target[at++]=Math.round(sample.daylight*255);
-        target[at++]=sample.solar*255;
-        target[at++]=Math.round(sample.electric*255);
-        target[at++]=sample.interior?255:0;
-        yield;
-      }
-    }
-  }
-  const bakeStart = performance.now();
-  for (const _ of bakeField(data)) { /* Initial field before the scene draws. */ }
-  if (map.fixtures) console.info(`Captured room light in ${(performance.now() - bakeStart).toFixed(0)} ms`);
+  const model=createLightingModel(map);
+  const grid = lightGrid(map), { cell, width, depth, levels, heights, layers } = grid;
+  const data = new Uint8Array(grid.bytes);
+  let worker = startWorker(map);
+  // Without a worker the page fills the first field itself, before the scene draws.
+  if (!worker) for (const _ of bakeLight(map, model, grid, data)) { /* All at once. */ }
   const texture=new THREE.DataTexture(data,width,depth*layers,THREE.RGBAFormat);texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
   const uniforms={
     lightField:{value:texture},lightBounds:{value:new THREE.Vector4(map.bounds.minX,map.bounds.minZ,width*cell,depth*cell)},
@@ -74,6 +65,9 @@ export function createSceneLighting(map, pieces = []) {
         vec4 lightWorld=vec4(transformed,1.0);
         #ifdef USE_INSTANCING
           lightWorld=instanceMatrix*lightWorld;
+        #endif
+        #ifdef USE_BATCHING
+          lightWorld=batchingMatrix*lightWorld;
         #endif
         vLightWorld=(modelMatrix*lightWorld).xyz;
         #include <project_vertex>`);
@@ -138,10 +132,40 @@ export function createSceneLighting(map, pieces = []) {
     material.customProgramCacheKey=()=>`architectural-light-${heat}${outdoor?'-outdoor':''}`;
     return material;
   }
-  let lightKey='day:intact';
+  let lightKey = worker ? null : 'day:intact';
   const pendingData = new Uint8Array(data.length);
-  let pending;
-  let published;
+  let pending;      // the bake under way
+  let published;    // what the picture shows now
+  let sentPieces = null, kept = { state: null, fields: new Map() };
+  function publish({ key, state, time, snapshot }, field) {
+    data.set(field); texture.needsUpdate = true;
+    lightKey = key; published = { state, time, snapshot }; pending = undefined;
+    if (kept.state !== state) kept = { state, fields: new Map() };
+    kept.fields.delete(key); kept.fields.set(key, field === pendingData ? field.slice() : field);
+    if (kept.fields.size > keptFields) kept.fields.delete(kept.fields.keys().next().value);
+  }
+  if (worker) {
+    worker.onmessage = ({ data: { id, field } }) => { if (pending?.id === id) publish(pending, field); };
+    // If it cannot run, the page does the work from here on.
+    worker.onerror = event => { event.preventDefault?.(); worker = null; pending = undefined; };
+  }
+  let bakes = 0;
+  function startBake(key, state, time) {
+    const snapshot = captureLightState(state);
+    const columns = map.fixtures && published?.state === state && published.time === time
+      ? affectedLightColumns(map, model.fixtures, state, published.snapshot, snapshot, { width, depth, cell }) : undefined;
+    pending = { id: ++bakes, key, state, time, snapshot };
+    if (!worker) {
+      if (columns) pendingData.set(data);
+      pending.bake = bakeLight(map, model, grid, pendingData, state, columns);
+      return;
+    }
+    if (sentPieces !== state.wallPieces) {
+      sentPieces = state.wallPieces;
+      worker.postMessage({ pieces: (sentPieces ?? []).map(({ center, size, floor }) => ({ center, size, floor })) });
+    }
+    worker.postMessage({ bake: { id: pending.id, removed: Uint8Array.from(snapshot.pieces), doors: snapshot.doors, fixtures: snapshot.fixtures, timeOfDay: state.timeOfDay, field: columns && data.slice(), columns } });
+  }
   function sampleField([worldX, worldY, worldZ]) {
     const clamp = THREE.MathUtils.clamp;
     const x = clamp((worldX-map.bounds.minX)/cell-.5, 0, width-1);
@@ -172,24 +196,19 @@ export function createSceneLighting(map, pieces = []) {
     const time = state.timeOfDay ?? rules.timeOfDay ?? 'day';
     const profile = lightingProfile(time);
     const nextKey = map.fixtures ? `${time}:${lightGeometryKey(state)}:${fixtures}` : `${time}:${fixtures}`;
-    if (nextKey === lightKey) pending = undefined;
-    else {
-      if (pending?.key !== nextKey || pending.state !== state) {
-        const snapshot = map.fixtures ? captureLightState(state) : undefined;
-        const columns = snapshot && published?.state === state && published.time === time
-          ? affectedLightColumns(map, model.fixtures, state, published.snapshot, snapshot, { width, depth, cell })
-          : undefined;
-        if (columns) pendingData.set(data);
-        pending = { key: nextKey, state, snapshot, bake: bakeField(pendingData, state, columns) };
-      }
+    // The worker always finishes what it began, so doors that keep moving never leave the light
+    // waiting; the page's own slower bake starts again instead.
+    if (pending && (pending.state !== state || !worker && pending.key !== nextKey)) pending = undefined;
+    if (nextKey !== lightKey && !pending) {
+      const known = kept.state === state && kept.fields.get(nextKey);
+      if (known) publish({ key: nextKey, state, time, snapshot: captureLightState(state) }, known);
+      else startBake(nextKey, state, time);
+    }
+    if (pending?.bake) {
       const deadline = performance.now() + 3;
       do {
         if (!pending.bake.next().done) continue;
-        data.set(pendingData);
-        texture.needsUpdate = true;
-        lightKey = nextKey;
-        published = { state, time, snapshot: pending.snapshot };
-        pending = undefined;
+        publish(pending, pendingData);
         break;
       } while (performance.now() < deadline);
     }
@@ -203,7 +222,7 @@ export function createSceneLighting(map, pieces = []) {
   }
   return {
     decorate, update, fixtures: model.fixtures, sunDirection,
-    capturing: () => Boolean(map.fixtures && pending && published?.state !== pending.state),
+    capturing: () => Boolean(pending && (lightKey === null || map.fixtures && published?.state !== pending.state)),
     setContactStrength: strength => { uniforms.contactStrength.value = strength; },
     // Up to four lights: [{ position: [x, y, z], color: [r, g, b], strength, radius }]. Extra ones are dropped.
     setDynamicLights: lights => {
@@ -214,6 +233,6 @@ export function createSceneLighting(map, pieces = []) {
         uniforms.dynamicColor.value[i].set(light.color[0] * light.strength, light.color[1] * light.strength, light.color[2] * light.strength);
       }
     },
-    dispose: () => { texture.dispose(); contactTexture.dispose(); },
+    dispose: () => { worker?.terminate(); texture.dispose(); contactTexture.dispose(); },
   };
 }

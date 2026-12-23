@@ -33,6 +33,7 @@ import { createSceneEffects } from './scene-effects.js';
 import { doorFrame, chooseSwing, garageSide, swingAngle } from './door-swing.js';
 import { flipDrift } from './furniture.js';
 import { shoving } from './shove.js';
+import { createBoxBatch, createShapeBatch } from './scene-batches.js';
 import { createRoofMesh } from './roof-mesh.js';
 import { createSiteMesh } from './site-mesh.js';
 import { createRouteVisual } from './route-visual.js';
@@ -94,6 +95,12 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     scene.add(mesh);
     return mesh;
   }
+  // Batches have materials of their own: one shared with single objects makes the renderer
+  // look its shader up again at every change from one kind to the other.
+  function boxBatch(items, color, options) {
+    const batch = createBoxBatch(items, lighting.decorate(new THREE.MeshStandardMaterial({ color, roughness: 0.85 })), options);
+    scene.add(batch.mesh); return batch;
+  }
   const surfaceShading = map.surfaces ? createSurfaceShading(map) : null;
   const ground = box([0, -0.4, 0], [map.bounds.maxX - map.bounds.minX + 4, 0.7, map.bounds.maxZ - map.bounds.minZ + 4], 0x46564a);
   if (surfaceShading) ground.material = surfaceShading.grass(lighting.decorate(new THREE.MeshStandardMaterial()));
@@ -101,9 +108,9 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   if (!map.scenery) {
     box([0, -0.03, -4], [20, 0.12, 10], 0x898975);
     box([0, -0.02, 5], [20, 0.12, 6], 0x6b7567);
-    for (let x = -9; x < 10; x += 2) {
-      for (let z = 2; z < 8; z += 2) box([x, 0.05, z + 0.9], [1.94, 0.03, 1.94], 0x748070);
-    }
+    const slabs = [];
+    for (let x = -9; x < 10; x += 2) for (let z = 2; z < 8; z += 2) slabs.push({ position: [x, 0.05, z + 0.9], size: [1.94, 0.03, 1.94] });
+    boxBatch(slabs, 0x748070);
   }
   // Thousands of damageable pieces share a handful of draw calls.
   const hiddenRails = railWalls(map); // drawn as railings instead (src/stair-dress.js)
@@ -151,29 +158,37 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     mesh.material = windowGlass; mesh.castShadow = false;
     return mesh;
   });
-  const windowFrames = (map.windows ?? []).map(window => {
+  const windowFrames = (map.windows ?? []).flatMap(window => {
     const horizontal = window.size[0] > window.size[1], center = windowCenter(window), size = windowSize(window), frames = [];
     for (const side of [-1, 1]) {
       const upright = [...center]; upright[horizontal ? 0 : 2] += side * (horizontal ? size[0] : size[2]) / 2;
-      frames.push(box(upright, [0.09, size[1] + 0.12, 0.09], 0x5d6a66));
+      frames.push({ window, position: upright, size: [0.09, size[1] + 0.12, 0.09] });
       const rail = [...center]; rail[1] += side * size[1] / 2;
-      frames.push(box(rail, horizontal ? [size[0], 0.09, 0.12] : [0.12, 0.09, size[2]], 0x5d6a66));
+      frames.push({ window, position: rail, size: horizontal ? [size[0], 0.09, 0.12] : [0.12, 0.09, size[2]] });
     }
     return frames;
   });
+  const frameBatch = windowFrames.length ? boxBatch(windowFrames, 0x5d6a66) : null;
   const furnitureMaterial = createFurnitureMaterials(lighting.decorate);
   const doorColor = new THREE.Color(map.surfaces ? 0xf1eee5 : 0x92784e);
   const damagedDoorColor = new THREE.Color(0x3f2d20);
+  // The batch colours each leaf, so its material is white.
+  const leafMaterial = lighting.decorate(surfaceShading ? furnitureMaterial(doorColor.getHex(), 'paintedCabinet').clone() : new THREE.MeshStandardMaterial({ roughness: 0.85 }));
+  leafMaterial.color.setHex(0xffffff);
+  const leverMaterial = surfaceShading && lighting.decorate(furnitureMaterial(0x694834, 'brushedMetal').clone());
   const doors = map.doors.map(d => {
     if (surfaceShading) {
-      const paint = lighting.decorate(furnitureMaterial(doorColor.getHex(), 'paintedCabinet').clone());
-      const mesh = createPaneledDoor(d, paint, furnitureMaterial(0x694834, 'brushedMetal'));
+      const mesh = createPaneledDoor(d, leafMaterial, leverMaterial);
       scene.add(mesh);
       return mesh;
     }
     const mesh = box(doorCenter(d), doorSize(d), 0x92784e);
-    mesh.material = lighting.decorate(mesh.material.clone()); return mesh;
+    mesh.material = leafMaterial; return mesh;
   });
+  const levers = doors.map(door => door.getObjectByName('lever')), hasLever = levers.filter(Boolean);
+  const leafBatch = doors.length ? createShapeBatch(doors, leafMaterial) : null, leverBatch = hasLever.length ? createShapeBatch(hasLever, leverMaterial) : null;
+  for (const batch of [leafBatch, leverBatch]) if (batch) scene.add(batch.mesh);
+  const leafColor = new THREE.Color();
   const doorCracks = map.doors.map(d => {
     const horizontal = d.size[0] > d.size[1], half = (horizontal ? d.size[1] : d.size[0]) / 2 + 0.003;
     const points = [];
@@ -427,19 +442,24 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     scene.add(sprite); return sprite;
   }
   const labels = map.rooms.map(r => label(r.name, r.center[0], r.center[1], elevation(r)));
+  // Lamps. Those that are part of a piece of furniture are meshes of their own; the rest are
+  // drawn in two batches for each look, one lit and one dark.
+  const lampGlow = fixture => 1.5 + fixture.strength;
+  const lampMaterial = (fixture, lit) => fixture.id
+    ? lighting.decorate(new THREE.MeshStandardMaterial({ color: 0x514d45, emissive: fixture.color, emissiveIntensity: lit ? lampGlow(fixture) : 0 }))
+    : new THREE.MeshBasicMaterial({ color: lit ? 0xffd79a : 0x22252a });
+  const lampLooks = new Map();
   const electricFixtures = lighting.fixtures.map(fixture => {
-    const mounted = fixture.mountedOnFurniture ? fixtureMeshes.get(fixture.position.join(',')) : undefined;
-    const mesh = mounted
-      ?? box(fixture.position, fixture.size ?? [.46, .07, .46], 0xffd79a);
-    if (fixture.id) {
-      mesh.material = lighting.decorate(new THREE.MeshStandardMaterial({
-        color: 0x514d45, emissive: fixture.color, emissiveIntensity: 0,
-      }));
-    } else {
-      mesh.material = new THREE.MeshBasicMaterial({ color: 0xffd79a });
-    }
-    return mesh;
+    const mesh = fixture.mountedOnFurniture ? fixtureMeshes.get(fixture.position.join(',')) : undefined;
+    if (mesh) { mesh.material = lampMaterial(fixture, false); return { show(visible, lit) { mesh.visible = visible; if (fixture.id) mesh.material.emissiveIntensity = lit ? lampGlow(fixture) : 0; else mesh.material.color.setHex(lit ? 0xffd79a : 0x22252a); } }; }
+    const key = [fixture.id ? 1 : 0, fixture.color, fixture.strength].join(), look = lampLooks.get(key) ?? { fixture, items: [] };
+    lampLooks.set(key, look);
+    const index = look.items.push({ position: fixture.position, size: fixture.size ?? [.46, .07, .46] }) - 1;
+    return { show(visible, lit) { look.lit.show(index, visible && lit); look.dark.show(index, visible && !lit); } };
   });
+  for (const look of lampLooks.values()) for (const kind of ['lit', 'dark']) {
+    look[kind] = createBoxBatch(look.items, lampMaterial(look.fixture, kind === 'lit')); scene.add(look[kind].mesh);
+  }
   function actor(color) {
     const group = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 0.9, 4, 8), material(color));
@@ -508,13 +528,14 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     route.computeLineDistances(); scene.add(route); routes.push(route);
   }
   // Original procedural scenery; no downloaded or generated third-party art.
+  const trees = [];
   for (let i = 0; i < 16; i++) {
     const x = i % 2 ? map.bounds.minX - 1 : map.bounds.maxX + 1;
     const z = -15 + Math.floor(i / 2) * 4;
-    box([x, 0.9, z], [0.35, 1.8, 0.35], 0x5a5945);
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.8, 7), material(0x304d40));
-    crown.position.set(x, 3.3, z); crown.castShadow = true; scene.add(crown);
+    trees.push([x, z]);
   }
+  boxBatch(trees.map(([x, z]) => ({ position: [x, 0.9, z], size: [0.35, 1.8, 0.35] })), 0x5a5945);
+  boxBatch(trees.map(([x, z]) => ({ position: [x, 3.3, z] })), 0x304d40, { geometry: new THREE.ConeGeometry(1.6, 3.8, 7) }).mesh.receiveShadow = false;
   const rainPositions = new Float32Array(600 * 3);
   for (let i = 0; i < rainPositions.length; i += 3) {
     rainPositions[i] = Math.random() * 30 - 15;
@@ -576,13 +597,11 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     if (view === 'first' && !mapOpen) selectedLevel = Math.max(0, Math.round((state.playerY ?? 0) / 3.2));
     const overview = view !== 'first' || mapOpen;
     const onLevel = object => !overview || Math.round(elevation(object) / 3.2) === selectedLevel;
-    electricFixtures.forEach((mesh, i) => {
+    electricFixtures.forEach((lamp, i) => {
       const fixture = lighting.fixtures[i];
-      mesh.visible = onLevel(fixture);
       const powered = state.powerOn !== false && !state.destroyedLights?.[i]
         && (fixture.kind !== 'porch' || (state.timeOfDay ?? 'day') !== 'day');
-      if (fixture.id) mesh.material.emissiveIntensity = powered ? 1.5 + fixture.strength : 0;
-      else mesh.material.color.setHex(powered ? 0xffd79a : 0x22252a);
+      lamp.show(onLevel(fixture), powered);
     });
     // Weapon handling (src/weapon-handling.js). Mouse movement since the last frame
     // drives the look lag; muzzle climb was already added to pitch and yaw by fired().
@@ -656,7 +675,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       if (changed) mesh.instanceMatrix.needsUpdate = true;
     }
     instanceTransform.rotation.set(0, 0, 0);
-    windowMeshes.forEach((mesh, i) => { mesh.visible = state.windowHealth[i] > 0 && onLevel(map.windows[i]); windowFrames[i].forEach(frame => { frame.visible = onLevel(map.windows[i]); }); });
+    windowMeshes.forEach((mesh, i) => { mesh.visible = state.windowHealth[i] > 0 && onLevel(map.windows[i]); });
+    windowFrames.forEach((frame, i) => frameBatch.show(i, onLevel(frame.window)));
     propMeshes.forEach((meshes, i) => meshes.forEach(mesh => { mesh.visible = onLevel(map.props[i]) && !(overview && mesh.userData.overhead); }));
     syncFurniture(state);
     applyTips(state);
@@ -676,7 +696,9 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       // An open door stays drawn, swung against the wall; only a broken one is gone.
       mesh.visible = state.doorHealth[i] > 0 && onLevel(map.doors[i]);
       const damage = 1 - state.doorHealth[i] / state.doorMaxHealth[i];
-      mesh.material.color.copy(doorColor).lerp(damagedDoorColor, damage);
+      doorSwings[i].pivot.updateWorldMatrix(false, true);
+      leafBatch.sync(i, mesh.visible, leafColor.copy(doorColor).lerp(damagedDoorColor, damage));
+      if (levers[i]) leverBatch.sync(hasLever.indexOf(levers[i]), mesh.visible);
       doorCracks[i].visible = mesh.visible && damage > 0;
       doorCracks[i].material.opacity = Math.min(1, damage * 2);
     });
@@ -779,8 +801,15 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       for (let i = 1; i < rainPositions.length; i += 3) rainPositions[i] = (rainPositions[i] - dt * 12 + 15) % 15;
       rainGeo.attributes.position.needsUpdate = true;
     }
+    if (filmic && usePost()) post ??= createScenePost(renderer, scene, firstPerson);
+    if (controls.prepareOnly) {
+      // compileAsync starts every shader at once and lets the card work on them side by side.
+      if (filmic && usePost()) renderer.setRenderTarget(post.target);
+      const ready = renderer.compileAsync(scene, currentCamera);
+      renderer.setRenderTarget(null);
+      return ready;
+    }
     if (filmic && usePost()) {
-      post ??= createScenePost(renderer, scene, firstPerson);
       post.draw(dt, preset);
     } else {
       renderer.render(scene, currentCamera);
@@ -788,6 +817,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   }
   return {
     draw, shotEffect, eventEffect, setGraphics,
+    // Get everything the first picture needs ready without drawing it, so it does not freeze the page.
+    prepare: (state, rules, controls = {}) => draw(state, rules, 0, { ...controls, prepareOnly: true }),
     // A shot left the gun (once per trigger pull, not per pellet). With climb on,
     // the aim lifts; the weapon kicks, flashes and ejects either way.
     fired: (id, { aimed = false, crouched = false, climb = true, suppressed = false } = {}) => {
@@ -820,10 +851,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     }),
     dispose: () => {
       post?.dispose(); sky.dispose(); lighting.dispose(); surfaceShading?.dispose(); impactEffects.dispose();
-      for (const { mesh } of furnitureRender) if (mesh.isInstancedMesh) mesh.dispose();
       resizeObserver.disconnect(); canvas.removeEventListener('pointermove', pointerMove); canvas.removeEventListener('wheel', zoomWheel);
       const geometries = new Set(), sceneMaterials = new Set(Object.values(materials)), textures = new Set();
       scene.traverse(object => {
+        if (object.isInstancedMesh || object.isBatchedMesh) object.dispose();
         if (object.geometry) geometries.add(object.geometry);
         if (object.material) for (const mat of Array.isArray(object.material) ? object.material : [object.material]) sceneMaterials.add(mat);
         object.shadow?.map?.dispose();
