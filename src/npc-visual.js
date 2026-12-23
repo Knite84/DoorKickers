@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bodySegments, guardPose, guardWeaponPose } from './npc-body.js';
-import { boneFrames, restFrames, buildBody, guardLook } from './npc-shape.js';
+import { boneFrames, restFrames, buildBody, guardLook, palmsRaised } from './npc-shape.js';
+import { guardRegions, finishGuardMaterial } from './npc-surface.js';
 import { modelFor } from './weapon-models.js';
 import { buildParts } from './weapon-mesh.js';
 
@@ -144,7 +145,7 @@ export function createGuardVisual(material, { body = 'capsules', look = null, bo
     new THREE.OctahedronGeometry(0.06),
     new THREE.MeshBasicMaterial({ color: 0xffd486 }),
   );
-  muzzleFlash.position.x = -gun.muzzle[2] + 0.02;
+  const muzzle = new THREE.Vector3(...gun.muzzle).applyQuaternion(model.quaternion);
   weapon.add(muzzleFlash);
 
   // Sights up whichever way it points: turning +X straight onto the direction rolls the gun over
@@ -158,6 +159,14 @@ export function createGuardVisual(material, { body = 'capsules', look = null, bo
     weapon.position.set(...attachment.position);
     side.crossVectors(direction.set(...attachment.direction), level).normalize(); up.crossVectors(side, direction);
     weapon.quaternion.setFromRotationMatrix(turned.makeBasis(direction, up, side));
+    // The attachment is at the wrist. Seat the grip in the palm, between
+    // both hands for a two-handed pistol hold, without changing the aim.
+    if (body === 'skinned') {
+      const left = guard.injuries?.rightArm;
+      const together = guard.aimTarget && !look?.smg && !left && !guard.injuries?.leftArm;
+      model.position.set(look?.smg ? 0.064 : 0.045, look?.smg ? 0.025 : 0.018, together ? -0.045 : left ? 0.018 : -0.018);
+    }
+    muzzleFlash.position.addVectors(model.position, muzzle);
     muzzleFlash.visible = !!guard.aimTarget && (guard.recoil ?? 0) > 0.65;
   };
   return group;
@@ -172,6 +181,7 @@ function skinnedBody(group, look, bodyMaterial) {
   if (data.uvs?.length) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uvs, 2));
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
+  geometry.setAttribute('region', new THREE.Uint8BufferAttribute(guardRegions(data), 1));
   geometry.setIndex(data.indices);
   geometry.computeVertexNormals();
   // Tubes and ellipsoids split their UV wrap. Smooth only those pairs,
@@ -183,12 +193,26 @@ function skinnedBody(group, look, bodyMaterial) {
     normal.setXYZ(j, a.x, a.y, a.z);
   }
 
+  // Both poses share the same topology and wrist weights. Compute the
+  // extended fingers' normals once so the knuckles don't shade like a fist.
+  const open = geometry.attributes.position.clone();
+  for (const [i, p] of data.openHands) open.setXYZ(i, ...p);
+  const extended = new THREE.BufferGeometry();
+  extended.setAttribute('position', open);
+  extended.setIndex(geometry.index);
+  extended.computeVertexNormals();
+  const openNormal = normal.clone();
+  for (const [i] of data.openHands) openNormal.copyAt(i,extended.attributes.normal,i);
+  geometry.morphAttributes.position = [open];
+  geometry.morphAttributes.normal = [openNormal];
+
   const useMultiMat = (!bodyMaterial || Array.isArray(bodyMaterial)) && Array.isArray(data.groups) && data.groups.length > 0;
   if (useMultiMat) {
     for (const g of data.groups) geometry.addGroup(g.start, g.count, g.materialIndex);
   }
   const resolvedMaterial = bodyMaterial ?? (useMultiMat ? getGuardBodyMaterials() : getGuardBodyMaterials()[0]);
 
+  if (useMultiMat) resolvedMaterial.forEach(finishGuardMaterial);
   const rest = restFrames(), basis = new THREE.Matrix4(), stretch = new THREE.Matrix4();
   const frameMatrix = (f, out) => out.makeBasis(
     new THREE.Vector3(...f.x), new THREE.Vector3(...f.y), new THREE.Vector3(...f.z),
@@ -205,6 +229,7 @@ function skinnedBody(group, look, bodyMaterial) {
   group.userData.look = look;
 
   return (guard, pose) => {
+    mesh.morphTargetInfluences[0] = Number(palmsRaised(pose));
     const now = boneFrames(pose);
     now.forEach((f, i) => {
       const along = rest[i].length > 1e-6 ? f.length / rest[i].length : 1;

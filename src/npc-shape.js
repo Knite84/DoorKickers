@@ -149,7 +149,7 @@ function unpackRgb(hex, shade = 1, noiseAmt = 0, p = null) {
 // rendering, and `parts` ({ name, start, count, solid, mat }).
 export function buildBody(look) {
   const positions = [], colors = [], uvs = [], skinIndex = [], skinWeight = [], parts = [];
-  const seams = [];
+  const seams = [], openHands = [];
   const buckets = Array.from({ length: Object.keys(materialSlots).length }, () => []);
   let currentMat = materialSlots.fabric;
 
@@ -239,18 +239,26 @@ export function buildBody(look) {
       groups.push({ start: finalIndices.length, count: buckets[m].length, materialIndex: m });
       for (let i = 0; i < buckets[m].length; i++) finalIndices.push(buckets[m][i]);
     }
-    return { positions, colors, uvs, skinIndex, skinWeight, indices: finalIndices, parts, groups, seams };
+    return { positions, colors, uvs, skinIndex, skinWeight, indices: finalIndices, parts, groups, seams, openHands };
   };
 
-  (look.suit ? buildSuit : buildGear)(look, { B, vertex, begin, end, indices, blob, box, between, M });
+  (look.suit ? buildSuit : buildGear)(look, { B, vertex, begin, end, indices, openHands, blob, box, between, M });
   return finalize();
+}
+
+// Both palms above the head in the surrender pose. Check both wrists to
+// avoid releasing the grip during a high aim or a one-handed gesture.
+export function palmsRaised(pose) {
+  return pose.head[1] > pose.neck[1] && pose.leftHand[1] > pose.head[1] && pose.rightHand[1] > pose.head[1]
+    && length(sub(pose.leftHand, pose.rightHand)) > 0.3;
 }
 
 // Moves rest-space body vertices into a pose on the CPU, the same sum the GPU skinning does.
 export function poseBody(body, pose) {
   const rest = restFrames(), now = boneFrames(pose), out = new Array(body.positions.length);
+  const open = palmsRaised(pose) ? new Map(body.openHands) : null;
   for (let v = 0; v < body.positions.length / 3; v++) {
-    const p = body.positions.slice(v * 3, v * 3 + 3), sum = [0, 0, 0];
+    const p = open?.get(v) ?? body.positions.slice(v * 3, v * 3 + 3), sum = [0, 0, 0];
     for (let k = 0; k < 4; k++) {
       const w = body.skinWeight[v * 4 + k]; if (!w) continue;
       const bone = body.skinIndex[v * 4 + k], moved = carry(p, rest[bone], now[bone]);

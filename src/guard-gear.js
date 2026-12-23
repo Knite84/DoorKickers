@@ -19,12 +19,12 @@ export function buildGear(look, context) {
   form('neck',[[1400,59,-65,60],[1495,60,-67,57,0,tone(0x925e4a)],[1580,78,-68,61]],skin,head,14,true,M.skin);
   if (plate) {
     // A combat shirt with a short zipped collar.
-    form('collar',[[1440,80,-73,112,0,tint(top,0.7)],[1468,79,-76,80,0,tint(top,0.9)],[1500,77,-77,75],[1506,73,-74,71,0,tint(top,0.6)]],top,torso,18);
-    trim('collar zip',[79,1470,0],[4,46,4],tint(top,0.5),torso);
+    form('collar',[[1440,80,-73,112,0,tint(top,0.7)],[1468,84,-79,91,0,tint(top,0.9)],[1500,77,-77,75],[1506,73,-74,71,0,tint(top,0.6)]],top,torso,18);
+    trim('collar zip',[80,1481,0],[7,41,4],tint(top,0.5),torso);
   } else {
     // A turned-down collar: open at the throat, with a point each side.
     const turn = [30,-22,-10,0,0,0,0,0,0,0,0,0,0,0,0,0,-10,-22];
-    loft('collar',[[1449,98,-88,117,1],[1482,86,-83,88,.5],[1500,79,-80,79,.25],[1497,73,-75,72,.25]].map(([y,f,b,w,open],r) => turn.map((dip,i) => {
+    loft('collar',[[1449,98,-88,117,1],[1482,86,-83,88,.5],[1500,79,-80,79,.25],[1497,59,-62,55,.25]].map(([y,f,b,w,open],r) => turn.map((dip,i) => {
       const a = i*2*Math.PI/18; return [(f+b+(f-b)*Math.cos(a))/2, y + dip*open, w*Math.sin(a), r === 0 ? tint(top,0.8) : r === 3 ? tint(top,0.6) : undefined];
     })),tint(top,1.05),torso,{ ends: false });
     for (const y of [1395,1355]) if (!soft) trim('button',[(y>1380?99:112)*build,y,0],[4,9,9],pale,torso);
@@ -113,7 +113,7 @@ export function buildGear(look, context) {
   if (masked) {
     // A thin mask up over the nose. The front bulges for the nose and mouth.
     const cloth = tint(accent, 0.8), nose = [0,0,0,0,4,14,33,35,22,0], sides = 28;
-    const rows = [[1462,62,-62,58],[1498,70,-72,66],[1522,103,-75,62],[1552,108,-77,73],[1580,108,-84,79],[1596,109,-90,83],[1610,109,-97,87],[1624,109,-103,89],[1645,108,-108,90],[1652,103,-104,86]];
+    const rows = [[1462,66,-70,69],[1498,70,-72,66],[1522,103,-75,62],[1552,108,-77,73],[1580,108,-84,79],[1596,109,-90,83],[1610,109,-97,87],[1624,109,-103,89],[1645,108,-108,90],[1652,103,-104,86]];
     loft('mask',rows.map(([y,f,b,w],r) => Array.from({ length: sides }, (_,i) => {
       const a = i*2*Math.PI/sides, z = w*Math.sin(a), front = Math.cos(a) > 0 ? 1 : 0;
       return [(f+b+(f-b)*Math.cos(a))/2 + front*nose[r]*Math.exp(-((z/21)**2)), y + (r > 7 ? -9*front*Math.exp(-((z/60)**2)) + 9 : 0), z, r === 9 ? tint(cloth,0.7) : r === 2 ? tint(cloth,0.8) : undefined];
@@ -124,7 +124,7 @@ export function buildGear(look, context) {
     pad('goggle frame',onHead,[[1622,-60,-22],[1634,-84,84],[1674,-86,86],[1686,-66,66]].map((r,i)=>i ? r : [1624,-70,70]),0x1b1d1f,head,{ lift: 25, bevel: 6 });
     pad('goggle lens',onHead,[[1634,-60,60],[1646,-72,72],[1668,-73,73],[1677,-60,60]],0x0d141b,head,{ lift: 30, bevel: 4, mat: M.metal });
     for (const s of [-1,1]) pad('goggle strap',onHead,[[1650,-62,62],[1674,-62,62]],0x222426,head,{ from: s*0.5, lift: 9, bevel: 2 });
-  } else if (look.glasses) glasses(black, 0x14171b, 0x39424c);
+  } else if (look.glasses) glasses(black);
 
   if (look.headwear === 'helmet') highCut(); else if (look.headwear === 'cap') cap();
   else scalp(mix(hair,0xffffff,0.14), mix(hair,skin,0.5));
@@ -154,6 +154,7 @@ export function buildGear(look, context) {
       oval('ear cup',[-6,1634,s*100],[33,43,19],tint(helmet,0.62),head,M.gear,6,12);
       oval('ear seal',[-6,1634,s*88],[37,47,12],black,head,M.leather,5,12);
       sweep('cup arm',[[-6,1668,s*110],[-6,1696,s*119],[-6,1716,s*120]],18,7,black,head,{ side: [1,0,0], sides: 6 });
+      if (s < 0) oval('microphone',[117,1574,-32],[10,7,12],0x222326,head,M.gear);
       if (s < 0) sweep('boom',[[14,1615,-108],[56,1588,-98],[96,1572,-62],[118,1574,-34]],5,5,black,head,{ side: [0,1,0], sides: 5 });
     }
     if (!masked) oval('chin cup',[92,1531,0],[14,10,22],0x1f2021,head,M.leather,4,8);

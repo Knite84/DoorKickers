@@ -19,6 +19,8 @@ test('Three.js skinning preserves blended vertices and material groups away from
     assert.deepEqual(groups, data.groups);
     assert.equal(groups.reduce((sum, g) => sum + g.count, 0), index.count);
     assert.equal(attributes.uv.count, attributes.position.count);
+    assert.equal(attributes.region.count, attributes.position.count);
+    assert.ok(attributes.region.array.some(tag => tag > 0));
     for (const slot of Object.values(materialSlots)) {
       assert.ok(groups.some(g => g.materialIndex === slot));
     }
@@ -34,5 +36,17 @@ test('Three.js skinning preserves blended vertices and material groups away from
         assert.ok(actual.distanceTo(target) < 0.00001, 'vertex ' + i + ' diverged from its pose');
       }
     }
+  }
+});
+
+test('skinned fingers release on surrender but keep their grip when aiming overhead', () => {
+  const guard = { id: 1, position: [0, 0], heading: 0, health: 100 };
+  const group = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { body: 'skinned' });
+  const mesh = group.children.find(child => child.isSkinnedMesh);
+  const fingers = mesh.geometry.morphAttributes.position[0];
+  assert.ok(fingers.array.some((x, i) => x !== mesh.geometry.attributes.position.array[i]));
+  for (const state of [{ surrendered: true }, { aimTarget: [0.15, 4, 0] }, {}]) {
+    group.userData.update({ ...guard, ...state });
+    assert.equal(mesh.morphTargetInfluences[0], state.surrendered ? 1 : 0);
   }
 });

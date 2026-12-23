@@ -13,7 +13,7 @@ const each = (hex, change) => [16, 8, 0].reduce((sum, bits) => sum | Math.max(0,
 export const tint = (hex, factor) => each(hex, v => v * factor);
 export const mix = (a, b, t) => each(a, (v, bits) => v + (((b >> bits) & 255) - v) * t);
 
-export function bodyTools(look, { B, vertex, begin, end, indices, blob, box, between, M }) {
+export function bodyTools(look, { B, vertex, begin, end, indices, openHands, blob, box, between, M }) {
   const rigid = bone => () => [[bone, 1]];
   const head = rigid(B.head), torso = between(B.pelvis, B.chest, 1050, 1250);
   const mm = p => p.map(v => v / 1000);
@@ -27,9 +27,10 @@ export function bodyTools(look, { B, vertex, begin, end, indices, blob, box, bet
 
   // Joins sections of equal length. `open` leaves the ends and the last side open, for a coat;
   // `ends: false` leaves only the ends open, for a collar.
-  function loft(name, rows, color, weight, { solid = false, open = false, ends = !open, mat = M.fabric } = {}) {
+  function loft(name, rows, color, weight, { solid = false, open = false, ends = !open, mat = M.fabric, released = null } = {}) {
     const part = begin(name, solid, mat), n = rows[0].length;
     const ids = rows.map(row => row.map(([x,y,z,c]) => vertex(mm([x,y,z]), c ?? color, weight(y))));
+    if (released) released.forEach((row,i) => row.forEach((p,j) => openHands.push([ids[i][j], mm(p)])));
     for (let i = 1; i < ids.length; i++) {
       const a = ids[i-1], b = ids[i];
       for (let j = 0; j < n - Number(open); j++) {
@@ -145,23 +146,45 @@ export function bodyTools(look, { B, vertex, begin, end, indices, blob, box, bet
   }
 
   // ---- The person ----
+  // One skin surface. More samples across the bridge, eye sockets and
+  // mouth than at the back of the skull. Attachments still use headProfile.
   function face({ eyes = false, ears = true, mouth = true } = {}) {
-    form('head', headProfile.map(row => row[5] === undefined ? row : [...row.slice(0, 5), tone(row[5])]), skin, head, 16, true, M.skin);
-    if (mouth) {
-      form('nose',[[1596,117,91,14,0,tone(0x945541)],[1606,132,90,18],[1616,130,92,14],[1665,105,88,9]],skin,head,8,false,M.skin);
-      panel('upper lip',[[1570,105,-30,30],[1576,105,-13,13],[1579,104,-8,8]],tone(0x794939),head,16,M.skin);
-      panel('lip line',[[1567,106,-25,25],[1570,106,-29,29]],tone(0x4a2b25),head,16,M.skin);
-      panel('lower lip',[[1560,105,-15,15],[1567,106,-24,24]],tone(0xad7564),head,16,M.skin);
+    if (!mouth) {
+      // Hidden under the hood. Leave room for the bridge of the mask.
+      form('head', headProfile, skin, head, 12, true, M.skin);
+      return;
     }
-    for (const s of [-1,1]) {
-      if (mouth) oval('nostril',[115,1602,13*s],[9,4,7],tone(0x633c32),head);
-      if (ears) { oval('ear',[0,1623,s*84],[18,34,14],skin,head); oval('ear fold',[6,1627,s*95],[9,19,4],tone(0x995840),head); }
-      if (!eyes) continue;
-      oval('socket',[93,1649,33*s],[8,11,20],tone(0x9a6550),head);
-      oval('eye',[96,1648,33*s],[8,5,13],0xb5ada3,head,M.skin,4,8);
-      oval('iris',[102,1648.5,32*s],[4,5,5.4],0x2a1c14,head,M.leather,4,8);
-      sweep('eyelid',[[97,1648,16*s],[105,1652.5,26*s],[103,1652.5,40*s],[91,1648,51*s]],7,6,tone(0x8a5644),head,{side:[1,0,0],mat:M.skin,sides:4});
-      sweep('brow',[[105,1661,15*s],[106,1666,30*s],[95,1663,52*s]],7,7,hair,head,{side:[0,1,0],mat:M.fabric,sides:4});
+    // Each section is [height, front, back, half width, nasal projection].
+    const levels = [
+      [1525,78,28,27], [1533,99,-12,48], [1545,103,-41,57],
+      [1558,99,-59,66], [1564,103,-65,68], [1570,103,-69,69],
+      [1575,104,-73,70], [1582,102,-77,71], [1597,101,-85,74,11],
+      [1605,102,-89,76,29], [1613,102,-92,78,28], [1628,103,-97,81,16],
+      [1647,101,-102,82,10], [1664,106,-106,83,4], [1675,104,-106,84],
+      [1696,101,-103,82], [1720,91,-93,78], [1747,64,-70,60], [1761,33,-41,37],
+    ];
+    const angles = eyes ? [0,.08,.15,.22,.31,.4,.5,.61,.74,.90,1.14,1.44,1.79,2.17,2.63,Math.PI]
+      : [0,.13,.24,.4,.6,.86,1.18,1.57,2.04,2.57,Math.PI];
+    const around = [...angles, ...angles.slice(1,-1).reverse().map(a => -a)];
+    const bell = t => Math.exp(-t*t);
+    const jaw = (look.girth ?? 1) - 1;
+    loft('head',levels.map(([y,f,b,w,nose=0]) => around.map(a => {
+      const front = Math.max(0,Math.cos(a)), lower = bell((y-1560)/43);
+      const z = w*Math.sin(a)*(1+1.5*jaw*lower), d = Math.abs(z);
+      let x = (f+b+(f-b)*Math.cos(a))/2;
+      if (front > 0) {
+        // Cheekbone, orbital hollow, brow ridge, muzzle and nasal wings.
+        x += 6*bell((d-44)/22)*bell((y-1621)/18) - 6*bell((d-33)/20)*bell((y-1646)/12);
+        x += 5*bell((d-33)/24)*bell((y-1666)/9) + 5*bell((d-22)/18)*lower;
+        x += nose*bell(d/(y < 1614 ? 11 : 9)) + 10*bell((d-13)/6)*bell((y-1604)/7);
+        x -= 3*bell((d-28)/8)*bell((y-1570)/12);
+      }
+      const shade = 1 - 0.2*bell((y-1525)/12) - 0.1*bell((y-1648)/14)*front;
+      return [x,y,z,tint(skin,shade)];
+    })),skin,head,{solid:true,mat:M.skin});
+    if (ears) for (const s of [-1,1]) {
+      oval('ear',[-3,1620,s*81],[17,33,12],tone(0xb87c62),head,M.skin,4,7);
+      oval('ear fold',[1,1623,s*90],[8,16,3],tone(0x9f6550),head);
     }
   }
 
@@ -169,37 +192,58 @@ export function bodyTools(look, { B, vertex, begin, end, indices, blob, box, bet
   // shows below a cap.
   function scalp(light, root, under = false) {
     const rows = [
-      [1590,100,103,81],[1621,105,111,87],[1665,107,111,89],
-      [1719,105,103,86],[1747,86,86,75],[1765,57,60,54],[1772,18,24,21],
+      [1576,94,95,81],[1610,102,108,86],[1657,103,111,87],
+      [1708,98,105,84],[1746,84,87,73],[1761,59,62,52],[1770,24,34,27],
     ];
-    loft('hair',(under ? rows.slice(0, 4) : rows).map(([y,f,b,w],r)=>Array.from({length:24},(_,i)=>{
-      const a = i*Math.PI/12, u = Math.cos(a), v = Math.sin(a);
-      const wave = Math.sin(13*a+r*.7)*2+Math.cos(7*a+r)*2;
-      const rise = [1,.81,.42,0,0,0,0][r]*(59+55*u-5*Math.cos(6*a)*Math.max(0,u));
+    const slices = look.suit ? 20 : 24;
+    loft('hair',(under ? rows.slice(0, 4) : rows).map(([y,f,b,w],r)=>Array.from({length:slices},(_,i)=>{
+      const a = i*2*Math.PI/slices, u = Math.cos(a), v = Math.sin(a);
+      const wave = Math.sin(9*a+r*.7)*1.3 + Math.cos(5*a+r)*1.7;
+      const rise = [1,.79,.5,.18,0,0,0][r]*(62+74*u-4*Math.cos(6*a)*Math.max(0,u));
       return [(u>0?f:b)*u+wave,y+rise+wave,w*v+wave*.65,
-        r===0 ? root : i%3 ? hair : light];
+        r===0 ? mix(root,hair,0.55) : i%3 ? hair : mix(light,hair,0.6)];
     })),hair,head,{ mat: M.gear });
   }
 
-  function glasses(frame, lens = 0x101116, shine = 0x555a63) {
-    trim('bridge',[113,1650,0],[8,7,31],frame,head);
+  function glasses(frame) {
+    trim('bridge',[119,1653,0],[7,5,24],frame,head);
     for (const s of [-1,1]) {
-      trim('temple',[43,1650,s*85],[109,9,6],frame,head);
-      const rows = [[1618,28,57],[1624,17,72],[1646,9,82],[1657,11,80],[1660,34,63]];
+      trim('temple',[41,1651,s*80],[114,7,6],frame,head);
+      const rows = [[1621,28,52],[1625,18,66],[1633,13,75],[1654,9,83],[1660,14,77],[1662,27,57]];
       loft('sunglasses',rows.map(([y,l,r])=>{
         const a = s>0 ? l : -r, b = s>0 ? r : -l;
-        const x = z => 120 - Math.abs(z)*.32;
-        const c = y===1657 ? shine : lens;
-        return [[x(a),y,a,c],[x(b),y,b,c],[x(b)-8,y,b],[x(a)-8,y,a]];
+        const x = z => 120 - Math.abs(z)*.30;
+        return [[x(a),y,a],[x(b),y,b],[x(b)-6,y,b],[x(a)-6,y,a]];
       }),frame,head,{ mat: M.gear });
     }
   }
 
   function hand(sign, weight, { color = skin, mat = M.skin, round = false } = {}) {
-    const detail = round ? [4, 8] : [3, 6];
-    oval('palm',[145,849,240*sign],[53,52,35],color,weight,mat,...detail);
-    for (let i=0;i<4;i++) oval('finger',[184-i*16,825-i*9,235*sign],[13,26,25],color,weight,mat,...detail);
-    oval('thumb',[169,850,214*sign],[32,16,17],color,weight,mat,...detail);
+    // The wrist tapers into an asymmetric palm. Loop each finger around the
+    // grip in the sagittal plane. The second pose uses the same rings with
+    // the knuckles extended and spread for a raised, empty hand.
+    form('palm',[[819,194,119,15,sign*250],[836,201,112,23,sign*249],
+      [864,183,101,29,sign*239],[887,145,91,24,sign*240]],color,weight,8,false,mat);
+    const loops = (line,n) => line.map(([x,y,z,r],i) => {
+      const a=line[Math.max(0,i-1)], b=line[Math.min(line.length-1,i+1)];
+      const dy=b[1]-a[1], dz=sign*(b[2]-a[2]), length=Math.hypot(dy,dz);
+      return Array.from({length:n},(_,j)=>{
+        const angle=(j+.5)*Math.PI*2/n, offset=r*Math.sin(angle)/length;
+        return [x+r*Math.cos(angle), y-dz*offset, z*sign+dy*offset];
+      });
+    });
+    const n = round ? 6 : 5;
+    for (let i=0;i<4;i++) {
+      const x=188-i*19, r=[10.4,10.8,10,9.2][i], spread=(1.5-i)*8;
+      const curl=[0,4,3,-3][i], tip=[750,744,749,762][i];
+      const root=[x,835,249,r*1.12];
+      const grip=[root,[x,807-curl,249,r],[x,795-curl,227,r*.93],[x+2,804-curl,208,r*.64]];
+      const open=[root,[x+.4*spread,801,248,r],[x+.8*spread,tip+14,243,r*.93],[x+spread,tip,239,r*.56]];
+      loft('finger',loops(grip,n),color,weight,{mat,released:loops(open,n)});
+    }
+    const root=[178,861,228,16];
+    loft('thumb',loops([root,[185,842,211,14],[166,831,205,10]],n),color,weight,
+      {mat,released:loops([root,[204,842,214,13],[222,821,211,9]],n)});
   }
 
   return { rigid, head, hips: rigid(B.pelvis), chest: rigid(B.chest), torso, hair, tone, oval, trim, loft, form, panel, surface, pad, sweep, face, scalp, glasses, hand,
