@@ -31,6 +31,10 @@ export const views = [
   { name: 'guard-armored-10m', ...driveway, guard: { distance: 10, armored: true } },
   { name: 'guard-aiming-front', ...openFloor, pitch: -0.05, guard: { distance: 1.8, aiming: true } },
   { name: 'guard-aiming-side', ...openFloor, pitch: -0.05, guard: { distance: 1.8, aiming: true, turn: Math.PI / 2 } },
+  { name: 'guard-smg-carried', ...openFloor, pitch: -0.05, guard: { distance: 1.8, gun: 'smg', turn: 0.6 } },
+  { name: 'guard-smg-aiming-front', ...openFloor, pitch: -0.05, guard: { distance: 1.8, gun: 'smg', aiming: true } },
+  { name: 'guard-smg-aiming-side', ...openFloor, pitch: -0.05, guard: { distance: 1.8, armored: true, gun: 'smg', aiming: true, turn: Math.PI / 2 } },
+  { name: 'guard-smg-reloading', ...openFloor, pitch: -0.05, guard: { distance: 1.8, gun: 'smg', weapon: 'reloading', turn: 0.6 } },
   { name: 'guard-fallen', ...openFloor, pitch: -0.6, guard: { distance: 2, fallen: true } },
   ...Object.keys(weapons).map(id => ({ name: `weapon-${id}`, ...openFloor, weapon: id })),
   { name: 'room-great-room', at: [470, 470], look: [620, 230], level: 1, pitch: -0.18 },
@@ -69,7 +73,7 @@ export async function startViews(canvas) {
   async function draw(view) {
     Math.random = seededRandom(SEED);
     const { map, metres, canvas, scene } = houseFor(view.house ?? 'martelli');
-    const rules = { ...defaults, guardCount: view.guard ? 1 : 0, armoredGuards: view.guard?.armored ? 1 : 0, armorType: view.guard?.armor ?? 'plate', missionSeed: SEED };
+    const rules = { ...defaults, guardCount: view.guard ? 1 : 0, armoredGuards: view.guard?.armored ? 1 : 0, armorType: view.guard?.armor ?? 'plate', missionSeed: SEED, guardGuns: view.guard?.gun === 'smg' ? 'smgs' : 'pistols' };
     const kit = defaultLoadout();
     if (view.weapon) { kit.primary = view.weapon; kit.alternate = view.weapon === 'pistol' ? 'rifle' : 'pistol'; if (defaultModels[view.weapon]) kit.weapons[view.weapon].model = defaultModels[view.weapon]; }
     const state = createMission(map, rules, kit);
@@ -78,9 +82,9 @@ export async function startViews(canvas) {
     const [x, z] = metres(view.look), dx = x - state.player[0], dz = z - state.player[1], length = Math.hypot(dx, dz);
     scene.setView('first'); scene.reset(Math.atan2(-dx, -dz)); scene.look(0, view.pitch);
     if (view.guard) {
-      const guard = state.guards[0], { distance, armored, aiming, fallen, turn = 0 } = view.guard;
+      const guard = state.guards[0], { distance, armored, aiming, fallen, weapon, turn = 0 } = view.guard;
       guard.position = [state.player[0] + dx / length * distance, state.player[1] + dz / length * distance];
-      guard.elevation = state.playerY; guard.armored = !!armored; guard.stride = 0;
+      guard.elevation = state.playerY; guard.armored = !!armored; guard.stride = 0; if (weapon) guard.weapon = { rounds: 0, state: weapon, until: 1e9 };
       guard.heading = Math.atan2(-dz, -dx) + turn;
       if (aiming) guard.aimTarget = turn ? [guard.position[0] + Math.cos(guard.heading) * 5, guard.elevation + 1.5, guard.position[1] + Math.sin(guard.heading) * 5] : playerEye(state);
       if (fallen) {

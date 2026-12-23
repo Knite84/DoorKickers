@@ -10,6 +10,7 @@ import { weaponSpec, weaponKey } from './kit.js';
 import { missionType, missionTypes, objectiveMarks } from './objectives.js';
 import { schema } from './rules.js';
 import { missions, missionMap, nextMission } from './missions.js';
+import { flowSteps } from './flow-steps.js';
 
 const esc = text => String(text).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 // A plan drawn in ink on paper, without names; and the darker print the route is drawn on.
@@ -56,7 +57,7 @@ export function createScreens(root, callbacks) {
       const time = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.floor(value % 60)).padStart(2, '0')}`;
       const met = { noKills: 'Killed nobody', unseen: 'Never identified' };
       const next = list.find(item => !item.best)?.id;
-      const screen = mount('missions', `<div class="screen-table"><header><h2>Choose a mission</h2><p>All three are at the Martelli house.</p></header>
+      const screen = mount('missions', `<div class="screen-table"><header>${flowSteps(0)}<h2>Choose a mission</h2><p>All three are at the Martelli house.</p></header>
         <div class="mission-list">${list.map((item, i) => `<button class="mission-pick${item.best ? ' is-done' : ''}" data-mission="${item.id}"${item.id === (next ?? planned) ? ' data-autofocus' : ''}><canvas width="640" height="400" aria-hidden="true"></canvas><strong>${esc(item.name)}</strong><b>${esc(item.goal)}</b><span>${esc(item.hook)}</span><small>${esc(capital(item.rules.timeOfDay))} · ${item.rules.guardCount} guards${item.rules.armoredGuards ? `, ${item.rules.armoredGuards} armored` : ''}</small><em>${item.best && Number.isFinite(item.best.seconds) ? [`Done · best ${time(item.best.seconds)}`, ...Object.keys(met).filter(key => item.best.challenges?.includes?.(key)).map(key => met[key])].join(' · ') : 'Not finished yet'}</em></button>`).join('')}</div>
         <div class="mission-more"><button class="mission-pick is-custom" data-mission="custom"><strong>Custom mission</strong><span>Any building, goal and guards you like. Now: ${esc(custom)}.</span></button><button class="secondary" data-action="menu">Back</button></div></div>`);
       for (const button of screen.querySelectorAll('[data-mission]')) button.addEventListener('click', () => callbacks.choose(button.dataset.mission));
@@ -71,13 +72,13 @@ export function createScreens(root, callbacks) {
     setup({ maps, chosen, map, rules }) {
       const goal = missionTypes[rules.objective] ? rules.objective : 'archive', marks = objectiveMarks(map, rules), upTo = n => Array.from({ length: n + 1 }, (_, i) => [i, i]);
       const field = (label, control) => `<label>${label}${control}</label>`;
-      const screen = mount('setup', `<div class="screen-card setup-card"><h2>Custom mission</h2>
+      const screen = mount('setup', `<div class="screen-card setup-card">${flowSteps(0)}<h2>Custom mission</h2>
         <div class="briefing-grid"><div class="paper-plan"><canvas width="720" height="540" aria-hidden="true"></canvas><p>${esc(goal === 'archive' ? map.description ?? missionTypes.archive.brief : missionTypes[goal].brief)}</p></div>
         <div class="setup-fields">${field('Building', `<select data-map aria-label="Building" data-autofocus>${options(Object.entries(maps).map(([id, item]) => [id, item.name]), chosen)}</select>`)}${field('Goal', pick('objective', 'Goal', Object.entries(missionTypes).map(([id, type]) => [id, type.name]), goal))}
           ${field('Way in', pick('entryPoint', 'Way in', Object.entries(map.entries ?? {}).map(([id, place]) => [id, entryName(id, place)]), rules.entryPoint))}
           ${field('Time of day', pick('timeOfDay', 'Time of day', ['day', 'dusk', 'night'].map(id => [id, capital(id)]), rules.timeOfDay))}${field('Weather', pick('weather', 'Weather', weathers, rules.weather))}
           ${field('Guards', pick('guardCount', 'Guards', upTo(8), rules.guardCount))}${field('How many wear armor', pick('armoredGuards', 'How many wear armor', upTo(rules.guardCount), Math.min(rules.armoredGuards, rules.guardCount)))}
-          ${field('Their armor', pick('armorType', 'Their armor', [['mixed', 'Mixed'], ['vest', 'Vests that stop handguns'], ['plate', 'Plates that stop most rifles']], rules.armorType, rules.armoredGuards && rules.guardCount ? '' : ' disabled'))}</div></div>
+          ${field('Their armor', pick('armorType', 'Their armor', [['mixed', 'Mixed'], ['vest', 'Vests that stop handguns'], ['plate', 'Plates that stop most rifles']], rules.armorType, rules.armoredGuards && rules.guardCount ? '' : ' disabled'))}${field('Their guns', pick('guardGuns', 'Their guns', [['mixed', 'Mixed'], ['pistols', 'Pistols'], ['smgs', 'Submachine guns']], rules.guardGuns, rules.guardCount ? '' : ' disabled'))}</div></div>
         <div class="screen-actions row"><button class="secondary" data-action="start">Back</button><button class="primary" data-action="briefing">Continue to the briefing</button></div></div>`);
       const canvas = screen.querySelector('canvas'), ctx = canvas.getContext('2d');
       if (ctx) drawPlan(ctx, map, floorOf(map, marks[0] ?? map.entries?.[rules.entryPoint]), canvas.width, canvas.height, ink, marks, rules.entryPoint);
@@ -107,17 +108,17 @@ export function createScreens(root, callbacks) {
       const armor = { vest: 'handgun vests', plate: 'rifle plates' }[rules.armorType] ?? 'vests or plates', armored = Math.min(rules.armoredGuards, rules.guardCount);
       const fact = (label, value, note = '', more = '') => `<dt>${label}</dt><dd${more}>${value}${note ? `<small>${esc(note)}</small>` : ''}</dd>`;
       const held = marks.length > 1 ? `Held in one of: ${marks.map(mark => mark.label).join(', ')}` : marks[0]?.label ?? '';
-      const screen = mount('briefing', `<div class="screen-card briefing-card"><h2>${esc(mission?.name ?? map.name)}</h2>
+      const screen = mount('briefing', `<div class="screen-card briefing-card">${flowSteps(0)}<h2>${esc(mission?.name ?? map.name)}</h2>
         <p class="brief">${esc(mission ? mission.brief : goalId === 'archive' ? map.description ?? 'Retrieve the archive and extract. Doors and destructible partitions are alternative routes through the same guarded building.' : goal.brief)}</p>
         <div class="briefing-grid"><div class="plan-box"><div class="plan-floors" role="group" aria-label="Floor">${levels.map((level, i) => `<button data-floor="${i}" aria-pressed="${i === floor}">${esc(level.name)}</button>`).join('')}</div><canvas width="800" height="560" aria-label="Floor plan of ${esc(map.name)}. Click to draw a route."></canvas>${team ? `<div class="plan-floors route-people" role="group" aria-label="Whose route">${[['player', 'Your route'], ['mate', "Teammate's route"]].map(([id, name]) => `<button data-person="${id}" aria-pressed="${id === drawing}">${name}</button>`).join('')}</div>` : ''}${routeBar}
           <ul class="plan-key"><li><i style="--k:#f3bb7c"></i>Your way in</li><li><i class="ring" style="--k:#f3bb7c"></i>Where to look</li><li><i class="ring" style="--k:#8fe3a8"></i>The way out</li><li><i style="--k:${routeColors.plan}"></i>Your route</li>${team ? `<li><i style="--k:${routeColors.mate}"></i>Your teammate's</li>` : ''}<li><i class="bar" style="--k:#e5c98a"></i>Door</li><li><i class="bar" style="--k:#7fc2d0"></i>Window</li></ul></div>
         <div>${mission ? `<h3>What we know</h3><ul class="intel">${mission.intel.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}<dl class="fact-list">${fact('Goal', esc(mission ? mission.goal : goal.name), held)}
-        ${fact('Guards', `${rules.guardCount}${armored ? `, ${armored} in ${armor}` : ', no armor'}`)}${fact('Time', esc(capital(rules.timeOfDay)))}
+        ${fact('Guards', `${rules.guardCount}${armored ? `, ${armored} in ${armor}` : ', no armor'}`, !rules.guardCount ? '' : { pistols: 'They carry pistols.', smgs: 'They carry submachine guns.' }[rules.guardGuns] ?? 'Pistols, and some may carry submachine guns.')}${fact('Time', esc(capital(rules.timeOfDay)))}
         ${fact('Weather', pick('weather', 'Weather', weathers, rules.weather))}${fact('Way in', pick('entryPoint', 'Way in', Object.entries(map.entries ?? {}).map(([id, place]) => [id, entryName(id, place)]), rules.entryPoint))}
         ${fact('Team', pick('teammate', 'Team', [['none', 'On your own'], ['quiet', 'A teammate who holds fire'], ['armed', 'A teammate who shoots on sight']], rules.teammate), team ? `${rules.teammate === 'quiet' ? 'They shoot once you do, or once somebody is found.' : 'Gunfire brings guards.'} They carry a sidearm set up like yours, and stop at marked points until your go.` : '')}
         ${fact('Challenges', `<label><input type="checkbox" data-rule="challengeNoKills"${rules.challengeNoKills ? ' checked' : ''}>Kill nobody</label><label><input type="checkbox" data-rule="challengeUnseen"${rules.challengeUnseen ? ' checked' : ''}>Never identified</label><label>Time limit ${pick('challengeMinutes', 'Time limit', limits.map(minutes => [minutes, minutes ? `${minutes} min${minutes === mission?.par ? ' (suggested)' : ''}` : 'None']), rules.challengeMinutes)}</label>`, '', ' class="challenge-picks"')}
         ${fact('Your best', best ? esc(best) : 'Not finished yet')}${fact('Carrying', esc(carried.join(', ') || 'Nothing'), `$${rules.budget.toLocaleString()} for support during the mission`)}</dl></div></div>
-        <div class="screen-actions row"><button class="secondary" data-action="${mission ? 'start' : 'setup'}">Back</button><button class="secondary" data-action="planning">Choose your kit</button><button class="primary" data-action="deploy" data-autofocus>Deploy</button></div></div>`);
+        <div class="screen-actions row"><button class="secondary" data-action="${mission ? 'start' : 'setup'}">Back</button><button class="primary" data-action="planning" data-autofocus>Choose your kit</button></div></div>`);
       const canvas = screen.querySelector('canvas'), ctx = canvas.getContext('2d');
       // The other person's route stays in view behind the one being drawn.
       const other = !team ? null : drawing === 'player' ? { owner: 'mate', points: mateRoute } : { owner: 'player', points: route };

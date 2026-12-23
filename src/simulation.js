@@ -17,6 +17,7 @@ import { piecesInArea } from './spatial.js';
 import { armorLevels } from './ballistics.js';
 import { createTeammate, stepMate } from './teammate.js';
 import { doorMotion, doorwayBusy, openDoor, stepDoors } from './door-motion.js';
+import { doorHinges } from './door-swing.js';
 import { stepShove } from './shove.js';
 import { interactionTarget, objectiveState, stepObjectives, takeObjective } from './objectives.js';
 // Pure gameplay functions: no Three.js or DOM, so rules can be tested independently.
@@ -77,6 +78,7 @@ export function movePlayer(position, delta, map, doors, ghost = false, pieces, o
 }
 import { sightHalfAngle, sightRangeFactor } from './guard-traits.js';
 import { assignGuards } from './guard-posts.js';
+import { assignGun } from './guard-guns.js';
 export function canSee(guard, player, rules, boxes, context) {
   const eye = context ? context.person?.eye ?? playerEye(context.state) : null;
   if (eye) player = [eye[0], eye[2]];
@@ -96,7 +98,7 @@ export function createMission(map, rules, loadout) {
   const missionSeed = rules.missionSeed > 0 ? Math.floor(rules.missionSeed) : 0;
   // Mixed armor alternates; the seed picks which kind comes first, so a lone one varies.
   const armorFor = index => index >= (rules.armoredGuards ?? 0) ? 'none' : rules.armorType === 'vest' || rules.armorType === 'plate' ? rules.armorType : (index + missionSeed) % 2 ? 'plate' : 'vest';
-  const guard = index => ({ id: index, armored: armorFor(index) !== 'none', armor: armorFor(index), armorHits: armorLevels[armorFor(index)].lasts, mode: 'patrol', evidenceSeen: [], suspicion: 0, health: 100, alertUntil: 0, nextShot: 0, stunnedUntil: 0 });
+  const guard = index => ({ id: index, armored: armorFor(index) !== 'none', armor: armorFor(index), armorHits: armorLevels[armorFor(index)].lasts, gun: assignGun(rules, missionSeed, index, armorFor(index) !== 'none'), mode: 'patrol', evidenceSeen: [], suspicion: 0, health: 100, alertUntil: 0, nextShot: 0, stunnedUntil: 0 });
   const guards = missionSeed
     ? assignGuards(map, Math.min(rules.guardCount, 8), missionSeed).map((plan, index) => ({ ...guard(index), ...plan, position: [...plan.path[0]], elevation: plan.pathElevations[0], patrolElevation: plan.pathElevations[0], waypoint: 1 % plan.path.length, heading: Math.atan2(plan.path[1 % plan.path.length][1] - plan.path[0][1], plan.path[1 % plan.path.length][0] - plan.path[0][0]) }))
     : map.patrols.slice(0, rules.guardCount).map((path, index) => ({ ...guard(index), position: [...path[0]], elevation: map.guardElevations?.[index] ?? 0, patrolElevation: map.guardElevations?.[index] ?? 0, path, waypoint: 1, heading: Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]) }));
@@ -111,6 +113,7 @@ export function createMission(map, rules, loadout) {
     ...objectiveState(map, rules, missionSeed),
     status: 'planning', elapsed: 0, budget: rules.budget, scanUntil: 0,
   };
+  state.hinges = doorHinges(state, map);
   state.mate = createTeammate(state, map, rules, movePlayer);
   return state;
 }

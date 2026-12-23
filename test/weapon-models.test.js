@@ -142,10 +142,14 @@ test('both hands touch what they hold', () => {
   }
 });
 
-test('a resting gun is turned to show its side, and the turn is gone when aiming', () => {
+test('a resting long gun is turned to show its side; a pistol points where you aim', () => {
   for (const [id] of all) {
     const { position, turn } = restFor(id);
-    assert.ok(turn[1] > 0.08 && turn[1] < 0.35, `${id} turn`);
+    if (id.startsWith('pistol')) {
+      // Where its bore line passes 8 m out, next to the middle of the view. Changed on purpose, 2026-12-23.
+      const ahead = 8 + position[2], right = position[0] - Math.tan(turn[1]) * ahead, up = position[1] + Math.tan(turn[0]) * ahead;
+      assert.ok(Math.hypot(right, up) < 0.02 && turn[2] === 0, `${id} points ${right.toFixed(2)}, ${up.toFixed(2)} m off`);
+    } else assert.ok(turn[1] > 0.08 && turn[1] < 0.35, `${id} turn`);
     assert.ok(position[0] > 0.08 && position[1] < -0.1 && position[2] < -0.35, `${id} position`);
   }
 });

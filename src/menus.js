@@ -1,6 +1,7 @@
 // The loadout: your kit laid out on a bench, and an armoury for swapping a gun.
 // The same dialog is the inventory during a mission (Tab), where quantities are fixed and
 // things can be taken in hand instead. src/kit-view.js draws the 3D part of both.
+import { flowSteps } from './flow-steps.js';
 import { weapons, items, ammoTypes, ammoFor, validateLoadout, modelSets, weaponKey, weaponSpec, weaponCategories, categoryOf, assignSlot } from './kit.js';
 import { armorLevels } from './ballistics.js';
 import { allGuns, compareGuns, gunFigures } from './kit-stats.js';
@@ -74,9 +75,9 @@ export function createKitMenu(callbacks) {
     const armored = Math.min(rules.armoredGuards, rules.guardCount);
     const about = planning ? `${mission ? map.mission.name : map.name} · ${rules.timeOfDay} · ${rules.guardCount} guards, ${armored ? `${armored} armored` : 'no armor'}`
       : `Health ${Math.ceil(state.health)} of 100 · $${state.budget.toLocaleString()} support · mission ${callbacks.getRules().inventoryPause ? 'paused' : 'still running'}`;
-    parts.innerHTML = `<header class="kit-head"><button class="kit-back" id="kit-close" data-act="close" data-key="close">${planning ? '‹ Back' : '‹ Back to the mission'}</button><div><h1 id="kit-title">Your kit</h1><p>${esc(about)}</p></div></header>
+    parts.innerHTML = `<header class="kit-head"><button class="kit-back" id="kit-close" data-act="close" data-key="close">${planning ? '‹ Back' : '‹ Back to the mission'}</button><div>${planning ? flowSteps(1) : ''}<h1 id="kit-title">Your kit</h1><p>${esc(about)}</p></div></header>
       <aside class="kit-panel"><div class="kit-panel-body">${slots[selected] ? gunPanel(selected, planning, state) : itemPanel(selected, planning)}</div>
-      <div class="kit-panel-foot"><p id="kit-status" role="status">${esc(note)}</p>${planning ? '<button class="primary" data-act="deploy" id="kit-deploy" data-key="deploy">Deploy</button>'
+      <div class="kit-panel-foot"><p id="kit-status" role="status">${esc(note)}</p>${planning ? '<button class="primary" data-act="deploy" id="kit-deploy" data-key="deploy">Start the mission</button>'
         : `<div class="kit-buttons"><button class="secondary" data-act="holster" data-key="holster"${kit().equipped === 'unarmed' ? ' disabled' : ''}>${kit().equipped === 'unarmed' ? 'Hands are empty' : 'Empty hands'}</button><button class="secondary" data-act="detonate" data-key="detonate">Detonate (B)</button></div><button class="secondary" data-act="restock" data-key="restock" title="Debug: refill equipment and support cash to $10,000">Refill equipment and cash (debug)</button>`}</div></aside>`;
     view?.showBench(kit(), selected);
     drawLabels();
@@ -178,7 +179,7 @@ export function createKitMenu(callbacks) {
     callbacks.onOpen(mode); shown = true; dialog.dataset.view = 'bench'; dialog.showModal();
     // Without WebGL there is no bench, but the kit can still be chosen from the labels.
     if (!view) try { view = createKitView(canvas); view.onLayout(moveLabels); } catch { dialog.classList.add('no-bench'); }
-    render(); dialog.querySelector('#kit-close').focus();
+    render(); (dialog.querySelector('#kit-deploy') ?? dialog.querySelector('#kit-close')).focus();
   }
   // Escape steps back: from the armoury to the bench, and from the bench out.
   const back = event => { event.preventDefault(); if (trying) acts.bench(); else close(); };

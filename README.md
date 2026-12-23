@@ -36,7 +36,7 @@ Player health is the large bordered panel at the bottom left, with a thick bar a
 - V: switch first person / overhead. M: open/close a top-down tactical map; the map pauses simulation and returns to your previous play view. On the map, use **Viewing floor** to select a story or **Next floor (F)** to cycle floors (keyboard F also works).
 - Left mouse: use the equipped weapon/item. Hold for automatic assault rifle or M134 fire; other weapons fire once per click. First person aims at the crosshair; overhead aims toward the cursor at eye height.
 - Hold ` (the key above Tab): show everything at once: goal, compass, health, ammunition, kit and all the keys. The rest of the time the screen stays nearly empty and each part appears when it changes or matters. **Settings → Interface** has an always-on HUD, its size, and switches for the noticing marks and the goal on the compass.
-- Tab: open/close inventory (or loadout planning before deployment). E: open/close a nearby door, collect the archive, or free a captive (then face them and press E to have them wait or follow). Shift+Tab remains available for backward keyboard focus navigation in menus.
+- Tab: open/close inventory (or your kit, once a map is chosen). E: open/close a nearby door, collect the archive, or free a captive (then face them and press E to have them wait or follow). Shift+Tab remains available for backward keyboard focus navigation in menus.
 - 1–5: equip assault rifle, pistol, shotgun, sniper rifle, M134 minigun respectively, if carried. 6–8: grenade, flashbang, det cord, if any are left.
 - Mouse wheel (first person): cycle through slots 1–8, skipping anything not carried or used up. Wheel down is next.
 - H: holster to empty hands; press again to draw your last firearm.
@@ -137,6 +137,7 @@ Both work with the map open. The corner panel shows what they are doing. They pi
 
 Each named gun fires a real cartridge. `src/calibers.js` holds one published load per cartridge, with a link to its source, and barrel length adjusts its speed. `src/ballistics.js` turns that energy into damage. How many hits a guard takes is **game balance, not medical or ballistic fact**.
 
+- **Guns:** guards carry a pistol, or a submachine gun fired in short bursts; armored ones more often have the latter. Each submachine gun round does less harm than a pistol's. Set **Their guns** on the custom mission screen to choose.
 - **Armor:** one guard wears armor by default, a vest in some missions and plates in others; the briefing says what to expect. Change **Armored enemies** and **Armor worn** in planning. A slim vest (bare head) stops handgun rounds. Rifle plates (helmet and pouches) stop most rifle rounds, but not standard .338, .300 Norma, .50 or 6.8x51. Armor wears out as it is hit, and never covers the head or limbs.
 - **Ammunition:** solid core beats armor one level up, for less damage. Hollow-point does more damage but loses a level. Standard sits between.
 - **Subsonic** is quieter and weaker. .300 Blackout and 8.6 Blackout have heavy subsonic loads made for it, so they lose the least.
@@ -175,6 +176,8 @@ Furniture is made of the parts you see (`src/furniture-makeup.js`), so a shot be
 - **Tip a table or bookcase:** tap **U**.
 - A fallen body or shoved furniture behind a door holds it shut for a while. Guards push past in the end.
 - Grenades bounce and roll, so they can be banked round a corner. Furniture shields you from a blast according to what it is made of.
+
+Starting always goes the same way: choose the map (a designed mission, or a custom one), choose your kit, then **Start the mission** on the kit screen. The top of each screen shows where you are.
 
 On the briefing, **Choose your kit** opens a bench with everything you carry laid out on it. Click a thing, or its name, to set how many you bring; click a gun to set its ammunition, speed and suppressor, and **Swap for another gun** to compare it with the others in the armoury. Entry and weather are on the briefing; **Custom mission** also has the building, goal, time of day, guards and armor. Your planned kit is saved in browser storage separately from the sandbox rules. Gear is already owned and does not consume support funds. Guards remain part of the same mission.
 

@@ -30,7 +30,7 @@ import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, wea
 import { stairDressFor, dressKinds, railWalls } from './stair-dress.js';
 import { createScenePost } from './scene-post.js';
 import { createSceneEffects } from './scene-effects.js';
-import { doorFrame, chooseSwing, swingAngle } from './door-swing.js';
+import { doorFrame, chooseSwing, garageSide, swingAngle } from './door-swing.js';
 import { flipDrift } from './furniture.js';
 import { shoving } from './shove.js';
 import { createRoofMesh } from './roof-mesh.js';
@@ -185,7 +185,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   });
   // Swinging doors: each leaf and its cracks hang from a pivot at the hinge end, and turn
   // as the simulation says (src/door-motion.js).
-  const doorSwings = map.doors.map(() => { const pivot = new THREE.Group(); scene.add(pivot); return { pivot, hinge: 0, angle: 0, hung: [] }; });
+  const doorSwings = map.doors.map(() => { const pivot = new THREE.Group(); scene.add(pivot); return { pivot, hinge: 0, angle: 0, hung: [], turned: new THREE.Matrix4() }; });
   let swingState = null;
   function hangDoor(i, hinge) {
     const swingInfo = doorSwings[i], [hx, hz] = doorFrame(map.doors[i]).end(hinge);
@@ -194,13 +194,14 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     for (const object of leaf) { object.updateWorldMatrix(true, false); scene.attach(object); }
     swingInfo.pivot.rotation.y = 0; swingInfo.pivot.position.set(hx, 0, hz); swingInfo.pivot.updateMatrixWorld(true);
     for (const object of leaf) swingInfo.pivot.attach(object);
+    // The handle goes at the other end from the hinges.
+    const lever = doors[i].getObjectByName('lever'); if (lever) lever.rotation.y = hinge > 0 ? Math.PI : 0;
     swingInfo.hinge = hinge;
   }
   // A garage door goes up and over instead: it turns about its top edge, into the building.
   map.doors.forEach((door, i) => {
     if (!door.garage) return;
-    const swingInfo = doorSwings[i], alongX = door.size[0] >= door.size[1], at = side => alongX ? [door.position[0], door.position[1] + side] : [door.position[0] + side, door.position[1]];
-    const side = (map.rooms ?? []).some(room => inside(at(1), room.center, room.size)) ? 1 : -1;
+    const swingInfo = doorSwings[i], alongX = door.size[0] >= door.size[1], side = garageSide(map, door);
     swingInfo.pivot.position.set(door.position[0], elevation(door) + doorHeight(door), door.position[1]); swingInfo.pivot.updateMatrixWorld(true);
     for (const object of [doors[i], doorCracks[i]]) swingInfo.pivot.attach(object);
     swingInfo.lift = angle => { swingInfo.pivot.rotation[alongX ? 'x' : 'z'] = (alongX ? -side : side) * angle; };
@@ -213,6 +214,13 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       swingInfo.angle = leaf.angle;
       swingInfo.pivot.rotation.y = swingAngle(door, leaf.hinge, leaf.side, leaf.angle);
     });
+  }
+  // What carries a mark on a door from where the leaf hangs shut to where it is now.
+  const back = new THREE.Matrix4();
+  function doorTurn(i) {
+    const { pivot, turned, angle } = doorSwings[i];
+    pivot.updateMatrix(); turned.copy(pivot.matrix).multiply(back.makeTranslation(-pivot.position.x, -pivot.position.y, -pivot.position.z));
+    return { matrix: turned, angle: pivot.rotation.x + pivot.rotation.y + pivot.rotation.z || angle };
   }
   // The held firearm, its hands and its muzzle flash (src/weapon-view.js).
   const held = createWeaponView({ decorate: lighting.decorate, parent: firstPerson }), flash = held.flash;
@@ -470,7 +478,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const lookSeeds = new WeakMap();   // missions without a seed still get one look per deployment
   function rebuildGuard(i, state, guard) {
     const seed = state.missionSeed || (lookSeeds.has(state) ? lookSeeds.get(state) : lookSeeds.set(state, Math.floor(Math.random() * 1e6)).get(state));
-    const key = `${seed}:${guard.id}:${!!guard.armored}:${guard.armor}`;
+    const key = `${seed}:${guard.id}:${!!guard.armored}:${guard.armor}:${guard.gun}`;
     if (guards[i].userData.lookKey === key) return;
     const old = guards[i], fresh = createGuardVisual(heatMaterial, { body: 'skinned', look: guardLook(map.id, guard, seed), bodyMaterial: guardBodyMaterial });
     fresh.userData.lookKey = key; fresh.visible = old.visible;
@@ -682,20 +690,19 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     mateArrow.visible = mateVisual.visible && !overview && mate.health > 0; mateRing.visible = mateVisual.visible && overview && mate.health > 0;
     if (mateArrow.visible) mateArrow.position.set(mate.position[0], mate.elevation + 2.1 - (mate.duck ?? 0) * 0.7, mate.position[1]);
     if (mateRing.visible) mateRing.position.set(mate.position[0], mate.elevation + 0.15, mate.position[1]);
-    // Marks follow what they sit on: wall pieces, closed doors, intact furniture, the shown floor.
+    // Marks follow what they sit on: wall pieces, doors (which carry them as they swing), intact furniture, the shown floor.
     drawnState = state;
     impactEffects.update(dt, currentCamera, state, owner => {
       switch (owner.kind) {
         case 'piece': return wallDisplay[owner.index] === 1;
-        // Bullet holes on a door are drawn where it hangs closed, so they wait for it to shut.
-        case 'door': return doors[owner.index]?.visible && doorSwings[owner.index].angle < 0.01;
+        case 'door': return doors[owner.index]?.visible;
         // Marks do not travel: they go when the piece they were made on is moved.
         case 'prop': return !propBroken(state, owner.index) && onLevel(map.props[owner.index]) && (!owner.place || owner.place === propAt(state, map, owner.index).position);
         case 'decor': return !decorBroken(state, owner.index) && onLevel(map.decor[owner.index]);
         case 'world': return !overview || owner.level === undefined || owner.level === selectedLevel;
         default: return false;
       }
-    }, { daylight: Math.max(0.2, lightingProfile(state.timeOfDay ?? rules.timeOfDay ?? 'day').daylight ?? 1), vision: mapOpen ? 'off' : state.inventory.vision, wicks });
+    }, { daylight: Math.max(0.2, lightingProfile(state.timeOfDay ?? rules.timeOfDay ?? 'day').daylight ?? 1), vision: mapOpen ? 'off' : state.inventory.vision, wicks, carried: owner => owner.kind === 'door' ? doorTurn(owner.index) : null });
     lighting.setDynamicLights([...(muzzleLight ? [muzzleLight] : []), ...impactEffects.lights()].slice(0, 4));
     objective.rotation.y += dt * 0.6;
     extraction.material.opacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;

@@ -2,7 +2,8 @@ import { damageWall, rayBox } from './destruction.js';
 import { ammoTypes, equippedWeapon, gunFor } from './kit.js';
 import { alertGuards, damageCaptive, damageGuard, damageMate, shatterWindow } from './combat.js';
 import { damageDoor } from './doors.js';
-import { doorCenter, doorSize, elevation, windowCenter, windowSize, propBox, propsOf, decorBox } from './world.js';
+import { rayDoor } from './door-swing.js';
+import { elevation, windowCenter, windowSize, propBox, propsOf, decorBox } from './world.js';
 import { damageProp, damageDecor } from './furniture-damage.js';
 import { pushProp } from './furniture-tip.js';
 import { crossing } from './furniture-makeup.js';
@@ -48,7 +49,8 @@ function traceShot(state, map, rules, gun, origin, direction, damage, wallPower,
   }
   roomLights(map).forEach((fixture, i) => { if (!state.destroyedLights?.[i]) consider(fixture.position, fixture.size ?? [.46, .07, .46], 'light', i); });
   for (const piece of state.wallPieces) if (piece.hp > 0) consider(piece.center, piece.size, 'wall', piece);
-  map.doors.forEach((door, i) => { if (!state.doors[i]) consider(doorCenter(door), doorSize(door), 'door', i); });
+  // A door is in the way wherever its leaf is: across the doorway, or standing open.
+  map.doors.forEach((_, i) => { const d = rayDoor(state, map, i, origin, direction, 80); if (d !== null) hits.push({ distance: d, kind: 'door', object: i }); });
   (map.windows ?? []).forEach((window, i) => { if (state.windowHealth[i] > 0) consider(windowCenter(window), windowSize(window), 'glass', i); });
   // Furniture is traced through the parts it is drawn from, so a shot between table legs meets nothing.
   propsOf(state, map).forEach((prop, index) => {
@@ -87,7 +89,7 @@ function traceShot(state, map, rules, gun, origin, direction, damage, wallPower,
       softHits.push({ kind: 'decor', index: hit.object, distance: hit.distance, position: origin.map((v, i) => v + direction[i] * hit.distance), soft: true });
       continue;
     }
-    if (hit.distance > 80 || hit.kind === 'wall' && hit.object.hp <= 0 || hit.kind === 'door' && state.doors[hit.object] || hit.kind === 'guard' && (hit.object.health <= 0 || hitGuards.has(hit.object))) continue;
+    if (hit.distance > 80 || hit.kind === 'wall' && hit.object.hp <= 0 || hit.kind === 'door' && state.doorHealth[hit.object] <= 0 || hit.kind === 'guard' && (hit.object.health <= 0 || hitGuards.has(hit.object))) continue;
     if (hit.kind === 'wall' && hit.object.material === 'drywall') {
       const key = `${hit.object.wall}:${Math.round(hit.distance * 1e7)}`;
       if (drywallImpacts.has(key)) continue;

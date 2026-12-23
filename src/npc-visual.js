@@ -108,10 +108,10 @@ export function getGuardBodyMaterials() {
   return sharedBodyMaterials;
 }
 
-// The first-person pistol without hands or suppressor, in low detail: one mesh per main
+// A first-person gun without hands or suppressor, in low detail: one mesh per main
 // colour. Every guard with the same model shares the geometry.
 const sidearms = new Map();
-function sidearm(model) {
+function gunPieces(model) {
   if (sidearms.has(model)) return sidearms.get(model);
   const byColor = new Map();
   for (const part of model.parts) if (!part.role) byColor.set(part.color, [...byColor.get(part.color) ?? [], part]);
@@ -130,12 +130,12 @@ export function createGuardVisual(material, { body = 'capsules', look = null, bo
     ? capsuleBody(group, material)
     : skinnedBody(group, look ?? guardLook('', { id: 0 }), bodyMaterial);
 
-  // Sidearm: first-person model without hands/suppressor, aligned with +X attachment.
-  const weapon = new THREE.Group(); weapon.name = 'guard-pistol'; group.add(weapon);
+  // Their gun: first-person model without hands/suppressor, aligned with +X attachment.
+  const weapon = new THREE.Group(); weapon.name = 'guard-gun'; group.add(weapon);
   const model = new THREE.Group(); model.rotation.y = -Math.PI / 2; model.position.x = -0.03; weapon.add(model);
-  const pistol = modelFor(`pistol:${look?.pistol ?? ''}`) ?? modelFor('pistol');
-  weapon.userData.model = look?.pistol ?? null;
-  for (const { color, geometry } of sidearm(pistol)) {
+  const gun = (look?.smg && modelFor(`smg:${look.smg}`)) ?? modelFor(`pistol:${look?.pistol ?? ''}`) ?? modelFor('pistol');
+  weapon.userData.model = look?.smg ?? look?.pistol ?? null;
+  for (const { color, geometry } of gunPieces(gun)) {
     const mesh = new THREE.Mesh(geometry, material(color));
     mesh.castShadow = true; model.add(mesh);
   }
@@ -144,17 +144,20 @@ export function createGuardVisual(material, { body = 'capsules', look = null, bo
     new THREE.OctahedronGeometry(0.06),
     new THREE.MeshBasicMaterial({ color: 0xffd486 }),
   );
-  muzzleFlash.position.x = -pistol.muzzle[2] + 0.02;
+  muzzleFlash.position.x = -gun.muzzle[2] + 0.02;
   weapon.add(muzzleFlash);
 
-  const forward = new THREE.Vector3(1, 0, 0), direction = new THREE.Vector3();
+  // Sights up whichever way it points: turning +X straight onto the direction rolls the gun over
+  // when a guard faces the other way.
+  const direction = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), level = new THREE.Vector3(0, 1, 0), turned = new THREE.Matrix4();
   group.userData.update = guard => {
     const pose = guardPose(guard);
     update(guard, pose);
     const attachment = guardWeaponPose(guard, pose);
     weapon.visible = attachment.visible;
     weapon.position.set(...attachment.position);
-    weapon.quaternion.setFromUnitVectors(forward, direction.set(...attachment.direction));
+    side.crossVectors(direction.set(...attachment.direction), level).normalize(); up.crossVectors(side, direction);
+    weapon.quaternion.setFromRotationMatrix(turned.makeBasis(direction, up, side));
     muzzleFlash.visible = !!guard.aimTarget && (guard.recoil ?? 0) > 0.65;
   };
   return group;

@@ -26,12 +26,13 @@ if (!isMainThread) {
     const worker = new Worker(new URL(import.meta.url), { workerData: data });
     worker.once('message', resolve); worker.once('error', reject);
   });
-  // One job per check, a few at a time so the computer stays usable.
+  // One job per check, half as many at a time as the computer has threads so it stays usable.
+  // SCORE_LANES=24 (say) runs more of them; the numbers are the same, only sooner.
   const batches = Array.from({ length: SEEDS / BATCH }, (_, batch) => Array.from({ length: BATCH }, (_, index) => batch * BATCH + index + 1));
   const jobs = [{}, ...botRuns.flatMap(run => batches.map(seeds => ({ run, seeds })))], results = [];
   let next = 0;
   const lane = async () => { while (next < jobs.length) { const index = next++; results[index] = await work(jobs[index]); } };
-  await Promise.all(Array.from({ length: Math.min(jobs.length, Math.max(1, availableParallelism() >> 1)) }, lane));
+  await Promise.all(Array.from({ length: Math.min(jobs.length, Number(process.env.SCORE_LANES) || Math.max(1, availableParallelism() >> 1)) }, lane));
 
   const range = results[0], missions = botRuns.map(run => summarise(results.filter((_, index) => jobs[index].run === run).flat()));
   const metrics = Object.assign({}, range.metrics, ...missions.map((result, index) => missionMetrics(botRuns[index].key, result)));

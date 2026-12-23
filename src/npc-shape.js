@@ -85,6 +85,12 @@ export const skinTones = [0xe6c3a1, 0xd8a97f, 0xbf8a5f, 0x9c6a45, 0x7a4f32, 0x5b
 export const hairTones = [0x1a1614, 0x2f231b, 0x4a3728, 0x6b543c, 0x242220];
 
 export function guardLook(mapId, guard, seed = 0) {
+  const look = dress(mapId, guard, seed);
+  if (guard.gun !== 'smg') return look;
+  const models = guardSmgs[look.style];
+  return { ...look, smg: models[Math.floor(seededRandom((seed * 31 + (guard.id ?? 0) * 7 + 3) >>> 0)() * models.length)] };
+}
+function dress(mapId, guard, seed) {
   const random = seededRandom((seed * 7919 + (guard.id ?? 0) * 104729 + 17) >>> 0);
   const pick = list => list[Math.floor(random() * list.length) % list.length];
   const chance = p => random() < p;
@@ -113,6 +119,8 @@ export const mateLook = {
   style: 'tactical', pistol: 'glock19', top: 0x2f7fb8, bottom: 0x23282e, skin: skinTones[2], hair: hairTones[0], boots: 0x1f1b17, accent: 0x14181c,
   headwear: 'cap', shortSleeves: false, gloves: true, vest: 'none', balaclava: false, goggles: false, glasses: true, girth: 1,
 };
+// kit.js smgModels: compact ones for security, full-size ones for the rest.
+export const guardSmgs = { security: ['mp5', 'mp5k'], tactical: ['mp5', 'apc45', 'apc10'] };
 export const guardPistols = { security: ['glock19', 'glock19', 'glock17'], tactical: ['m17', 'm17', 'm17', 'glock19'] };
 
 // ---- Colour & procedural AO helpers --------------------------------------------

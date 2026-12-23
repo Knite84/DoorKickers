@@ -8,12 +8,14 @@ import { rayBox } from './destruction.js';
 import { walkTo } from './walking.js';
 import { openDoor } from './door-motion.js';
 import { intruders } from './intruders.js';
-import { guardDisabled, guardShotInterval, guardEye } from './npc-body.js';
+import { guardDisabled, guardEye } from './npc-body.js';
 import { stepWoundedCover, fireGuardShot, coverClear } from './guard-tactics.js';
-import { sightHalfAngle, suspicionFactor } from './guard-traits.js';
+import { roll, sightHalfAngle, suspicionFactor } from './guard-traits.js';
 import { stepRoutine } from './guard-posts.js';
+import { lookAround, looking } from './look-around.js';
 import { stepWounds } from './guard-wounds.js';
 import { stepWeapon, weaponReady, afterShot } from './guard-weapon.js';
+import { pullTrigger } from './guard-guns.js';
 import { stepRadio } from './guard-radio.js';
 
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -161,7 +163,11 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
       const sprints = arrestsOn(rules) && guard.mode === 'pursue' && guard.target.armed === false;
       const blockedRendezvous = guard.mode === 'gather' && !segmentClear(state, map, eye(guard), [guard.target.position[0], guard.target.elevation + 1.5, guard.target.position[1]]);
       if (gap(guard.position, guard.target.position) > stop || Math.abs(elevation(guard) - guard.target.elevation) > 0.5 || blockedRendezvous) walk(guard, guard.target, sprints ? chaseSpeed(rules) : rules.patrolSpeed * multiplier, state, map, delta, movePlayer);
-      else if (guard.mode !== 'gather') { guard.mode = 'search'; guard.heading += delta * 0.7; }
+      else if (guard.mode !== 'gather') {
+        // There, and nobody about: look one way and then another. A new report starts it over.
+        if (guard.mode !== 'search' || guard.searching?.target !== guard.target) guard.searching = { target: guard.target, since: state.elapsed, base: guard.heading, arc: looking.search, seed: (guard.id ?? 0) + Math.floor(state.elapsed) };
+        guard.mode = 'search'; lookAround(guard, state.elapsed, guard.searching);
+      }
     } else if (guard.routine) stepRoutine(guard, state, rules, (target, speed) => walk(guard, target, speed, state, map, delta, movePlayer));
     else {
       const target = guard.path[guard.waypoint];
@@ -174,8 +180,9 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
       guard.aimTarget = foe.eye;
       guard.heading = Math.atan2(foe.position[1] - guard.position[1], foe.position[0] - guard.position[0]);
       if (state.elapsed >= guard.nextShot) {
-        guard.nextShot = state.elapsed + (guard.mode==='peek'?Math.max(2.4,guardShotInterval(guard)):guardShotInterval(guard));
-        fireGuardShot(state,map,rules,guard);
+        // Leaning out of cover, they send one burst and get back in.
+        const round = pullTrigger(guard, state.elapsed, () => roll(guard), guard.mode === 'peek' ? 2.4 : 0);
+        fireGuardShot(state, map, rules, guard, round);
         state.seen = true;
         afterShot(state, guard);
       }

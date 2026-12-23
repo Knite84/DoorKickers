@@ -5,7 +5,8 @@
 // swings: away from whoever opened it, on the hinge whose open leaf clears walls and furniture
 // best. How the leaf then moves is src/door-motion.js.
 import { piecesInArea } from './spatial.js';
-import { activeProps, propHeight, elevation, doorHeight } from './world.js';
+import { rayBox } from './destruction.js';
+import { activeProps, propHeight, elevation, doorCenter, doorHeight, doorSize, inside } from './world.js';
 
 export const swing = {
   open: Math.PI / 2 * 0.96, // how far an open door turns, radians (just short of the wall)
@@ -54,15 +55,52 @@ export function leafClash(state, map, door, hinge, side) {
   return clash;
 }
 
+// The end each door hangs from, for the whole mission: the one whose open leaf clears walls and
+// furniture best, counting both ways it can swing. Hinges stay put, so the handle can too.
+const hingeOf = (state, map, door) => {
+  if (door.hinge) return door.hinge;
+  const sides = door.swing ? [door.swing] : [-1, 1], clash = hinge => sides.reduce((sum, side) => sum + leafClash(state, map, door, hinge, side), 0);
+  return clash(1) < clash(-1) - 1e-9 ? 1 : -1;
+};
+export const doorHinges = (state, map) => map.doors.map(door => hingeOf(state, map, door));
+
 // Pick the hinge and side for opening `door` from `opener` ([x, z] plan position,
 // or null). A map can fix either with door.hinge and door.swing (each -1 or 1).
 export function chooseSwing(state, map, door, opener) {
   const { alongX } = doorFrame(door);
   const away = opener ? -Math.sign((alongX ? opener[1] - door.position[1] : opener[0] - door.position[0]) || 1) : 1;
   const side = door.swing ?? away;
-  if (door.hinge) return { hinge: door.hinge, side };
-  const options = [-1, 1].map(hinge => ({ hinge, clash: leafClash(state, map, door, hinge, side) }));
-  // Ties keep the same end every time, so a door does not hop between hinges.
-  options.sort((a, b) => a.clash - b.clash || a.hinge - b.hinge);
-  return { hinge: options[0].hinge, side };
+  return { hinge: state.hinges?.[map.doors.indexOf(door)] ?? hingeOf(state, map, door), side };
+}
+
+// Which side of a garage door is indoors: it lifts up and over, that way.
+export function garageSide(map, door) {
+  const { alongX } = doorFrame(door), at = side => alongX ? [door.position[0], door.position[1] + side] : [door.position[0] + side, door.position[1]];
+  return (map.rooms ?? []).some(room => inside(at(1), room.center, room.size)) ? 1 : -1;
+}
+
+// ---- A leaf standing open ----
+// It can be shot, chopped and blown up like a shut one. Everything about a hit on it is worked
+// out where the leaf hangs shut, and turned to where it stands now.
+const rotate = (v, axis, angle) => {
+  const i = (axis + 1) % 3, j = (axis + 2) % 3, c = Math.cos(angle), s = Math.sin(angle), out = [...v];
+  out[i] = v[i] * c - v[j] * s; out[j] = v[i] * s + v[j] * c; return out;
+};
+// { point, way } to where it hangs shut and { pointOut, wayOut } back, or null for a door that is
+// shut or broken.
+export function openLeaf(state, map, index) {
+  const leaf = state?.leaves?.[index], door = map.doors[index];
+  if (!leaf || !state.doors[index] || !(state.doorHealth[index] > 0)) return null;
+  const { alongX, end } = doorFrame(door), [hx, hz] = door.garage ? door.position : end(leaf.hinge);
+  const pivot = [hx, door.garage ? elevation(door) + doorHeight(door) : 0, hz], axis = !door.garage ? 1 : alongX ? 0 : 2;
+  const angle = door.garage ? (alongX ? -1 : 1) * garageSide(map, door) * leaf.angle : swingAngle(door, leaf.hinge, leaf.side, leaf.angle);
+  const moved = by => point => rotate(point.map((v, i) => v - pivot[i]), axis, by).map((v, i) => v + pivot[i]);
+  return { point: moved(-angle), way: way => rotate(way, axis, -angle), pointOut: moved(angle), wayOut: way => rotate(way, axis, angle) };
+}
+// How far along a ray a door is met, shut or open, or null.
+export function rayDoor(state, map, index, origin, direction, limit) {
+  const door = map.doors[index];
+  if (!state.doors[index]) return rayBox(origin, direction, doorCenter(door), doorSize(door), limit);
+  const leaf = openLeaf(state, map, index);
+  return leaf && rayBox(leaf.point(origin), leaf.way(direction), doorCenter(door), doorSize(door), limit);
 }

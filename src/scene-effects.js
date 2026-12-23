@@ -22,7 +22,7 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 export function createSceneEffects({ scene, renderer, lighting, map }) {
-  const color = new THREE.Color(), dummy = new THREE.Object3D(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const color = new THREE.Color(), dummy = new THREE.Object3D(), zero = new THREE.Matrix4().makeScale(0, 0, 0), moved = new THREE.Matrix4();
   const disposables = [];
 
   // ---- chips and casings (loose bits) ----------------------------------------
@@ -244,7 +244,8 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
   let flameClock = 0;
   const fireLights = [];
   // `wicks`: burning rags in the air (src/tool-view.js).
-  function update(dt, camera, state, markVisible, { daylight = 1, vision = 'off', wicks = [] } = {}) {
+  // `carried`: for a mark on something that swings, { matrix, angle } of where it is now.
+  function update(dt, camera, state, markVisible, { daylight = 1, vision = 'off', wicks = [], carried = () => null } = {}) {
     dt = Math.min(dt, 0.1);
     // Fires keep burning: flames, smoke and a flickering light while state.fires lasts.
     flameClock += dt; fireLights.length = 0;
@@ -321,9 +322,10 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
     let marksChanged = false;
     marks.forEach((mark, i) => {
       if (!mark.used) return;
-      const shown = !!markVisible(mark.owner);
-      if (shown === mark.shown) return;
-      mark.shown = shown; markMesh.setMatrixAt(i, shown ? mark.matrix : zero); marksChanged = true;
+      const shown = !!markVisible(mark.owner), carrier = shown ? carried(mark.owner) : null, angle = carrier?.angle ?? 0;
+      if (shown === mark.shown && angle === mark.angle) return;
+      mark.shown = shown; mark.angle = angle; marksChanged = true;
+      markMesh.setMatrixAt(i, !shown ? zero : carrier ? moved.multiplyMatrices(carrier.matrix, mark.matrix) : mark.matrix);
     });
     if (marksChanged) markMesh.instanceMatrix.needsUpdate = true;
     // Lights fade.

@@ -164,6 +164,7 @@ export function guardPose(guard) {
     }
   }
 
+  const hold = longGunHold(guard, bob);
   if (guard.aimTarget && !guardDisabled(guard)) {
     const horizontal = Math.hypot(guard.aimTarget[0] - guard.position[0], guard.aimTarget[2] - guard.position[1]);
     const pitch = Math.max(-1.2, Math.min(1.2, Math.atan2(
@@ -180,9 +181,19 @@ export function guardPose(guard) {
     pose.leftShoulder[0] += 0.025;
     for (const [side, sign] of [['left', -1], ['right', 1]]) {
       // Injured arms keep their protective pose; the remaining arm fires alone.
-      if (injuries[`${side}Arm`]) continue;
+      if (injuries[`${side}Arm`] || hold) continue;
       pose[`${side}Elbow`] = [0.24 * c + 0.11 * s - recoil, 1.33 + bob + 0.24 * s - 0.11 * c, sign * 0.18];
       pose[`${side}Hand`] = [(0.5 - recoil) * c, 1.34 + bob + (0.5 - recoil) * s, sign * 0.05];
+    }
+    // Cheek down to the stock.
+    if (hold) { pose.head[0] += 0.025; pose.head[1] -= 0.035; pose.head[2] += 0.04; }
+  }
+  if (hold) {
+    // The left shoulder comes forward, which is what lets that hand reach the fore-end.
+    for (const side of ['leftShoulder', 'rightShoulder']) rotateY(pose[side], pose.chest, hold.twist);
+    for (const [side, out] of [['left', -0.35], ['right', 0.55]]) {
+      const { elbow, hand } = bendArm(pose[`${side}Shoulder`], hold[side], [-0.1, -1, out]);
+      pose[`${side}Elbow`] = elbow; pose[`${side}Hand`] = hand;
     }
   }
 
@@ -215,17 +226,46 @@ export function guardPose(guard) {
   return world;
 }
 
+// A long gun takes both hands. Where they are, and which way the gun points, facing local +X:
+// shouldered at a target, held low across the body otherwise, and turned up to change its
+// magazine or clear it. Null for a pistol, or when a hurt arm leaves only one hand.
+function longGunHold(guard, bob = 0) {
+  if (guard.gun !== 'smg' || guard.injuries?.leftArm || guard.injuries?.rightArm || guard.surrendered || guard.ragdoll || guardDisabled(guard) || (guard.fallen && !guard.aimTarget)) return null;
+  const along = (hand, way, far, drop = 0) => hand.map((v, i) => v + way[i] * far - (i === 1 ? drop : 0));
+  if (guard.aimTarget) {
+    const across = Math.hypot(guard.aimTarget[0] - guard.position[0], guard.aimTarget[2] - guard.position[1]);
+    const pitch = Math.max(-1.2, Math.min(1.2, Math.atan2(guard.aimTarget[1] - ((guard.elevation ?? 0) + 1.45 + bob - (guard.duck ?? 0) * 0.65), across)));
+    const way = [Math.cos(pitch), Math.sin(pitch), -0.12 / Math.max(1, across)], right = along([-0.01 - (guard.recoil ?? 0) * 0.02, 1.44 + bob, 0.12], way, 0.36);
+    return { twist: 0.6, way, right, left: along(right, way, 0.115, 0.015) };
+  }
+  if (guard.weapon && guard.weapon.state !== 'ready') {
+    const jammed = guard.weapon.state === 'jammed', way = [0.84, 0.36, -0.4], right = [0.25, 1.2 + bob, 0.13], work = Math.sin((guard.breath ?? 0) * 6) * 0.03;
+    return { twist: 0.4, way, right, left: jammed ? along(right, way, 0.08 + work, -0.07) : along(right, way, 0.05, 0.12 + work) };
+  }
+  const way = [0.7, -0.65, -0.3], right = [0.2, 1.13 + bob, 0.15];
+  return { twist: 0.35, way, right, left: along(right, way, 0.115, 0.01) };
+}
+// An arm from `shoulder` to a hand at `reach`, its elbow bent toward `hint`. Bones keep their length.
+const upperArm = 0.3048, foreArm = 0.2289;
+function bendArm(shoulder, reach, hint) {
+  const span = reach.map((v, i) => v - shoulder[i]), far = Math.hypot(...span) || 1, way = span.map(v => v / far), length = Math.max(0.1, Math.min(upperArm + foreArm - 0.004, far));
+  const along = (upperArm ** 2 - foreArm ** 2 + length ** 2) / (2 * length), out = Math.sqrt(Math.max(0, upperArm ** 2 - along ** 2));
+  const lean = hint.reduce((sum, v, i) => sum + v * way[i], 0), side = hint.map((v, i) => v - way[i] * lean), size = Math.hypot(...side) || 1;
+  return { elbow: shoulder.map((v, i) => v + way[i] * along + side[i] / size * out), hand: shoulder.map((v, i) => v + way[i] * length) };
+}
+
 export const guardEye = guard => [
   guard.position[0] + (guard.lean?.[0] ?? 0),
   (guard.elevation ?? 0) + 1.65 - (guard.duck ?? 0) * 0.78,
   guard.position[1] + (guard.lean?.[1] ?? 0),
 ];
 
-// Shared attachment and muzzle position keep the pistol and tracer on the hand.
+// Shared attachment and muzzle position keep the gun and tracer on the hand.
 export function guardWeaponPose(guard, pose = guardPose(guard)) {
   const hand = guard.injuries?.rightArm ? 'leftHand' : 'rightHand';
   const position = pose[hand];
-  const offset = guard.aimTarget ? guard.aimTarget.map((v, i) => v - position[i]) : [Math.cos(guard.heading) * 0.5, -0.866, Math.sin(guard.heading) * 0.5];
+  const hold = guard.aimTarget ? null : longGunHold(guard), c = Math.cos(guard.heading), s = Math.sin(guard.heading);
+  const offset = hold ? [hold.way[0] * c - hold.way[2] * s, hold.way[1], hold.way[0] * s + hold.way[2] * c] : guard.aimTarget ? guard.aimTarget.map((v, i) => v - position[i]) : [Math.cos(guard.heading) * 0.5, -0.866, Math.sin(guard.heading) * 0.5];
   const length = Math.hypot(...offset) || 1, direction = offset.map(v => v / length);
   return {
     position, direction,
@@ -313,7 +353,6 @@ function topple(guard, zone, hit) {
 
 export const guardDisabled = guard => guard.health <= 0 || !!guard.incapacitated || !!guard.surrendered;
 export const guardSpeed = guard => guard.fallen ? 0 : guard.injuries?.leftLeg && guard.injuries?.rightLeg ? 0.25 : guard.injuries?.leftLeg || guard.injuries?.rightLeg ? 0.48 : 1;
-export const guardShotInterval = guard => guard.injuries?.leftArm || guard.injuries?.rightArm ? 1.8 : 0.8;
 
 // How hard hits throw a body. A bullet gives it the momentum it loses on the way (kg·m/s):
 // real bullets don't knock people over, so this is a nudge that grows with the round.

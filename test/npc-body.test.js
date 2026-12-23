@@ -33,7 +33,7 @@ test('engaging guards raise their arms, face the player and fire from the visibl
   assert.deepEqual(state.events.find(e=>e.type==='guard-shot').origin,attachment.muzzle);
   const visual = createGuardVisual(color=>new THREE.MeshStandardMaterial({color}));
   visual.userData.update(guard);
-  const gun = visual.getObjectByName('guard-pistol');
+  const gun = visual.getObjectByName('guard-gun');
   assert.equal(gun.visible,true);
   assert.deepEqual(gun.position.toArray(),attachment.position);
   assert.ok(new THREE.Vector3(1,0,0).applyQuaternion(gun.quaternion).distanceTo(new THREE.Vector3(...attachment.direction))<1e-8);

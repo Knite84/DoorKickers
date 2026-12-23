@@ -5,13 +5,15 @@ import { defaults } from '../src/rules.js';
 import { createMission, stepMission } from '../src/simulation.js';
 import { damageGuard, sendGuardReport } from '../src/combat.js';
 import { guardPose } from '../src/npc-body.js';
-import { MAGAZINE, afterShot, stepWeapon, weaponReady, reloadTime, jamChance } from '../src/guard-weapon.js';
+import { guardGuns } from '../src/guard-guns.js';
+import { afterShot, stepWeapon, weaponReady, reloadTime, jamChance } from '../src/guard-weapon.js';
 import { radioDelay, radioError, stepRadio } from '../src/guard-radio.js';
 
+const MAGAZINE = guardGuns.pistol.magazine;
 const open = { ...courtyard, bounds: { minX: -12, maxX: 12, minZ: -8, maxZ: 8 }, walls: [], doors: [], props: [], windows: [], ceilings: [], rooms: [], patrols: [[[0, 0], [1, 0]], [[-6, 4], [-6, 5]], [[-6, -4], [-6, -5]]] };
 // A solid pillar a few metres behind the guard gives somewhere to hide.
 const pillar = { ...open, walls: [{ center: [-3, 0], size: [0.6, 2.4] }] };
-const rules = { ...defaults, awareness: 3, sightRange: 10, guardCount: 3, invulnerable: true, missionSeed: 11 };
+const rules = { ...defaults, awareness: 3, sightRange: 10, guardCount: 3, invulnerable: true, missionSeed: 11, guardGuns: 'pistols' };
 const steady = { perception: 0.5, discipline: 0.5, communication: 0.5, handling: 0.5, nerve: 0.5 };
 function ready(traits = steady, map = open, options = rules) {
   const state = createMission(map, options); state.status = 'active'; state.player = [4, 0];

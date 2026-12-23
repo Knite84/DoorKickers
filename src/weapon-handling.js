@@ -154,12 +154,14 @@ export const sway = {
   lookLag: 0.006, lookMax: 0.04, lagRate: 12,   // weapon trails fast mouse turns
 };
 // Where the weapon rests, in camera space: the position of the model's origin (by the grip
-// or trigger) and how it is turned [pitch, yaw, roll], so its near side shows. Drawn only.
+// or trigger) and how it is turned [pitch, yaw, roll], so its near side shows. The pistol
+// is held out in front instead, so it points where you aim (owner, 2026-12-23): turned in and up
+// by just enough to meet the middle of the view about 8 m away. Drawn only.
 export const hipPosition = [0.15, -0.175, -0.42];
 const rests = {
   rifle: { position: hipPosition, turn: [0.03, 0.16, -0.14] },
   smg: { position: [0.145, -0.17, -0.42], turn: [0.04, 0.18, -0.14] },
-  pistol: { position: [0.105, -0.125, -0.4], turn: [0.05, 0.24, -0.1] },
+  pistol: { position: [0.105, -0.125, -0.4], turn: [0.0164, 0.0138, 0] },
   dmr: { position: [0.16, -0.2, -0.42], turn: [0.03, 0.15, -0.13] },
   sniper: { position: [0.17, -0.215, -0.42], turn: [0.02, 0.14, -0.12] },
   lmg: { position: [0.17, -0.215, -0.42], turn: [0.03, 0.17, -0.12] },

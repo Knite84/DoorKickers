@@ -6,7 +6,7 @@
 //   voice → muffle (lowpass) → direction (panner) → bus (weapons, effects, steps) → master → limiter → speakers
 //               └→ reverb send → the current room's reverb → master
 // Audio stays optional: if the browser blocks it, every call quietly does nothing.
-import { gunSounds, suppressed as suppressedMix, subsonic as subsonicMix, stepSounds, stepLoudness, stepVolume, nonGunVolume, reverbs, loudness, effectSounds, ringing, fireSound, ambience } from './sound-plan.js';
+import { gunSounds, suppressed as suppressedMix, subsonic as subsonicMix, stepSounds, stepLoudness, stepVolume, nonGunVolume, reverbs, loudness, effectSounds, ringing, fireSound, ambience, pitchSpread } from './sound-plan.js';
 
 export const audioLimits = { voices: 40 };
 
@@ -71,15 +71,15 @@ export function createGunAudio() {
     return { input, t };
   }
   // Layers. Each schedules itself on `into` at time `t` and stops on its own.
-  function burst(into, t, { gain, type, frequency, q = 0.7, decay, rate = 1, delay = 0 }) {
+  function burst(into, t, { gain, type, frequency, q = 0.7, decay, rate = 1, delay = 0, attack = 0.002 }) {
     if (!(gain > 0)) return;
     const source = context.createBufferSource(), filter = context.createBiquadFilter(), envelope = context.createGain();
     source.buffer = noise; source.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
     filter.type = type; filter.frequency.value = frequency; filter.Q.value = q;
     const start = t + delay;
-    envelope.gain.setValueAtTime(0, start); envelope.gain.linearRampToValueAtTime(gain, start + 0.002); envelope.gain.setTargetAtTime(0, start + 0.002, decay);
+    envelope.gain.setValueAtTime(0, start); envelope.gain.linearRampToValueAtTime(gain, start + attack); envelope.gain.setTargetAtTime(0, start + attack, decay);
     source.connect(filter).connect(envelope).connect(into);
-    source.start(start, Math.random() * 1.5); source.stop(start + decay * 7 + 0.01);
+    source.start(start, Math.random() * 1.5); source.stop(start + attack + decay * 7 + 0.01);
     source.onended = () => { source.disconnect(); filter.disconnect(); envelope.disconnect(); };
   }
   function tone(into, t, { gain, from, to = from, decay, type = 'sine', delay = 0 }) {
@@ -95,16 +95,17 @@ export function createGunAudio() {
   // A recipe from sound-plan's effectSounds: every layer, repeated `count` times with scatter.
   function playRecipe(recipe, options) {
     let length = 0;
-    for (const layer of recipe.layers) length = Math.max(length, (layer.delay ?? 0) + (layer.spread ?? 0) + layer.decay * 7);
+    for (const layer of recipe.layers) length = Math.max(length, (layer.delay ?? 0) + (layer.spread ?? 0) + (layer.attack ?? 0) + layer.decay * 7);
     const v = voice({ ...options, length });
     if (!v) return;
+    const pitch = 1 + (Math.random() * 2 - 1) * pitchSpread;   // never quite the same twice
     for (const layer of recipe.layers) {
       for (let i = 0; i < (layer.count ?? 1); i++) {
         const delay = (layer.delay ?? 0) + (layer.count > 1 ? Math.random() * (layer.spread ?? 0) : 0);
+        const scatter = pitch * (layer.count > 1 ? 0.8 + Math.random() * 0.45 : 1);
         if (layer.tone) {
-          const scatter = layer.count > 1 ? 0.8 + Math.random() * 0.45 : 1;
           tone(v.input, v.t, { gain: layer.gain, from: layer.from * scatter, to: (layer.to ?? layer.from) * scatter, decay: layer.decay, type: layer.tone, delay });
-        } else burst(v.input, v.t, { gain: layer.gain, type: layer.noise, frequency: layer.freq, q: layer.q ?? 0.7, decay: layer.decay, rate: layer.rate ?? 1, delay });
+        } else burst(v.input, v.t, { gain: layer.gain, type: layer.noise, frequency: layer.freq * scatter, q: layer.q ?? 0.7, decay: layer.decay, rate: layer.rate ?? 1, delay, attack: layer.attack });
       }
     }
   }
@@ -121,7 +122,7 @@ export function createGunAudio() {
       if (buses) { buses.effects.gain.value = buses.steps.gain.value = effectsLevel * nonGunVolume; buses.ambience.gain.value = ambienceLevel * nonGunVolume; }
     },
     // Ambience for this frame, from sound-plan's ambienceMix(): looping beds faded to their
-    // gains, and now and then a call (a bird, a cricket) somewhere around the listener.
+    // gains, and now and then a call (a gust in the leaves) somewhere around the listener.
     setAmbience(mix, dt) {
       if (!ready()) return;
       const t = context.currentTime;

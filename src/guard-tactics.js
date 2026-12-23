@@ -7,6 +7,7 @@ import { keptDamage } from './materials.js';
 import { guardEye, guardWeaponPose, hitGuard, rayCapsule } from './npc-body.js';
 import { foeEye, mateUp } from './intruders.js';
 import { aimSpread } from './guard-wounds.js';
+import { gunOf } from './guard-guns.js';
 
 const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 // Foliage can hide a guard above its planter, but only solid geometry stops fire.
@@ -122,11 +123,12 @@ function random(guard) {
   guard.aimSeed=(Math.imul(guard.aimSeed??((guard.id??0)+1)*7919,1664525)+1013904223)>>>0;
   return guard.aimSeed/4294967296;
 }
-export function fireGuardShot(state,map,rules,guard) {
-  const target=foeEye(state,guard);
+// `round` counts the shots of one burst: each lands a little wider than the one before.
+export function fireGuardShot(state,map,rules,guard,round=0) {
+  const target=foeEye(state,guard), gun=gunOf(guard), damage=rules.guardDamage*gun.damage;
   // Wounds always disturb aim; guards with a temperament also have ordinary human dispersion.
   const severity=(100-guard.health)/100;
-  const spread=(guard.wounded?0.055+severity*0.16+(guard.injuries?.leftArm||guard.injuries?.rightArm?0.06:0):0)+(guard.traits?aimSpread(state,guard,rules):0);
+  const spread=(guard.wounded?0.055+severity*0.16+(guard.injuries?.leftArm||guard.injuries?.rightArm?0.06:0):0)+(guard.traits?aimSpread(state,guard,rules):0)+round*gun.climb;
   if (spread>0) {
     const eye=guardEye(guard), length=Math.hypot(...target.map((v,i)=>v-eye[i]));
     const angle=random(guard)*Math.PI*2, radius=Math.sqrt(random(guard))*length*spread;
@@ -155,12 +157,12 @@ export function fireGuardShot(state,map,rules,guard) {
   const mateHit=mateUp(state)?hitGuard(state.mate,origin,direction,stop):null;
   let hit=rayCapsule(origin,direction,[state.player[0],(state.playerY??0)+0.3,state.player[1]],[exposed[0],exposed[1]-0.05,exposed[2]],0.28,stop);
   // Whichever of you is in front takes it.
-  if(mateHit&&(hit===null||mateHit.distance<hit)) { hit=null; stop=mateHit.distance; damageMate(state,rules.guardDamage*force(stop),{zone:mateHit.zone,joint:mateHit.joint,direction,origin}); }
-  if(hit!==null) { stop=hit; damagePlayer(state,rules,rules.guardDamage*force(hit),[origin[0],origin[2]]); }
+  if(mateHit&&(hit===null||mateHit.distance<hit)) { hit=null; stop=mateHit.distance; damageMate(state,damage*force(stop),{zone:mateHit.zone,joint:mateHit.joint,direction,origin}); }
+  if(hit!==null) { stop=hit; damagePlayer(state,rules,damage*force(hit),[origin[0],origin[2]]); }
   // Glass never stops the bullet, but it breaks, as it does for the player's shots. The guard
   // who shot it out does not then report it as suspicious damage.
   (map.windows??[]).forEach((window,i)=> {
     if(state.windowHealth[i]>0&&rayBox(origin,direction,windowCenter(window),windowSize(window),stop)!==null) { shatterWindow(state,map,i); guard.evidenceSeen?.push(`window:${i}`); }
   });
-  state.events.push({type:'guard-shot',origin,position:origin.map((v,i)=>v+direction[i]*stop),hitPlayer:hit!==null});
+  state.events.push({type:'guard-shot',gun:gun.sound,origin,position:origin.map((v,i)=>v+direction[i]*stop),hitPlayer:hit!==null});
 }

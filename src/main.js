@@ -30,6 +30,7 @@ import { createHud, hudMarkup } from './hud.js';
 import { loadSettings, saveSettings, loadBindings, saveBindings, actionLookup, keyLabel } from './settings.js';
 import { createSettingsMenu } from './settings-menu.js';
 import { createScreens } from './screens.js';
+import { kitCanOpen } from './flow-steps.js';
 import { createTimeline, missionResult, observeMission } from './debrief.js';
 import { assistedBy, challengeStatus, interactionTarget, missionType } from './objectives.js';
 import { loadRecords, measures, recordKey, recordResult, saveRecords } from './records.js';
@@ -323,7 +324,7 @@ const kitMenu = createKitMenu({
   modelChanged: id => { const full = weaponSpec(weaponKey(state.inventory, id)).magazine; state.inventory.magazines[id] = full; if (state.inventory.equipped === id) { state.ammo = full; state.reloadUntil = 0; } },
   restock: () => restockEquipment(state),
 });
-function openKit() { kitMenu.open(['planning', 'complete', 'captured', 'arrested', 'failed'].includes(state.status) ? 'planning' : 'inventory'); }
+function openKit() { if (kitCanOpen(screens.current())) kitMenu.open(['planning', 'complete', 'captured', 'arrested', 'failed'].includes(state.status) ? 'planning' : 'inventory'); }
 function toggleAim() {
   if (view !== 'first' || mapOpen || menuVisible || state.status !== 'active' || !weapons[state.inventory.equipped]) return;
   aimed = !aimed;
@@ -697,7 +698,7 @@ function frame(now) {
       audio.shot('pistol', { position: effect.position, heard: hearing(state, map, effect.position, ears, 18 * speakerReach), suppressed: !!effect.shot.suppressed, subsonic: effect.subsonic });
       continue;
     }
-    if (effect.type === 'guard-shot' && effect.origin) audio.shot('guard', { position: effect.origin, heard: hearing(state, map, effect.origin, ears, 18 * speakerReach) });
+    if (effect.type === 'guard-shot' && effect.origin) audio.shot(effect.gun ?? 'guard', { position: effect.origin, heard: hearing(state, map, effect.origin, ears, 18 * speakerReach) });
     if (effect.type === 'furniture-break') heardEffect(`break-${breakEffect(map, effect)}`, effect.position);
     else if (eventSounds[effect.type]) heardEffect(eventSounds[effect.type], effect.position);
     scene?.eventEffect(effect, state);

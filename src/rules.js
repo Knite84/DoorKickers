@@ -9,6 +9,7 @@ export const schema = {
   guardCount: { label: 'Guard count', group: 'Mission', min: 0, max: 8, step: 1, value: 3, setup: true },
   armoredGuards: { label: 'Armored guards', group: 'Mission', min: 0, max: 8, step: 1, value: 1, setup: true },
   armorType: { label: 'What armored guards wear', group: 'Mission', options: ['mixed', 'vest', 'plate'], value: 'mixed', setup: true },
+  guardGuns: { label: 'What guards shoot with', group: 'Mission', options: ['mixed', 'pistols', 'smgs'], value: 'mixed', setup: true },
   missionSeed: { label: 'Mission seed (0 = new each deployment)', group: 'Mission', min: 0, max: 999999, step: 1, value: 0, setup: true },
   teammate: { label: 'Teammate (quiet: holds fire until you shoot or someone is found; armed: shoots on sight)', group: 'Mission', options: ['none', 'quiet', 'armed'], value: 'none', setup: true },
   budget: { label: 'Support budget', group: 'Mission', min: 0, max: 10000, step: 250, value: 1000, setup: true, unit: '$' },

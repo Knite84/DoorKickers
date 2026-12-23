@@ -16,7 +16,7 @@ export const missions = {
     brief: 'The people renting this house keep two sets of accounts. The honest one is in a drawer in town. Bring out the other: it is in the primary closet, at the far end of the bedroom wing.',
     intel: ['Two guards stay on Main. One walks the great room, kitchen and dining room; the other keeps to the bedroom hall and primary bedroom.', 'A third goes where he likes.', 'Nobody is expecting trouble: no armor.'],
     success: 'The ledger is out, and so are you.',
-    rules: { objective: 'archive', timeOfDay: 'dusk', guardCount: 3, armoredGuards: 0, guardVariation: true },
+    rules: { objective: 'archive', timeOfDay: 'dusk', guardCount: 3, armoredGuards: 0, guardGuns: 'mixed', guardVariation: true },
     site: {
       objective: { position: [7.65, -2.25], elevation: main, radius: 1.2, label: 'Primary closet', item: 'ledger' },
       rounds: [['great room', 'kitchen', 'dining'], ['bedroom hall', 'primary bedroom']],
@@ -28,7 +28,7 @@ export const missions = {
     brief: 'A witness is being kept in the lower level until someone decides what to do with them. Find the room and take them out to the lakeside lawn; the rest is arranged. The garden path brings you to the lower level without using the stairs; the front door does not.',
     intel: ['One guard never leaves Foundation, and wears a handgun vest.', 'Another walks between the great room and the rear deck.', 'Two more could be anywhere.'],
     success: 'The guest has checked out.',
-    rules: { objective: 'rescue', timeOfDay: 'night', guardCount: 4, armoredGuards: 1, armorType: 'vest', guardVariation: true },
+    rules: { objective: 'rescue', timeOfDay: 'night', guardCount: 4, armoredGuards: 1, armorType: 'vest', guardGuns: 'mixed', guardVariation: true },
     site: {
       entries: { courtyard: frontWalk, 'west gallery': { position: [-10, -9], elevation: 0, yaw: -1.9, label: 'Garden path · outside Foundation' } },
       extraction: { position: [4, -11], elevation: 0, radius: 1.5 },
@@ -42,7 +42,7 @@ export const missions = {
     brief: 'The lease is up and nobody is leaving. Put down or take the surrender of every guard on both floors, then walk out of the front door.',
     intel: ['Two guards hold Foundation in rifle plates. Handgun rounds barely mark them, solid core or not: bring a rifle with solid core, or aim for the head and legs.', 'One works the great room and kitchen, another the bedroom wing. Four more could be anywhere.', 'Gunfire indoors brings most of the house. Choose where you want them to come from.'],
     success: 'Every room is yours.',
-    rules: { objective: 'clear', timeOfDay: 'day', guardCount: 8, armoredGuards: 2, armorType: 'plate', guardVariation: true },
+    rules: { objective: 'clear', timeOfDay: 'day', guardCount: 8, armoredGuards: 2, armorType: 'plate', guardGuns: 'mixed', guardVariation: true },
     site: {
       entries: { courtyard: { position: [-9.5, -11], elevation: 0, yaw: -2.3, label: 'Lakeside lawn · enter Foundation' }, 'west gallery': driveway },
       extraction: { ...frontWalk, radius: 1.2 },

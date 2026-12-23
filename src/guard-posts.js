@@ -1,3 +1,4 @@
+import { lookAround } from './look-around.js';
 import { seededRandom, rollTraits, trait, paceFactor, lingerFactor } from './guard-traits.js';
 
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -90,8 +91,8 @@ export function stepRoutine(guard, state, rules, walk) {
     routine.pauseUntil = state.elapsed + (1.5 + roll(routine) * 3) * lingerFactor(guard) * (guard.pathDwell?.[guard.waypoint] ?? 1);
     routine.scanBase = guard.heading;
     routine.scanArc = 0.45 + trait(guard, 'perception') * 0.9;
-    routine.scanRate = 0.7 + roll(routine) * 0.7;
+    routine.scanSeed = roll(routine) * 100;
   }
-  if (state.elapsed < routine.pauseUntil) guard.heading = routine.scanBase + Math.sin((state.elapsed - routine.pauseFrom) * routine.scanRate) * routine.scanArc;
+  if (state.elapsed < routine.pauseUntil) lookAround(guard, state.elapsed, { since: routine.pauseFrom, base: routine.scanBase, arc: routine.scanArc, seed: routine.scanSeed });
   else advance(guard, state);
 }

@@ -10,6 +10,7 @@
 import { rayBox } from './destruction.js';
 import { furnitureClass } from './furniture.js';
 import { surfaceAt } from './surface-plan.js';
+import { openLeaf } from './door-swing.js';
 import { doorCenter, doorSize, windowCenter, windowSize, propBox, decorBox, supportHeight } from './world.js';
 import { piecesAlong } from './spatial.js';
 
@@ -103,7 +104,7 @@ function struck(state, map, impact) {
     const piece = state.wallPieces[impact.piece];
     return piece ? { center: piece.center, size: piece.size, owner: { kind: 'piece', index: impact.piece }, piece } : null;
   }
-  if (impact.kind === 'door') { const door = map.doors[impact.index]; return door ? { center: doorCenter(door), size: doorSize(door), owner: { kind: 'door', index: impact.index } } : null; }
+  if (impact.kind === 'door') { const door = map.doors[impact.index]; return door ? { center: doorCenter(door), size: doorSize(door), leaf: openLeaf(state, map, impact.index), owner: { kind: 'door', index: impact.index } } : null; }
   if (impact.kind === 'glass') { const window = map.windows?.[impact.index]; return window ? { center: windowCenter(window), size: windowSize(window), owner: { kind: 'window', index: impact.index } } : null; }
   if (impact.kind === 'prop' && impact.first) return { center: impact.first.center, size: impact.first.size, back: impact.last, owner: { kind: 'prop', index: impact.index, place: impact.place } };
   if (impact.kind === 'prop' || impact.kind === 'decor') {
@@ -124,7 +125,8 @@ export function shotMarks(state, map, pellet) {
   const direction = unit(sub(hits[0].position, pellet.origin));
   const faces = hits.map(hit => {
     const box = struck(state, map, hit);
-    const sides = box && boxFaces(pellet.origin, direction, box.center, box.size);
+    // Marks on a door are placed where it hangs shut, and src/scene.js swings them with the leaf.
+    const leaf = box?.leaf, sides = box && boxFaces(leaf ? leaf.point(pellet.origin) : pellet.origin, leaf ? leaf.way(direction) : direction, box.center, box.size);
     // Furniture is hit part by part: the way out may be through another one.
     const back = sides && box.back && boxFaces(pellet.origin, direction, box.back.center, box.back.size);
     if (back) sides.exit = back.exit;
@@ -132,8 +134,9 @@ export function shotMarks(state, map, pellet) {
   });
   faces.forEach(({ hit, box, sides }, i) => {
     const entry = sides?.entry ?? { point: hit.position, normal: direction.map(v => -v) };
+    const outside = side => box?.leaf ? { point: box.leaf.pointOut(side.point), normal: box.leaf.wayOut(side.normal) } : { point: side.point, normal: side.normal };
     const cls = effectClass(map, { ...hit, pieceObject: box?.piece, normal: entry.normal });
-    bursts.push({ effect: cls, point: entry.point, normal: entry.normal });
+    bursts.push({ effect: cls, ...(sides ? outside(entry) : { point: entry.point, normal: entry.normal }) });
     if (cls === 'flesh') { marks.push(...bloodMarks(state, map, hit.position, direction, faces.slice(i + 1))); return; }
     const recipe = recipes[cls];
     if (!recipe.mark || !box || !sides) return;
@@ -143,7 +146,7 @@ export function shotMarks(state, map, pellet) {
     const through = i < faces.length - 1 || pellet.stopped === false || hit.soft;
     if (through && (!next || next.distance - sides.exit.distance > cavity)) {
       marks.push({ cell: recipe.mark.cell, point: sides.exit.point, normal: sides.exit.normal, size: recipe.mark.size * 1.3, owner: box.owner, exit: true });
-      if (cls === 'drywall' || cls === 'wood' || cls === 'masonry') bursts.push({ effect: cls, point: sides.exit.point, normal: sides.exit.normal, small: true });
+      if (cls === 'drywall' || cls === 'wood' || cls === 'masonry') bursts.push({ effect: cls, ...outside(sides.exit), small: true });
     }
   });
   return { bursts, marks };

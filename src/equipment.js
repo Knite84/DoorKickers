@@ -8,6 +8,7 @@ import { pushProp } from './furniture-tip.js';
 import { durability } from './furniture.js';
 import { hitGuard, guardPose, pushBody } from './npc-body.js';
 import { openDoor } from './door-motion.js';
+import { openLeaf, rayDoor } from './door-swing.js';
 import { crossing } from './furniture-makeup.js';
 import { keptDamage } from './materials.js';
 import { gatherSolids, stepBit } from './loose-bits.js';
@@ -31,7 +32,10 @@ function nearbyHit(state, map, origin, direction, reach, blockProps = false) {
     if (d !== null && d < closest) { closest = d; hit = { kind, object, center, size, position: origin.map((v, i) => v + direction[i] * d) }; }
   };
   for (const piece of state.wallPieces) if (piece.hp > 0) consider(piece.center, piece.size, 'wall', piece);
-  map.doors.forEach((door, i) => { if (!state.doors[i]) consider(doorCenter(door), doorSize(door), 'door', i); });
+  map.doors.forEach((door, i) => {
+    const d = rayDoor(state, map, i, origin, direction, closest);
+    if (d !== null && d < closest) { closest = d; hit = { kind: 'door', object: i, center: doorCenter(door), size: doorSize(door), leaf: openLeaf(state, map, i), position: origin.map((v, axis) => v + direction[axis] * d) }; }
+  });
   (map.windows ?? []).forEach((window, i) => { if (state.windowHealth[i] > 0) consider(windowCenter(window), windowSize(window), 'glass', i); });
   if (blockProps) {
     map.props.forEach((_, index) => { const box = propBox(state, map, index); if (box) consider(box.center, box.size, 'prop', index); });
@@ -97,14 +101,17 @@ function blast(state, map, rules, position, radius = 3, power = 120, heading, in
   }
   if (rules.destructibleWalls) removeUnsupportedPieces(state.wallPieces);
   if (rules.destructibleDoors) map.doors.forEach((door, index) => {
-    if (state.doors[index]) return;
-    const d = Math.hypot(door.position[0] - position[0], door.position[1] - position[2], elevation(door) + 1 - position[1]);
+    const leaf = openLeaf(state, map, index);
+    if (state.doors[index] && !leaf) return;
+    // An open leaf is met where it stands, not in the doorway.
+    const shut = [door.position[0], elevation(door) + 1, door.position[1]], middle = leaf ? leaf.pointOut(shut) : shut;
+    const d = Math.hypot(...middle.map((v, axis) => v - position[axis]));
     if (d >= radius) return;
     const exposure = innerRadius > 0 ? Math.max(0, 1 - Math.max(0, d - innerRadius) / (radius - innerRadius)) : Math.max(0.25, 1 - d / radius);
     // Test the blast-facing surface, rather than the center inside the door's own collider.
     const source = position;
-    const direction = [(door.position[0] - position[0]) / (d || 1), (elevation(door) + 1 - position[1]) / (d || 1), (door.position[1] - position[2]) / (d || 1)];
-    const hitDistance = rayBox(source, direction, doorCenter(door), doorSize(door), d);
+    const direction = middle.map((v, axis) => (v - position[axis]) / (d || 1));
+    const hitDistance = rayDoor(state, map, index, source, direction, d);
     const surface = source.map((v, axis) => v + direction[axis] * Math.max(0, (hitDistance ?? d) - 0.02));
     if (segmentClear(state, map, source, surface, -1, { glass: false })) damageDoor(state, map, index, exposure * power * rules.blastDamage);
   });
@@ -194,7 +201,7 @@ function applyEquipment(state, map, rules, origin, rawDirection) {
   }
   if (id === 'pickgun') {
     const hit = nearbyHit(state, map, origin, direction, 2.5);
-    if (hit?.kind !== 'door') return 'Aim at a closed door within reach.';
+    if (hit?.kind !== 'door' || state.doors[hit.object]) return 'Aim at a closed door within reach.';
     if (!state.lockedDoors[hit.object]) return 'This door is already unlocked. E opens it.';
     state.lockedDoors[hit.object] = false; state.nextUse = state.elapsed + 2;
     return openDoor(state, map, hit.object, state.player, 0.6) ? 'Lock opened quietly. Door picking gun kept.' : 'Unlocked, but something heavy is behind the door.';
@@ -217,12 +224,14 @@ function applyEquipment(state, map, rules, origin, rawDirection) {
     if (id === 'detcord') {
       if (hit.kind === 'guard' || hit.kind === 'glass') return 'Place det cord on a wall, floor, or door.';
       // `normal`: the way the surface faces, so it can be drawn lying flat on it.
-      const normal = boxFaces(origin, direction, hit.center, hit.size)?.entry.normal ?? [0, 1, 0];
+      const face = hit.leaf ? boxFaces(hit.leaf.point(origin), hit.leaf.way(direction), hit.center, hit.size) : boxFaces(origin, direction, hit.center, hit.size);
+      const flat = face?.entry.normal ?? [0, 1, 0], normal = hit.leaf ? hit.leaf.wayOut(flat) : flat;
       state.devices.push({ type: id, position: hit.position, normal, wall: hit.kind === 'wall' ? hit.object.wall : undefined, door: hit.kind === 'door' ? hit.object : undefined });
       state.inventory.items[id]--; state.nextUse = state.elapsed + 0.5;
       return 'Charge placed. Move clear, then press B to detonate placed charges.';
     }
     state.nextUse = state.elapsed + (id === 'axe' ? 0.65 : 0.45);
+    const stoodOpen = hit.kind === 'door' && state.doors[hit.object];
     if (hit.kind === 'door') {
       if (id === 'axe' && rules.destructibleDoors) damageDoor(state, map, hit.object, 70, hit.position);
       state.doors[hit.object] = true;
@@ -235,7 +244,7 @@ function applyEquipment(state, map, rules, origin, rawDirection) {
     if (hit.kind === 'decor') damageDecor(state, map, rules, hit.object, 'melee', durability.raw[id], hit.position);
     if (id === 'axe' || hit.kind === 'glass') alertGuards(state, rules, origin, 7, map);
     event(state, 'strike', hit.position);
-    return hit.kind === 'glass' ? `Window shattered with ${item.name.toLowerCase()}.` : hit.kind === 'door' ? 'Door forced open.' : hit.kind === 'wall' && hit.object.blastOnly ? 'Exterior masonry requires explosives.' : `${item.name} strike.`;
+    return hit.kind === 'glass' ? `Window shattered with ${item.name.toLowerCase()}.` : hit.kind === 'door' ? !stoodOpen ? 'Door forced open.' : id !== 'axe' ? 'That door is already open.' : state.doorHealth[hit.object] > 0 ? 'Door damaged.' : 'Door chopped apart.' : hit.kind === 'wall' && hit.object.blastOnly ? 'Exterior masonry requires explosives.' : `${item.name} strike.`;
   }
   if (id === 'claymore') {
     const position = [origin[0] + direction[0] * 0.8, (state.playerY ?? 0) + 0.15, origin[2] + direction[2] * 0.8];

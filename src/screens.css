@@ -38,6 +38,12 @@ body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
 .mission-more { display: grid; grid-template-columns: 1fr auto; gap: 1.3rem; margin-top: 1.3rem; } .mission-pick.is-custom strong { font-size: 1.15rem; }
 .mission-more .secondary { min-width: 9rem; background: #1d1814d9; border: 0; color: #f3ece0; }
 
+/* Where you are on the way into a mission (src/flow-steps.js); the kit screen shows it too. */
+.flow-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.2rem 0; margin: 0 0 0.6rem; padding: 0; font-size: max(12px, 0.8rem); line-height: 1.5; }
+.screen-card > .flow-steps { float: right; margin: 0.4rem 0 0 1.5rem; }   /* beside the title, so it takes no height */
+.flow-steps li { opacity: 0.72; } .flow-steps li[aria-current] { opacity: 1; font-weight: 700; } .flow-steps li.is-done::after { content: ' ✓'; }
+.flow-steps li + li::before { content: '›'; margin: 0 0.7rem; font-weight: 400; opacity: 0.7; }
+
 /* Briefing and custom mission. */
 .briefing-grid { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 1.8rem; margin-top: 1rem; }
 .screen .brief { max-width: 135ch; }

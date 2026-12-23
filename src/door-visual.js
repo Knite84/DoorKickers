@@ -46,7 +46,8 @@ export function createPaneledDoor(door, paint, bronze) {
   if (hardware.length) {
     const lever = new Mesh(combine(hardware), bronze);
     lever.castShadow = lever.receiveShadow = true;
-    mesh.add(lever);
+    // Made at the leaf's + end; src/scene.js turns it round when that is where the hinges are.
+    lever.name = 'lever'; mesh.add(lever);
   }
   return mesh;
 }

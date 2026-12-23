@@ -130,9 +130,9 @@ test('stage C: a walking guard steps every stride, a running guard less often, a
 test('stage C: ambience follows inside, time of day and weather', async () => {
   const { ambienceMix } = await import('../src/sound-plan.js');
   const day = ambienceMix({ indoor: false, time: 'day' }), inside = ambienceMix({ indoor: true, time: 'day' });
-  assert.equal(day.call.sound, 'bird'); assert.equal(day.roomTone, 0);
+  assert.equal(day.call.sound, 'leaves'); assert.equal(day.roomTone, 0);
   assert.ok(inside.roomTone > 0 && inside.wind < day.wind && inside.call.gain < 1);
-  assert.equal(ambienceMix({ indoor: false, time: 'night' }).call.sound, 'cricket');
+  assert.equal(ambienceMix({ indoor: false, time: 'night' }).call.sound, 'leaves');
   const rain = ambienceMix({ indoor: true, weather: 'rain' });
   assert.ok(rain.rain > 0 && rain.rainDull > 0 && rain.call === null);
 });
@@ -156,4 +156,15 @@ test('guards hear footsteps: walking nearby is heard, creeping is not, the rule 
   assert.equal(hearFootstep(state, courtyard, { ...defaults, footstepHearing: 0 }, feet, 'run', 'concrete'), 0);
   ({ state, feet } = setup(defaults));
   assert.equal(hearFootstep(state, courtyard, { ...defaults, footstepHearing: 2 }, feet, 'crouch', 'floor'), 1);
+});
+
+// The owner heard birds and seventies casino beeps (2026-12-23): steady high notes did that.
+test('no effect is a beep: tones are low knocks, and what rings is squeezed noise with some width', async () => {
+  const { effectSounds, stepSounds, gunSounds } = await import('../src/sound-plan.js');
+  for (const [name, recipe] of Object.entries(effectSounds)) for (const layer of recipe.layers) {
+    if (layer.tone) assert.ok(Math.max(layer.from, layer.to ?? 0) <= 400 && (layer.to ?? layer.from) <= layer.from, `${name} has a note at ${layer.from} Hz`);
+    else assert.ok((layer.q ?? 0.7) <= 8, `${name} is squeezed so far that it whistles`);
+  }
+  for (const [name, { knock }] of Object.entries(stepSounds)) assert.ok(knock.from <= 400, name);
+  for (const [name, { thump }] of Object.entries(gunSounds)) assert.ok(thump.from <= 400, name);
 });

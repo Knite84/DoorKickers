@@ -172,10 +172,16 @@ export const speakerReach = 3;
 
 // Effect recipes: lists of layers the engine plays together.
 //   { noise: filterType, freq, q, gain, decay, delay, rate }   a filtered noise burst
-//   { tone: wave, from, to, gain, decay, delay }                a pitched blip or ring
+//   { tone: wave, from, to, gain, decay, delay }                a low knock or thud
+// Tones stay low and short. A steady high one is a beep, and several are a slot machine, so
+// whatever rings (brass, glass, china, sheet metal) is `ting`: noise squeezed around a pitch,
+// which has the colour of the thing without being a note. Each play is pitched a little
+// differently too (`pitchSpread`), so a run of casings is not the same sound over and over.
 // `count` repeats a layer with random delays up to `spread` seconds and pitch scatter.
 // `reach` is how far the sound carries (as an alert reach) for the speakers' hearing model.
 const click = (freq, gain = 0.5, delay = 0) => ({ noise: 'bandpass', freq, q: 3, gain, decay: 0.008, delay });
+const ting = (freq, gain, decay, more = {}) => ({ noise: 'bandpass', freq, q: 7, gain, decay, ...more });
+export const pitchSpread = 0.12;
 export const effectSounds = {
   // weapon handling (the player's own, so no reach)
   magOut: { layers: [click(2600, 0.5), { noise: 'bandpass', freq: 1200, q: 1, gain: 0.3, decay: 0.05, delay: 0.015 }] },
@@ -189,33 +195,33 @@ export const effectSounds = {
   dryFire: { layers: [click(3500, 0.6)] },
   boxSwap: { layers: [{ tone: 'triangle', from: 180, to: 120, gain: 0.5, decay: 0.08 }, click(1500, 0.6, 0.05)] },
   // casings and debris landing
-  casingHard: { reach: 8, layers: [{ tone: 'sine', from: 3400, gain: 0.25, decay: 0.06 }, { tone: 'sine', from: 5300, gain: 0.18, decay: 0.05 }, { tone: 'sine', from: 7100, gain: 0.12, decay: 0.04 }, click(4500, 0.3)] },
+  casingHard: { reach: 8, layers: [click(3800, 1.1), ting(3300, 1.98, 0.012), ting(5600, 1.32, 0.009), click(3400, 0.66, 0.07), ting(4300, 0.77, 0.008, { delay: 0.07 }), click(3600, 0.33, 0.115)] },
   casingSoft: { reach: 4, layers: [{ noise: 'lowpass', freq: 700, gain: 0.3, decay: 0.02 }] },
-  hullHard: { reach: 7, layers: [{ tone: 'triangle', from: 900, to: 700, gain: 0.35, decay: 0.03 }, click(2000, 0.3)] },
+  hullHard: { reach: 7, layers: [{ noise: 'bandpass', freq: 850, q: 2, gain: 1.82, decay: 0.014 }, click(1900, 0.78), { noise: 'bandpass', freq: 950, q: 2, gain: 0.78, decay: 0.01, delay: 0.08 }] },
   debrisHard: { reach: 6, layers: [{ noise: 'bandpass', freq: 2200, q: 1, gain: 0.3, decay: 0.015 }] },
   debrisSoft: { reach: 3, layers: [{ noise: 'lowpass', freq: 600, gain: 0.25, decay: 0.02 }] },
   // bullet impacts, by the 6.1 effect class
   'impact-drywall': { reach: 10, layers: [{ noise: 'lowpass', freq: 900, gain: 0.6, decay: 0.04 }, { noise: 'highpass', freq: 2500, gain: 0.25, decay: 0.06, delay: 0.01 }] },
   'impact-wood': { reach: 10, layers: [{ tone: 'triangle', from: 260, to: 200, gain: 0.5, decay: 0.04 }, { noise: 'bandpass', freq: 900, q: 1, gain: 0.5, decay: 0.03 }] },
   'impact-masonry': { reach: 12, layers: [{ noise: 'highpass', freq: 2500, gain: 0.6, decay: 0.02 }, { noise: 'bandpass', freq: 1200, q: 0.8, gain: 0.35, decay: 0.05, delay: 0.005 }] },
-  'impact-metal': { reach: 14, layers: [{ tone: 'sine', from: 2100, gain: 0.35, decay: 0.15 }, { tone: 'sine', from: 3350, gain: 0.25, decay: 0.12 }, click(4000, 0.4)] },
-  'impact-ceramic': { reach: 10, layers: [{ tone: 'sine', from: 2800, gain: 0.3, decay: 0.05 }, { noise: 'highpass', freq: 3000, gain: 0.35, decay: 0.04 }] },
+  'impact-metal': { reach: 14, layers: [click(3600, 2.72), ting(1750, 3.74, 0.035), ting(2900, 2.38, 0.025), { noise: 'lowpass', freq: 700, gain: 1.19, decay: 0.03 }] },
+  'impact-ceramic': { reach: 10, layers: [ting(2600, 1.12, 0.014), { noise: 'highpass', freq: 3000, gain: 0.64, decay: 0.035 }, click(3200, 0.4, 0.05)] },
   'impact-fabric': { reach: 5, layers: [{ noise: 'lowpass', freq: 400, gain: 0.5, decay: 0.03 }] },
-  'impact-glass': { reach: 12, layers: [{ tone: 'sine', from: 4200, gain: 0.25, decay: 0.08, count: 4, spread: 0.08 }, { noise: 'highpass', freq: 3500, gain: 0.4, decay: 0.05 }] },
+  'impact-glass': { reach: 12, layers: [{ noise: 'highpass', freq: 3500, gain: 1, decay: 0.045 }, ting(4600, 1, 0.01, { count: 5, spread: 0.12 })] },
   'impact-flesh': { reach: 6, layers: [{ noise: 'lowpass', freq: 320, gain: 0.7, decay: 0.05 }, { tone: 'sine', from: 95, to: 60, gain: 0.4, decay: 0.05 }] },
   'impact-dirt': { reach: 8, layers: [{ noise: 'lowpass', freq: 600, gain: 0.5, decay: 0.05 }, { noise: 'bandpass', freq: 2000, q: 0.7, gain: 0.2, decay: 0.08, delay: 0.01 }] },
   // the house
-  doorOpen: { reach: 7, layers: [click(2000, 0.5), { tone: 'sawtooth', from: 300, to: 420, gain: 0.05, decay: 0.15, delay: 0.05 }, { noise: 'bandpass', freq: 600, q: 0.7, gain: 0.15, decay: 0.12, delay: 0.05 }] },
+  doorOpen: { reach: 7, layers: [click(2000, 0.5), click(1500, 0.3, 0.03), { noise: 'bandpass', freq: 600, q: 0.7, gain: 0.2, decay: 0.12, delay: 0.05 }] },
   doorClose: { reach: 9, layers: [{ tone: 'sine', from: 95, to: 60, gain: 0.55, decay: 0.08 }, { noise: 'lowpass', freq: 700, gain: 0.4, decay: 0.05 }, click(2200, 0.6, 0.03)] },
   doorLocked: { reach: 7, layers: [click(1500, 0.6), click(1700, 0.6, 0.06), click(1500, 0.5, 0.12), { tone: 'triangle', from: 260, gain: 0.15, decay: 0.03, delay: 0.06 }] },
   doorBreak: { reach: 14, layers: [{ noise: 'lowpass', freq: 1400, gain: 0.9, decay: 0.25 }, { noise: 'highpass', freq: 2500, gain: 0.5, decay: 0.05 }, { tone: 'sine', from: 80, to: 40, gain: 0.8, decay: 0.2 }, { noise: 'bandpass', freq: 900, q: 1, gain: 0.3, decay: 0.03, count: 5, spread: 0.4 }] },
-  glassBreak: { reach: 10, layers: [{ noise: 'highpass', freq: 3000, gain: 0.7, decay: 0.15 }, { tone: 'sine', from: 4500, gain: 0.18, decay: 0.08, count: 14, spread: 0.6 }] },
+  glassBreak: { reach: 10, layers: [{ noise: 'highpass', freq: 3000, gain: 0.7, decay: 0.15 }, { noise: 'bandpass', freq: 1800, q: 0.8, gain: 0.4, decay: 0.06 }, ting(4800, 0.45, 0.012, { count: 16, spread: 0.6 })] },
   breachDrywall: { reach: 10, layers: [{ noise: 'bandpass', freq: 1100, q: 0.8, gain: 0.7, decay: 0.18 }, { tone: 'sine', from: 90, to: 55, gain: 0.45, decay: 0.1 }, { noise: 'highpass', freq: 2500, gain: 0.2, decay: 0.03, count: 4, spread: 0.3 }] },
   breachTimber: { reach: 12, layers: [{ noise: 'highpass', freq: 2000, gain: 0.7, decay: 0.04 }, { tone: 'triangle', from: 240, to: 160, gain: 0.5, decay: 0.08 }, { noise: 'bandpass', freq: 800, q: 1, gain: 0.4, decay: 0.1 }] },
   'break-wood': { reach: 12, layers: [{ noise: 'highpass', freq: 1800, gain: 0.7, decay: 0.05 }, { tone: 'triangle', from: 220, to: 150, gain: 0.5, decay: 0.1 }, { noise: 'bandpass', freq: 700, q: 1, gain: 0.3, decay: 0.03, count: 6, spread: 0.5 }] },
   'break-fabric': { reach: 6, layers: [{ noise: 'bandpass', freq: 2500, q: 0.6, gain: 0.4, decay: 0.15 }, { noise: 'lowpass', freq: 400, gain: 0.4, decay: 0.08 }] },
-  'break-metal': { reach: 16, layers: [{ tone: 'sine', from: 420, gain: 0.4, decay: 0.4 }, { tone: 'sine', from: 655, gain: 0.3, decay: 0.35 }, { tone: 'sine', from: 990, gain: 0.25, decay: 0.3 }, { noise: 'lowpass', freq: 1200, gain: 0.5, decay: 0.1 }] },
-  'break-ceramic': { reach: 12, layers: [{ noise: 'highpass', freq: 2500, gain: 0.7, decay: 0.12 }, { tone: 'sine', from: 2600, gain: 0.2, decay: 0.06, count: 8, spread: 0.35 }] },
+  'break-metal': { reach: 16, layers: [{ noise: 'lowpass', freq: 1200, gain: 1.82, decay: 0.1 }, ting(480, 3.38, 0.09, { q: 5 }), ting(1150, 2.08, 0.06, { q: 5 }), click(2600, 1.56), { noise: 'bandpass', freq: 1500, q: 2, gain: 0.78, decay: 0.02, count: 4, spread: 0.4, delay: 0.06 }] },
+  'break-ceramic': { reach: 12, layers: [{ noise: 'highpass', freq: 2500, gain: 0.7, decay: 0.12 }, ting(2900, 0.5, 0.012, { count: 9, spread: 0.35 })] },
   'break-masonry': { reach: 12, layers: [{ noise: 'lowpass', freq: 900, gain: 0.8, decay: 0.2 }, { noise: 'highpass', freq: 2200, gain: 0.3, decay: 0.03, count: 6, spread: 0.4 }] },
   // big moments
   blast: { reach: 24, layers: [{ tone: 'sine', from: 70, to: 25, gain: 1, decay: 0.6 }, { noise: 'lowpass', freq: 700, gain: 1, decay: 0.45 }, { noise: 'highpass', freq: 1500, gain: 0.6, decay: 0.05 }, { noise: 'lowpass', freq: 220, gain: 0.8, decay: 1.4, rate: 0.5 }, { noise: 'bandpass', freq: 1400, q: 1, gain: 0.2, decay: 0.03, count: 10, spread: 1.2, delay: 0.3 }] },
@@ -226,7 +232,7 @@ export const effectSounds = {
   chairTip: { reach: 8, layers: [{ tone: 'triangle', from: 190, to: 120, gain: 0.5, decay: 0.07 }, { noise: 'bandpass', freq: 900, q: 1, gain: 0.4, decay: 0.03, count: 3, spread: 0.3, delay: 0.05 }, { tone: 'sine', from: 95, to: 60, gain: 0.5, decay: 0.1, delay: 0.3 }] },
   doorKick: { reach: 14, layers: [{ tone: 'sine', from: 110, to: 45, gain: 0.9, decay: 0.12 }, { noise: 'lowpass', freq: 1100, gain: 0.8, decay: 0.07 }, { noise: 'highpass', freq: 2200, gain: 0.3, decay: 0.03 }] },
   furnitureSlide: { reach: 8, layers: [{ noise: 'bandpass', freq: 420, q: 2, gain: 0.4, decay: 0.16 }, { tone: 'sawtooth', from: 95, to: 80, gain: 0.08, decay: 0.2 }] },
-  grenadeBounce: { reach: 8, layers: [{ tone: 'triangle', from: 900, to: 620, gain: 0.4, decay: 0.03 }, { noise: 'bandpass', freq: 1500, q: 1.5, gain: 0.5, decay: 0.02 }] },
+  grenadeBounce: { reach: 8, layers: [{ tone: 'triangle', from: 230, to: 150, gain: 0.4, decay: 0.025 }, { noise: 'bandpass', freq: 1300, q: 2, gain: 0.7, decay: 0.018 }] },
   meleeHit: { reach: 7, layers: [{ noise: 'lowpass', freq: 700, gain: 0.7, decay: 0.06 }, { tone: 'sine', from: 120, to: 70, gain: 0.4, decay: 0.06 }] },
 };
 // Ears ringing after a flashbang: a high tone and the rest of the mix dulled for this long.
@@ -286,10 +292,10 @@ Object.assign(effectSounds, {
   guardReload: { reach: 8, layers: [click(2400, 0.5), { noise: 'bandpass', freq: 1200, q: 1, gain: 0.3, decay: 0.05, delay: 0.02 }, click(1900, 0.7, 0.9), { tone: 'triangle', from: 300, to: 220, gain: 0.3, decay: 0.03, delay: 0.9 }, click(2800, 0.6, 1.25)] },
   guardJam: { reach: 8, layers: [click(3200, 0.6), click(2600, 0.6, 0.35), { noise: 'bandpass', freq: 1600, q: 1.5, gain: 0.35, decay: 0.06, delay: 0.5 }, click(2400, 0.7, 0.62)] },
   // Radio: a squelch, about a second of garbled speech-band chatter, and the closing squelch.
-  radio: { reach: 9, layers: [click(2600, 0.6), { noise: 'bandpass', freq: 1300, q: 2.2, gain: 0.35, decay: 0.05, count: 10, spread: 0.95, delay: 0.06 }, { tone: 'square', from: 1100, gain: 0.02, decay: 0.25, delay: 0.1 }, { noise: 'bandpass', freq: 2600, q: 3, gain: 0.4, decay: 0.03, delay: 1.1 }] },
+  radio: { reach: 9, layers: [click(2600, 0.6), { noise: 'bandpass', freq: 1300, q: 2.2, gain: 0.35, decay: 0.05, count: 10, spread: 0.95, delay: 0.06 }, { noise: 'bandpass', freq: 2600, q: 1.5, gain: 0.3, decay: 0.03, delay: 1.1 }] },
   // Ambience one-shots.
-  bird: { layers: [{ tone: 'sine', from: 3200, to: 4300, gain: 0.08, decay: 0.035, count: 4, spread: 0.45 }] },
-  cricket: { layers: [{ tone: 'sine', from: 4600, gain: 0.04, decay: 0.008, count: 7, spread: 0.22 }] },
+  // A gust in the leaves: soft, slow to come and slow to go.
+  leaves: { layers: [{ noise: 'bandpass', freq: 2600, q: 0.6, gain: 0.05, attack: 0.7, decay: 0.5, rate: 0.7 }, { noise: 'bandpass', freq: 1300, q: 0.6, gain: 0.04, attack: 0.9, decay: 0.6, rate: 0.6, delay: 0.2 }] },
 });
 
 // Guard footsteps: guards' movement is tracked between frames and a step plays every stride.
@@ -317,7 +323,8 @@ export const ambience = {
   roomTone: { lowpass: 180, gain: 0.05 },               // the low hum of a house
   wind: { lowpass: 500, gain: { day: 0.07, dusk: 0.06, night: 0.05 }, indoor: 0.25, sway: 0.12 },
   rain: { highpass: 1400, gain: 0.12, indoor: 0.45 },    // indoors: rain on the roof, duller
-  calls: { day: { sound: 'bird', perSecond: 0.35 }, dusk: { sound: 'bird', perSecond: 0.12 }, night: { sound: 'cricket', perSecond: 1.2 } },
+  // Now and then a gust through the leaves. No birds or crickets: made from tones, they chirp like a machine.
+  calls: { day: { sound: 'leaves', perSecond: 0.07 }, dusk: { sound: 'leaves', perSecond: 0.06 }, night: { sound: 'leaves', perSecond: 0.05 } },
   indoorCalls: 0.3,                                      // calls through the walls are quieter
 };
 // The ambience mix for a moment: gains for each bed and the call to play now and then.
@@ -328,6 +335,6 @@ export function ambienceMix({ indoor, time = 'day', weather = 'clear' }) {
   return {
     roomTone: indoor ? ambience.roomTone.gain : 0, wind, rain,
     rainDull: indoor ? 0.6 : 0,
-    call: weather === 'rain' && call.sound === 'bird' ? null : { sound: call.sound, perSecond: call.perSecond, gain: indoor ? ambience.indoorCalls : 1 },
+    call: weather === 'rain' ? null : { sound: call.sound, perSecond: call.perSecond, gain: indoor ? ambience.indoorCalls : 1 },
   };
 }

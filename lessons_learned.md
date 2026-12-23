@@ -226,3 +226,7 @@ An arm that is one solid piece with the tool in its hand swings its sleeve acros
 A dialog's `cancel` event cannot always be refused: Chrome closes it anyway when nobody has clicked or typed since the last one, and no code of ours runs. Handle Escape on `keydown`, and tidy up on the dialog's `close` event, which always comes.
 
 Swap a scene and its mission together, with no pause between them. Deploying used to wait a frame after building the new house, and that frame drew the old mission's walls in it. It only failed when the new house had more wall pieces, so Martelli never showed it and Meridian Lodge froze.
+
+A pure tone above a few hundred hertz sounds like a machine, however short, and several together sound like a slot machine. For anything that rings, squeeze noise around a pitch and vary it a little each time. Claude can't listen, but it can render each sound into memory and measure how much of it sits on one pitch.
+
+Turning one direction onto another with `setFromUnitVectors` leaves the roll to chance, so a gun aimed the opposite way can come out upside down. Build the rotation from forward, up and side.
