@@ -6,7 +6,8 @@ import { weaponModels, modelFor, suppressorFor } from '../src/weapon-models.js';
 import { finishes, partBounds, BORE } from '../src/weapon-parts.js';
 import { buildParts } from '../src/weapon-mesh.js';
 import { sectionDistance, wrapFinger } from '../src/weapon-hands.js';
-import { restFor, handlingFor } from '../src/weapon-handling.js';
+import { weaponTexture } from '../src/weapon-surface.js';
+import { restFor, handlingFor, createHandling, fireKick, weaponPose } from '../src/weapon-handling.js';
 
 const all = Object.entries(weaponModels);
 const finite = v => Array.isArray(v) ? v.every(finite) : Number.isFinite(v);
@@ -34,7 +35,7 @@ test('parts are well formed', () => {
     const name = `${id} part ${n} (${part.shape})`;
     assert.ok(part.position.length === 3 && finite(part.position) && finite(part.rotation ?? []), name);
     assert.ok(Number.isInteger(part.color) && finishes[part.finish], name);
-    assert.ok([undefined, 'magazine', 'support', 'bolt', 'pump', 'rotor'].includes(part.moves), name);
+    assert.ok([undefined, 'magazine', 'support', 'bolt', 'pump', 'rotor', 'slide'].includes(part.moves), name);
     if (part.shape === 'box') assert.ok(part.size.length === 3 && part.size.every(v => v > 0), name);
     else if (part.shape === 'cylinder') assert.ok(part.radius > 0 && part.length > 0, name);
     else if (part.shape === 'profile') assert.ok(part.depth > 0 && part.outline.length >= 3 && finite(part.outline) && finite(part.holes) && 'xyz'.includes(part.axis), name);
@@ -107,9 +108,61 @@ test('the parts that move are there: magazines, bolts, the pump and the rotor', 
     const drawn = groups(model), spec = handlingFor(id);
     if (id !== 'minigun') assert.ok(drawn.support, `${id}: the support hand should come away for a reload`);
     if (spec.reload === 'magazine') assert.ok(drawn.magazine, id);
+    if (id.startsWith('pistol:')) assert.ok(drawn.slide, id);
     if (spec.cycle) assert.ok(drawn[spec.cycle], `${id} has no ${spec.cycle}`);
   }
   assert.ok(groups(weaponModels.minigun).rotor);
+});
+
+test('a pistol slide cycles with the sights and stays back during an empty reload', () => {
+  for (const [id, model] of all.filter(([key]) => key.startsWith('pistol:'))) {
+    const h = createHandling(), state = { inventory: { equipped: 'pistol' }, ammo: 3 };
+    const slide = () => weaponPose(h, state, {}, id).parts.slide;
+    const moving = groups(model).slide;
+    assert.ok(moving.some(p => p.detail === 'slide'));
+    assert.ok(moving.some(p => partBounds(p).max[1] > model.sight[1] - 0.001));
+    assert.ok(moving.every(p => !p.role && p.detail !== 'barrel'));
+    assert.equal(slide(), 0);
+    fireKick(h, id);
+    h.time = 0.035;
+    const open = slide();
+    assert.ok(open > 0.02 && open < 0.04);
+    assert.equal(weaponPose(h, state, {}, 'rifle').parts.slide, 0);
+    h.time = 0.14;
+    assert.equal(slide(), 0);
+    state.ammo = 0;
+    assert.equal(slide(), open);
+    state.reloadUntil = weapons.pistol.reload;
+    state.elapsed = 0.55 * state.reloadUntil;
+    assert.equal(slide(), open);
+    state.ammo = 1;
+    assert.equal(slide(), 0);
+    state.ammo = 0;
+    state.elapsed = 0.83 * state.reloadUntil;
+    assert.ok(slide() > 0 && slide() < open);
+    state.elapsed = 0.95 * state.reloadUntil;
+    assert.equal(slide(), 0);
+  }
+});
+
+test('the packed finish map is shared and rigid panel coordinates stay separate from gloves', () => {
+  const map = weaponTexture();
+  assert.equal(weaponTexture(), map);
+  assert.equal(map.wrapS, THREE.RepeatWrapping);
+  assert.ok(map.generateMipmaps);
+  for (const [id, model] of all) {
+    const rigid = model.parts.filter(p => p.role !== 'hand');
+    const { position, tailoring } = buildParts(rigid).attributes;
+    assert.equal(tailoring.count, position.count, id);
+    assert.ok(tailoring.array.every(Number.isFinite), id);
+    let painted = false;
+    for (let i = 0; i < tailoring.count; i += 3) {
+      const tag = tailoring.getZ(i);
+      painted ||= tag < 0;
+      assert.ok(tag <= 0 && tag === tailoring.getZ(i + 1) && tag === tailoring.getZ(i + 2), id);
+    }
+    assert.ok(painted, id);
+  }
 });
 
 test('fingers bend round what they hold without sinking into it', () => {

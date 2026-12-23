@@ -25,7 +25,11 @@ export function boxMagazine({ z, top, length, depth, width, straight = length, b
 // Flip-up iron sights standing on a rail `top` mm above the bore, sight line at `line`.
 export const rearSight = (z, top, line) => [
   block([0, top + 3, z], [20, 7, 16], black), slab(12, [[z - 4, top + 5], [z - 4, top + 16], [z + 3, top + 16], [z + 5, top + 5]], black), slab(6, [[z - 3, top + 14], [z - 2.5, line - 7], [z + 1.5, line - 7], [z + 2.5, top + 14]], black),
-  lathe([[z - 3, 5.2], [z - 3, 8.2], [z + 2, 8.2], [z + 2, 5.2], [z - 3, 5.2]], black, { y: line, sides: 18 }),
+  // The pivot, windage knob and bevelled aperture sit on the folding leaf.
+  pin(-8, 8, top + 11, z, 3.5, steel, { detail: 'socket' }),
+  pin(-9, 9, line - 10, z, 4.2, black, { detail: 'dial' }),
+  pin(-9.4, -8.9, line - 10, z, 2.5, steel, { detail: 'socket' }),
+  lathe([[z - 3, 5.2], [z - 3, 8.2], [z + 1.3, 8.2], [z + 2, 7.6], [z + 2, 5.9], [z + 1.3, 5.2], [z - 3, 5.2]], black, { y: line, sides: 22 }),
 ];
 export const frontSight = (z, top, line) => [
   block([0, top + 3, z], [20, 7, 16], black), block([0, (top + line) / 2, z], [2.2, line - top, 2.6], steel, { bevel: 0.2 }),
@@ -38,8 +42,9 @@ export function handguard(z0, z1, mat, { width = 40, top = 24, bottom = -21, rai
   return [
     bar(z0 + 3, z1, [[-w + 5, mid], [-9, top - 4], [9, top - 4], [w - 5, mid], [w - 5, -mid], [9, bottom + 5], [-9, bottom + 5], [-w + 5, -mid]], hole, { bevel: 0 }),
     bar(z1 - 4, z1, [[-w + 3, mid], [-10, top - 3], [10, top - 3], [w - 3, mid], [w - 3, -mid], [10, bottom + 3], [-10, bottom + 3], [-w + 3, -mid]], mat, { bevel: 0 }),
-    bar(z0, z1, [[-w, mid], [-11, top], [11, top], [w, mid], [w - 3.5, mid], [9, top - 6], [-9, top - 6], [-w + 3.5, mid]], mat),
+    bar(z0, z1, [[-w, mid], [-11, top], [11, top], [w, mid], [w - 3.5, mid], [9, top - 6], [-9, top - 6], [-w + 3.5, mid]], mat, { detail: 'guard' }),
     ...(rail ? [picatinny(z0, z1, rail, mat)] : []),
+    ...both(s => pin(s * (w - 1), s * (w + 0.7), 0, z1 - 7, 3.6, gunmetal, { detail: 'socket' })),
     ...both(s => slab(3.2, [[z0, -mid], [z1, -mid], [z1, mid], [z0, mid]], mat, { x: s * (w - 1.6), bevel: 0, holes: cut() })),
     ...both(s => bar(z0, z1, [[s * w, -mid], [s * 12, bottom], [s * 8.5, bottom], [s * (w - 4), -mid]], mat)),
     plate(3.2, bottom + 1.6, [[z0, -12], [z1, -12], [z1, 12], [z0, 12]], mat, { bevel: 0, holes: belly ? cut() : [] }),
@@ -65,7 +70,7 @@ export const muzzles = {
 };
 // A suppressor over the muzzle: from `z` (the muzzle) forward by `length`.
 export const can = (z, length, r, mat = black, back = 14) => [
-  lathe([[z + back, r - 6], [z + back - 3, r - 2.5], [z + back - 12, r - 2.5], [z + back - 14, r], [z - length + 14, r], [z - length + 12, r - 0.9], [z - length + 9, r - 0.9], [z - length + 8, r], [z - length + 1, r], [z - length, r - 1.2], [z - length, 5.5], [z - length + 6, 5.5]], mat, { role: 'suppressor', sides: 24 }),
+  lathe([[z + back, r - 6], [z + back - 3, r - 2.5], [z + back - 12, r - 2.5], [z + back - 14, r], [z - length + 14, r], [z - length + 12, r - 0.9], [z - length + 9, r - 0.9], [z - length + 8, r], [z - length + 1, r], [z - length, r - 1.2], [z - length, 5.5], [z - length + 6, 5.5]], mat, { role: 'suppressor', sides: 24, detail: 'can' }),
   lathe([[z - length + 5.8, 5.5], [z - length + 6, 0]], hole, { role: 'suppressor', sides: 12 }),
 ];
 
@@ -76,7 +81,7 @@ export function arReceiver({ body, upper = body, big = false, front, rear = 130,
   const w = (big ? 33 : 30) + wide, z0 = front, wellRear = 6, wellFront = big ? -92 : -66, wellDepth = big ? -70 : -71;
   return [
     // Upper: round-shouldered, with rail, charging handle, port, deflector and forward assist.
-    slab(w, [[z0, -14], [z0, 17], [z0 + 5, 25], [rear, 25], [rear, -4], [rear - 7, -14]], upper, { bevel: 6, steps: 2, corner: 1 }),
+    slab(w, [[z0, -14], [z0, 17], [z0 + 5, 25], [rear, 25], [rear, -4], [rear - 7, -14]], upper, { bevel: 6, steps: 2, corner: 1, detail: 'receiver' }),
     picatinny(z0, rear, 31, upper),
     plate(5, 19, [[rear - 4, -9], [rear + 5, -21, 3], [rear + 12, -20, 3], [rear + 10, 20, 3], [rear + 3, 21, 3], [rear - 4, 9]], black),
     slab(1.4, [[z0 + 24, -9], [18, -9], [18, 9], [z0 + 24, 9]], hole, { x: w / 2, bevel: 0.4 }), block([w / 2 + 0.4, 2, (z0 + 34) / 2], [1.4, 12, 44], bright),
@@ -84,17 +89,24 @@ export function arReceiver({ body, upper = body, big = false, front, rear = 130,
     { ...rod(72, 98, 6, black, { x: w / 2 + 4, y: 8 }), rotation: [0, -0.35, 0] },
     // Lower: fire-control pocket with the trigger guard as one outline, then the wider well.
     slab(23 + wide, [[0, -13], [rear - 9, -13], [rear - 9, 16, 4], [rear + 2, 16, 5], [rear + 2, -16], [rear - 4, -30, 4], [114, -39], [62, -41], [64, -58, 3], [60, -63, 3], [2, -61]], body, { bevel: 1.6, holes: [[[10, -41, 3], [56, -43, 6], [58, -56, 5], [12, -56, 5]]] }),
-    slab(32 + wide, [[wellFront, -14], [wellRear, -14], [wellRear + 2, -40], [wellRear - 2, wellDepth + 4, 2], [wellFront - 1, wellDepth - 2, 2], [wellFront + 1, -40]], body, { bevel: 2.4 }),
+    slab(32 + wide, [[wellFront, -14], [wellRear, -14], [wellRear + 2, -40], [wellRear - 2, wellDepth + 4, 2], [wellFront - 1, wellDepth - 2, 2], [wellFront + 1, -40]], body, { bevel: 2.4, detail: 'well' }),
     lathe([[rear - 8, 15], [rear - 8, 18], [rear + 4, 18], [rear + 4, 14]], body),
     slab(5, [[38, -38], [44, -38], [43, -46], [39, -55, 2], [34, -54, 2], [38, -46]], steel),
+    // Raised reinforcement and a stepped magazine well lip.
+    ...both(s => [
+      slab(2.6, [[wellFront + 1, wellDepth + 1], [wellRear - 1, wellDepth + 5], [wellRear - 2, wellDepth + 10], [wellFront + 1, wellDepth + 7]], body, { x: s * (16 + wide / 2), bevel: 0.86 }),
+    ]),
+    slab(3, [[z0 + 7, 3], [rear - 24, 3], [rear - 15, 10], [z0 + 7, 10]], upper, { x: 1 - w / 2, bevel: 1.3 }),
+    block([-17 - wide / 2, -30, 5], [4, 16, 9], gunmetal, { bevel: 1.1 }),
+    ...Array.from({ length: 4 }, (_, i) => block([-19 - wide / 2, -35 + 3.3 * i, 5], [1.1, 1.3, 8], black, { bevel: 0 })),
     // Left side controls, and pins.
     pin(-w / 2 + 2, -w / 2 - 1.5, -27, 74, 5, black), slab(3, [[72, -25], [76, -24], [60, -18, 2], [57, -22, 2]], black, { x: -w / 2 + 0.6 }),
     slab(3, [[2, -14], [9, -14], [8, -36], [-4, -38], [-5, -26], [2, -25]], black, { x: -w / 2 - 1.2, bevel: 0.6 }),
-    ...both(s => [pin(s * (w / 2 - 4), s * (w / 2 - 1.6), -20, rear - 14, 3.6, steel), pin(s * 11, s * 17.4, -20, wellFront + 8, 3.6, steel)]), pin(-12.4, 12.4, -30, 46, 2.4, steel), pin(16, 18, -34, 4, 4.5, black),
+    ...both(s => [pin(s * (w / 2 - 4), s * (w / 2 - 1.6), -20, rear - 14, 3.6, steel), pin(s * 11, s * 17.4, -20, wellFront + 8, 3.6, steel)]), pin(-12.4, 12.4, -30, 46, 2.4, steel), pin(16, 18, -34, 4, 4.5, black), pin(-12.1 - wide / 2, 12.1 + wide / 2, -26, 25, 2.65, gunmetal, { detail: 'socket' }),
   ];
 }
 export const arGrip = (mat = polymer) => [
-  slab(28, [[61, -40], [118, -38, 3], [121, -45, 4], [113, -56, 8], [124, -84, 20], [143, -126, 5], [138, -134, 3], [102, -147, 5], [82, -98, 14], [78, -84, 6], [66, -60, 8]], mat, { bevel: 8, steps: 3 }),
+  slab(28, [[61, -40], [118, -38, 3], [121, -45, 4], [113, -56, 8], [124, -84, 20], [143, -126, 5], [138, -134, 3], [102, -147, 5], [82, -98, 14], [78, -84, 6], [66, -60, 8]], mat, { bevel: 8, steps: 3, detail: 'grip' }),
   ...[0, 1, 2, 3, 4].map(i => block([0, -78 - i * 11, 104 + i * 4.6], [28.6, 5, 24], mat, { rotation: [-0.4, 0, 0], bevel: 1 })),
 ];
 export const arHold = { size: [28, 46, 10], top: [0, -52, 88], rake: 0.39, rest: [[23, -42, 46], [20, -37, 20]] };
@@ -156,12 +168,15 @@ export function scope({ y, rail = 31, rear = 88, big = false }) {
   const mat = black, length = big ? 350 : 262, tube = big ? 17 : 15, front = rear - length, turret = rear - (big ? 168 : 128);
   const bell = big ? [[front + 118, tube], [front + 74, 27], [front + 70, 31], [front, 31], [front, 28], [front + 5, 27.5]] : [[front + 34, tube], [front + 30, 16.5], [front, 16.5], [front, 14.5], [front + 4, 14]];
   return { front, parts: [
-    lathe([[rear - 5, 17], [rear, 18.5], [rear, 21], [rear - 34, 21.5], [rear - 36, 19.5], [rear - 58, 20], [rear - 62, 19], [rear - 76, tube], ...bell], mat, { y, sides: 24 }),
+    lathe([[rear - 5, 17], [rear, 18.5], [rear, 21], [rear - 34, 21.5], [rear - 36, 19.5], [rear - 58, 20], [rear - 62, 19], [rear - 76, tube], ...bell], mat, { y, sides: 24, detail: 'scope' }),
     lathe([[rear - 4.8, 17.2], [rear - 5, 0]], glass, { y, sides: 18 }), { ...lathe([[front + 5, big ? 27.6 : 14.2], [front + 5.2, 0]], glass, { y, sides: 20 }) },
     lathe([[turret + 24, tube], [turret + 20, tube + 5], [turret - 20, tube + 5], [turret - 24, tube]], mat, { y, sides: 18 }),
-    post(0, y + tube, y + tube + 17, turret, big ? 13 : 9.5, mat), post(0, y + tube + 13, y + tube + 18, turret, big ? 13.6 : 10.2, gunmetal, { sides: 14 }),
-    pin(tube, tube + 18, y, turret, big ? 11.5 : 9.5, mat), pin(-tube - 15, -tube, y, turret, big ? 11.5 : 8, mat),
-    ...[rear - 88, front + (big ? 130 : 66)].flatMap(z => [lathe([[z + 9, tube], [z + 9, tube + 4.5], [z - 9, tube + 4.5], [z - 9, tube]], gunmetal, { y }), slab(18, [[z + 10, rail + 1], [z + 8, y - tube + 1], [z - 8, y - tube + 1], [z - 10, rail + 1]], gunmetal, { bevel: 1.4 }), block([tube * 0.9, y, z], [10, 9, 16], gunmetal)]),
+    post(0, y + tube, y + tube + 17, turret, big ? 13 : 9.5, mat), post(0, y + tube + 13, y + tube + 18, turret, big ? 13.6 : 10.2, gunmetal, { sides: 14, detail: 'dial' }),
+    pin(tube, tube + 18, y, turret, big ? 11.5 : 9.5, mat), pin(-tube - 15, -tube, y, turret, big ? 11.5 : 8, mat, { detail: 'dial' }),
+    pin(-tube - 16, -tube - 14, y, turret, 5.9, gunmetal, { detail: 'socket' }),
+    lathe([[rear - 2.6, 17.8], [rear - 2.6, 16.6], [rear - 4, 16.6], [rear - 4, 17.8], [rear - 2.6, 17.8]], black, { y, sides: 24 }),,
+    ...[rear - 88, front + (big ? 130 : 66)].flatMap(z => [lathe([[z + 9, tube], [z + 9, tube + 4.5], [z - 9, tube + 4.5], [z - 9, tube]], gunmetal, { y }), slab(18, [[z + 10, rail + 1], [z + 8, y - tube + 1], [z - 8, y - tube + 1], [z - 10, rail + 1]], gunmetal, { bevel: 1.4 }), ...both(s => [block([s * (tube + 3), y, z], [9, 9, 16], gunmetal),
+      pin(s * (tube + 7), s * (tube + 8), y, z, 3.1, black, { detail: 'socket' })])]),
     block([0, rail + 3, rear - 88 - (rear - 88 - front - (big ? 130 : 66)) / 2], [25, 7, rear - 88 - front - (big ? 130 : 66) + 22], gunmetal),
   ] };
 }
@@ -181,7 +196,7 @@ export function finish({ muzzle, sight: [sy, sz], port, casing, can: canLength =
   return {
     muzzle: metres([0, 0, muzzle]), sight: metres([0, sy, sz]), port: metres(port), casing: [casing[0] / 1000, casing[1] / 1000, casing[2] ?? brass[0]],
     carry: mag && glove ? [middle(mag[0]) - middle(glove[0]), mag[1][0] - middle(glove[1]), middle(mag[2]) - middle(glove[2])] : [0, 0, 0],
-    suppressorLength: canLength / 1000, length: Math.max(...ends.map(b => b.max[2])) - Math.min(...ends.map(b => b.min[2])), parts: list,
+    suppressorLength: canLength / 1000, length: Math.max(...ends.map(b => b.max[2])) - Math.min(...ends.map(b => b.min[2])), parts: list.map(p => p.role === 'hand' ? p : { ...p, firearm: true }),
   };
 }
 

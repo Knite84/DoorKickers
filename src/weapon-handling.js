@@ -318,13 +318,21 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
 
   const parts = { magazine: { offset: [0, 0, 0], visible: true }, support: [0, 0, 0], release: 0, bolt: [0, 0, 0], pump: [0, 0, 0], shell: null };
   const sinceShot = h.time - h.lastShot;
-  parts.trigger = h.lastWeapon && baseWeapon(h.lastWeapon) === baseWeapon(id)
+  const fired = h.lastWeapon && baseWeapon(h.lastWeapon) === baseWeapon(id);
+  parts.trigger = fired
     ? 1 - ease((sinceShot - 0.095) / 0.14) : 0;
+  // Visual travel only. Leave the fire cadence, recoil and ammo logic alone.
+  const pistol = baseWeapon(id) === 'pistol';
+  parts.slide = pistol && fired ? 0.032 * window4(sinceShot, 0, 0.028, 0.041, 0.107) : 0;
   const weapon = weaponSpec(id), now = state.elapsed ?? 0;
+  const empty = pistol && state.inventory.equipped === 'pistol' && state.ammo === 0;
+  if (empty) parts.slide = 0.032 * (fired ? ease(sinceShot / 0.028) : 1);
   if (weapon && state.inventory.equipped === baseWeapon(id) && state.reloadUntil > now) {
     const r = clamp(1 - (state.reloadUntil - now) / weapon.reload, 0, 1);
     const tilt = window4(r, 0, 0.15, 0.85, 1);
     if (spec?.reload === 'magazine') {
+      // An empty pistol stays open through the magazine change.
+      if (empty) parts.slide *= 1 - ease((r - 0.79) / 0.08);
       // Up in front of the eye, magazine well turned towards the free hand.
       rotation[2] -= 0.4 * tilt; rotation[0] += 0.16 * tilt; position[1] += 0.055 * tilt; position[2] -= 0.04 * tilt;
       // Old magazine drops away, a new one comes up from below and seats.

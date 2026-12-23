@@ -96,6 +96,7 @@ export function createWeaponView({ decorate, parent }) {
       const { magazine, support, bolt, pump, shell } = pose.parts, { meshes } = shown;
       if (meshes.suppressor) meshes.suppressor.visible = fitted;
       if (meshes.magazine) { meshes.magazine.position.set(...magazine.offset); meshes.magazine.visible = magazine.visible; }
+      if (meshes.slide) meshes.slide.position.z = pose.parts.slide;
       poseGrip(meshes.support, pose.parts.release);
       poseGrip(meshes.still, 0, pose.parts.trigger);
       meshes.support?.position.set(...support); meshes.bolt?.position.set(...bolt); meshes.pump?.position.set(...pump);

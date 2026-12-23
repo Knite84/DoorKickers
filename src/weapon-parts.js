@@ -80,7 +80,7 @@ export function picatinny(z0, z1, y, mat, { width = 21, height = 7, down = false
   const s = down ? -1 : 1, points = [[z0, y - s * height]], count = Math.floor((z1 - z0) / 10), start = z0 + (z1 - z0 - count * 10) / 2;
   for (let i = 0; i < count; i++) { const z = start + i * 10; points.push([z + 0.2, y - s * 2.8], [z + 2.2, y - s * 2.8], [z + 2.6, y], [z + 7.6, y], [z + 8, y - s * 2.8]); }
   points.push([z1, y - s * 2.8], [z1, y - s * height]);
-  return slab(width, points, mat, { bevel: 0, ...o });
+  return slab(width, points, mat, { bevel: 0, detail: 'rail', ...o });
 }
 // Slots along z as holes for a slab or plate: rounded ends, `y` their middle.
 export const slots = (z0, z1, y, { length = 32, height = 7, pitch = 40 } = {}) => {

@@ -7,7 +7,7 @@
 // at +45. `role` marks parts the scene shows or hides: 'suppressor' (only when fitted) and
 // 'hand' (glove and sleeve). `moves` marks parts that are animated (weapon-handling.js):
 // 'magazine' (drops and returns on reload), 'bolt' and 'pump' (cycle after a shot),
-// 'support' (the front hand, which follows the magazine or pump), 'rotor' (spins).
+// 'support' (the front hand), 'slide' (self-loading pistols), 'rotor' (spins).
 // `muzzle` is where the flash appears with no suppressor fitted. `sight` is the point that
 // sits on the crosshair when aiming down the sights. `port` is where spent casings leave
 // the gun, `casing` their [radius, length, colour], and `length` the whole gun from end to
@@ -215,7 +215,7 @@ function mp5({ short }) {
     slab(1.8, [[-52, -5, 3], [14, -5, 3], [14, 12, 3], [-52, 12, 3]], hole, { x: 16.4 }), block([16.6, 4, -20], [2, 13, 56], bright), slab(32, [[128, 22, 4], [short ? 145 : 140, 18, 4], [short ? 145 : 140, -28, 4], [128, -32, 4]], polymer, { bevel: 3 }),
     lathe([[-60, 11], [sightZ - 6, 11], [sightZ - 10, 9], [sightZ - 10, 0]], body, { y: 22 }), { ...rod(-9, 9, 4.4, polymer), position: [-0.017, 0.03 + 0.027, short ? -0.112 : -0.206], rotation: [0, Math.PI / 2, 0.5] }, slab(1.2, [[short ? -138 : -236, 19], [-84, 19], [-84, 24], [short ? -138 : -236, 24]], hole, { x: -10.6 }),
     // Rear drum and hooded front post.
-    block([0, 26, 106], [20, 14, 26], black), lathe([[96, 4.8], [96, 9.5], [98, 12.5], [114, 12.5], [116, 10], [116, 4.8], [96, 4.8]], black, { y: line, sides: 16 }), slab(12, [[100, 28], [112, 28], [112, 39], [100, 39]], black),
+    block([0, 26, 106], [20, 14, 26], black), lathe([[96, 4.8], [96, 9.5], [98, 12.5], [114, 12.5], [116, 10], [116, 4.8], [96, 4.8]], black, { y: line, sides: 24, detail: 'drum' }), slab(12, [[100, 28], [112, 28], [112, 39], [100, 39]], black),
     lathe([[sightZ + 6, 9.4], [sightZ + 6, 12.4], [sightZ - 6, 12.4], [sightZ - 6, 9.4], [sightZ + 6, 9.4]], black, { y: line, sides: 18 }), block([0, line - 5, sightZ], [2.2, 10, 2.4], steel, { bevel: 0.2 }), slab(13, [[sightZ + 9, 12], [sightZ - 9, 12], [sightZ - 6, 39], [sightZ + 6, 39]], black),
     // Magazine well and the curved thirty-round magazine.
     slab(29, [[-62, -10], [-4, -10], [-4, -44, 4], [-58, -48, 4]], body, { bevel: 2.4 }), boxMagazine({ z: -31, top: -30, length: 166, straight: 46, bend: 235, depth: 37, width: 21, mat: tint(0x474d50, 'steel'), base: 4 }), slab(4, [[-6, -36], [0, -36], [2, -58, 2], [-4, -58, 2]], black),
@@ -316,22 +316,45 @@ function pistol(p) {
   const under = low - 15, guard = under - 26, gripTop = low - 7, bottom = top - p.height + 7;
   const s = Math.sin(rake), c = Math.cos(rake), zc = 44 - (gripTop - bottom) / c * s - gripDepth / 2 * c, gf = zc - gripDepth / 2, nose = gf - 50, along = (d, f) => [zc + (d * s + f * c), gripTop - (d * c - f * s)], deep = (gripTop - bottom) / c, r = p.round ?? 1.2, h = gripDepth / 2, chamber = muzzle + p.barrel;
   const [canRadius, canLength] = p.suppressor ?? [17, 190], gripMat = p.gripMat ?? p.frameMat;
-  const serrations = (from, count) => both(q => Array.from({ length: count }, (_, i) => slab(1.2, [[from + i * 5.2, low + 3], [from + 2.2 + i * 5.2, low + 3], [from + 3.6 + i * 5.2, top - r - 2], [from + 1.4 + i * 5.2, top - r - 2]], hole, { x: q * (w / 2), bevel: 0 })));
+  const slide = (...pieces) => pieces.flat(Infinity).map(part => ({ ...part, moves: 'slide' }));
+  const dot = tint(0xe5e2cf, 'polymer');
+  const serrations = (from, count) => both(q => Array.from({ length: count }, (_, i) => slab(1.36, [[from + i * 5.2, low + 3], [from + 2.2 + i * 5.2, low + 3], [from + 3.6 + i * 5.2, top - r - 2], [from + 1.4 + i * 5.2, top - r - 2]], dark, { x: q * (w / 2), bevel: 0.47 })));
   const hold = { size: [gripWidth, gripDepth, 12], top: [0, under - 3, zc + 4], rake };
   return finish({ muzzle, sight: [line, front + 12], port: [w / 2 - 2, top - 5, chamber + 8], casing: p.casing ?? [4.8, 19], can: canLength, parts: [
-    // Slide.
-    slab(w, p.step ? [[rear, low], [rear, top - 3, 3], [rear - 3, top], [front + 74, top, 2], [front + 68, top - 4, 2], [front, top - 4, 3], [front, low + 1]] : [[rear, low], [rear, top - 2, 2], [rear - 2, top], [front + (p.square ? 1.5 : 9), top], [front, top - (p.square ? 2 : 6), 3], [front, low + (p.square ? 0 : 3)], [front + 4, low]], p.slideMat, { bevel: r, steps: r > 2 ? 2 : 1 }),
-    serrations(rear - 30, 5), p.front ? serrations(front + 14, 4) : [],
-    block([w * 0.14, top - 0.4, chamber + 2], [w * 0.74, 1.6, 32], hole, { bevel: 0 }), slab(1.4, [[chamber - 14, top - 13], [chamber + 18, top - 13], [chamber + 18, top], [chamber - 14, top]], hole, { x: w / 2, bevel: 0 }), slab(w * 0.72, [[chamber - 13, top - 11], [chamber + 12, top - 11], [chamber + 12, top - 0.4], [chamber - 13, top - 0.4]], bright, { x: w * 0.12, bevel: 0.6 }), slab(2, [[chamber + 18, top - 10], [chamber + 34, top - 9], [chamber + 34, top - 5], [chamber + 18, top - 5]], dark, { x: w / 2 }),
-    // Sights: a post between two ears.
-    block([0, top + 3, front + 12], [3.6, 7, 7], dark, { bevel: 0.4 }), block([0, top + 1.6, rear - 11], [w * 0.86, 3.4, 13], dark), ...both(q => block([q * 6.6, top + 4, rear - 9], [7.4, 5.2, 9], dark, { bevel: 0.5 })), p.optic ? block([0, top + 1, rear - 36], [w * 0.9, 2.4, 34], dark) : [],
+    // The sights and extractor travel with the slide. The barrel stays on the frame.
+    slide(
+      slab(w, p.step ? [[rear, low], [rear, top - 3, 3], [rear - 3, top], [front + 74, top, 2], [front + 68, top - 4, 2], [front, top - 4, 3], [front, low + 1]] : [[rear, low], [rear, top - 2, 2], [rear - 2, top], [front + (p.square ? 1.5 : 9), top], [front, top - (p.square ? 2 : 6), 3], [front, low + (p.square ? 0 : 3)], [front + 4, low]], p.slideMat, { bevel: r, steps: 3, detail: 'slide' }),
+      serrations(rear - 30, 5), p.front ? serrations(front + 14, 4) : [],
+      // Dark recess around the raised chamber hood and the extractor.
+      block([w * 0.14, top - 0.4, chamber + 2], [w * 0.74, 1.6, 32], hole, { bevel: 0.3 }),
+      block([w * 0.14, top + 0.15, chamber + 1], [w * 0.63, 1.4, 28], gunmetal, { bevel: 0.52 }),
+      slab(1.4, [[chamber - 14, top - 13], [chamber + 18, top - 13], [chamber + 18, top], [chamber - 14, top]], hole, { x: w / 2, bevel: 0 }),
+      slab(2, [[chamber + 18, top - 10], [chamber + 34, top - 9], [chamber + 34, top - 5], [chamber + 18, top - 5]], dark, { x: w / 2 }),
+      block([0, top + 3, front + 12], [3.6, 7, 7], dark, { bevel: 0.4 }),
+      rod(front + 15, front + 15.65, 1.25, tint(0xf4ad53, 'polymer'), { y: top + 4.4 }),
+      block([0, top + 1.6, rear - 11], [w * 0.86, 3.4, 13], dark),
+      both(q => [
+        slab(7.4, [[rear - 13.5, top + 1.4], [rear - 12, top + 6.4], [rear - 5, top + 6.4], [rear - 4.5, top + 1.4]], dark, { x: q * 6.6, bevel: 0.57 }),
+        rod(rear - 5.6, rear - 4.55, 1.17, dot, { x: q * 6.6, y: top + 4.45 }),
+      ]),
+      p.optic ? [block([0, top + 1, rear - 36], [w * 0.9, 2.4, 34], dark),
+        both(q => post(q * 6, top + 2, top + 2.5, rear - 32, 2.25, steel, { detail: 'socket' }))] : [],
+      // Inset back plate, ribs and striker cap.
+      bar(rear - 1, rear + 0.65, [[-8, low + 1], [-8, top - 8, 2], [-5, top - 4, 2], [5, top - 4, 2], [8, top - 8, 2], [8, low + 1]], hole, { bevel: 0.5 }),
+      block([0, (low + top - 4) / 2, rear + 0.6], [14.4, top - low - 8, 1.1], dark, { bevel: 0.43 }),
+      ...Array.from({ length: 5 }, (_, i) => block([0, low + 3.7 + i * 2.1, rear + 1.2], [12, 0.79, 0.62], gunmetal, { bevel: 0.24 })),
+      rod(rear + 1, rear + 1.42, 2.65, black, { y: top - 10 }),
+      rod(rear + 1.4, rear + 1.7, 1.85, steel, { y: top - 10, detail: 'socket' }),
+    ),
     // Barrel, crown and guide rod.
+    rod(front + 3, front + 42, p.full ? 8.4 : 6.8, steel, { detail: 'barrel' }),
+    rod(front + 4, front + 41, 4.4, black, { y: low + 4 }),
     p.thread ? [...hollow(muzzle, front + 4, 7.6, 5.8, steel), lathe([[front, 7.6], [front - 1, 9.6], [front - 5, 9.6], [front - 6, 7.6]], black)] : hollow(muzzle - 0.6, muzzle + 8, p.full ? 8.4 : 6.8, 4.6, steel), rod(front - 0.5, front + 6, 4.6, steel, { y: low + 4 }),
     // Frame with rail, trigger guard, and tang; then the grip, raked back.
     slab(p.frame, [[front + (p.full ? 1 : 9), low + 1], [rear - 1, low + 1], [rear + (p.beaver ? 17 : 6), low - 3, 3], [rear + (p.beaver ? 14 : 4), low - 9, 4], [rear - 4, low - 18, 6], [gf + 6, under - 4], [gf + 4, guard + 2, 3], [gf - 4, guard - 1, 4], ...(p.hook ? [[nose + 4, guard, 3], [nose - 6, guard - 4, 3], [nose - 6, guard + 5, 3]] : [[nose + (p.square ? 1 : 6), guard, p.square ? 3 : 9]]), [nose - (p.square ? 1 : 4), under - 1, 3], [front + (p.full ? 1 : 13), under + 1, 2]], p.frameMat, { bevel: 2, holes: [[[gf - 1, under - 1, 4], [nose + 6, under - 1, 5], [nose + (p.square ? 6 : 9), guard + 5, p.square ? 3 : 8], [gf - 2, guard + 5, 4]]] }),
     Array.from({ length: p.full ? 5 : 3 }, (_, i) => block([0, under - 0.8, front + (p.full ? 9 : 19) + i * 9], [p.frame * 0.84, 4, 5], p.frameMat, { bevel: 0.4 })),
     slab(p.skeleton ? 6 : 7, [[gf - 20, under + 1], [gf - 12, under + 1], [gf - 14, under - 9], [gf - 18, under - 20, 2], [gf - 23, under - 20, 2], [gf - 19, under - 9]], p.skeleton ? bright : dark),
-    slab(gripWidth, [[gf + 3, low - 5], along(12, -h - 1), along(deep * 0.5, -h + 1), along(deep, -h - 1), along(deep, h), along(deep * 0.62, h + (p.hump ?? 1)), along(20, h - 3), [rear - 1, low - 12], [rear - 3, low - 5]].map((q, i) => [...q, [2, 8, 14, 3, 4, 14, 16, 5, 2][i]]), gripMat, { bevel: 7, steps: 3 }),
+    slab(gripWidth, [[gf + 3, low - 5], along(12, -h - 1), along(deep * 0.5, -h + 1), along(deep, -h - 1), along(deep, h), along(deep * 0.62, h + (p.hump ?? 1)), along(20, h - 3), [rear - 1, low - 12], [rear - 3, low - 5]].map((q, i) => [...q, [2, 8, 14, 3, 4, 14, 16, 5, 2][i]]), gripMat, { bevel: 7, steps: 3, detail: 'grip' }),
     ...Array.from({ length: 6 }, (_, i) => { const q = along(deep * 0.24 + i * deep * 0.115, 0); return block([0, q[1], q[0]], [gripWidth + 0.7, 2.6, gripDepth * 0.62], gripMat, { rotation: [-rake, 0, 0], bevel: 0.6 }); }),
     // The magazine drops out of the grip on a reload; only its foot shows until then.
     slab(gripWidth * 0.74, [along(4, -h * 0.62), along(deep + 1, -h * 0.62), along(deep + 1, h * 0.62), along(4, h * 0.62)], tint(0x474d50, 'steel'), magazine), slab(gripWidth - 2, [along(deep + 0.5, -h - 2), along(deep + 7, -h - 2), along(deep + 7, h * 0.9), along(deep + 0.5, h * 0.9)].map(q => [...q, 2]), polymer, { bevel: 3, ...magazine }),
@@ -353,6 +376,10 @@ function pumpShotgun() {
     slab(2, [[-78, -10, 3], [2, -10, 3], [2, 12, 3], [-78, 12, 3]], hole, { x: 18.6 }), block([18.8, 0, -36], [2, 17, 70], bright), slab(20, [[-92, -37], [-14, -37], [-14, -34], [-92, -34]], hole),
     slab(15, [[-10, -34], [94, -34], [86, -44, 6], [76, -66, 8], [18, -66, 9], [4, -46, 6]], black, { bevel: 3, holes: [[[18, -43, 5], [68, -43, 5], [66, -61, 7], [24, -61, 7]]] }), slab(5, [[42, -40], [49, -40], [47, -50], [41, -59, 2], [36, -58, 2], [42, -49]], steel), pin(-11, 11, -39, 72, 3.4, steel),
     ...hollow(muzzle, -96, 11.4, 9.2, blued), rod(-505, -100, 11.6, blued, { y: -25 }), lathe([[-500, 11], [-502, 13], [-518, 13], [-521, 9], [-521, 0]], blued, { y: -25 }), slab(11, [[-486, -30], [-468, -30], [-468, 3], [-486, 3]], blued),
+    // Receiver pins and a fine rib under the sight.
+    ...[-31, 62].map(z => pin(-19.55, 19.55, -22, z, 3.6, gunmetal, { detail: 'socket' })),
+    block([0, 19, -2], [12, 1.5, 158], black, { bevel: 0.55 }),
+    ...[-3, 0, 3].map(x => block([x, 19.9, -2], [1.6, 0.6, 154], blued)),
     // Bead on a small ramp, and a grooved receiver top with a low notch.
     slab(7, [[muzzle + 4, 10], [muzzle + 40, 10], [muzzle + 20, 26, 2], [muzzle + 8, 26, 2]], blued), lathe([[muzzle + 10, 0], [muzzle + 10, 2.4], [muzzle + 17, 2.4], [muzzle + 17, 0]], brass, { y: line - 2.4, sides: 10 }), block([0, line - 5.4, muzzle + 14], [2, 4, 5], blued), ...both(s => block([s * 7.4, 22, 74], [7, 9, 9], black)),
     // Ribbed pump and its action bars.
@@ -376,6 +403,7 @@ function minigunModel() {
     // Housing: rotor drum, rear plate, ribs.
     lathe([[-78, 52], [-80, 66], [-60, 70], [-50, 70], [-48, 64], [40, 64], [44, 72], [58, 72], [62, 64], [120, 64], [128, 56], [128, 0]], housing, { sides: 28 }), around(8, (x, y, a) => block([Math.cos(a) * 65, Math.sin(a) * 65, -4], [5, 10, 80], housing, { rotation: [0, 0, a] })),
     slab(154, [[118, 38, 6], [136, 38, 6], [136, -34, 6], [118, -34, 6]], housing, { bevel: 3 }),
+    around(8, (x, y, a) => rod(126, 130, 4.4, steel, { x: 49 * Math.cos(a), y: 49 * Math.sin(a), detail: 'socket' })),
     // Drive motor on top right, feeder on the left with its belt chute.
     lathe([[-40, 0], [-40, 20], [-36, 25], [72, 25], [76, 21], [104, 21], [106, 0]], tint(0x3a4043), { x: 42, y: 74, sides: 20 }), ...[-20, 0, 20, 40].map(z => lathe([[z, 25], [z + 1, 27], [z + 6, 27], [z + 7, 25]], gunmetal, { x: 42, y: 74, sides: 20 })), block([30, 52, 30], [36, 22, 60], housing),
     bar(-34, 52, [[-62, -34, 8], [-104, -24, 10], [-104, 26, 10], [-62, 38, 8]], gunmetal, { bevel: 4 }), ...curve([[-100, 6], [-128, 0], [-150, -26], [-160, -70], [-164, -130], [-166, -200]], 4).map(([x, y], i, list) => { const n = list[Math.min(i + 1, list.length - 1)], m = list[Math.max(0, i - 1)]; return block([x, y, 8], [15, 13, 80], i % 2 ? gunmetal : tint(0x6c7477, 'steel'), { rotation: [0, 0, Math.atan2(n[1] - m[1], n[0] - m[0]) + Math.PI / 2], bevel: 1.5 }); }),

@@ -1,6 +1,7 @@
 // Turns firearm parts (src/weapon-parts.js) into merged geometry: one per moving group, so a
 // whole gun with hands is a handful of draw calls. Colour and finish travel per vertex.
 import * as THREE from 'three';
+import { weaponPanels, weaponShader, weaponTexture } from './weapon-surface.js';
 import { gloveTextures } from './glove-textures.js';
 import { gloveShape } from './glove-mesh.js';
 import { finishes } from './weapon-parts.js';
@@ -192,13 +193,15 @@ export function buildParts(parts, { rough = false, paint = true, skin = false } 
       }
     }
     if (!paint) continue;
-    if (shape.tailoring?.length) tailoring.push(...shape.tailoring);
+    const rigid = part.firearm && !rough;
+    if (rigid) weaponPanels(tailoring, part, shape);
+    else if (shape.tailoring?.length) tailoring.push(...shape.tailoring);
     else for (let i = 0; i < shape.positions.length; i += 3) tailoring.push(0, 0, 0, 0);
     const [rough0, metal] = finishes[part.finish] ?? finishes.metal, { r, g, b } = scratch.set(part.color);
-    // Worn edges: handling polishes the chamfers of hard parts a little lighter.
+    // Keep simple edge wear on props. Firearms vary it per pixel.
     const worn = metal > 0 ? 1.9 : 1.35, add = metal > 0 ? 0.012 : 0.004;
     for (const edge of shape.edges) for (let k = 0; k < 3; k++) {
-      if (edge) { colors.push(Math.min(1, r * worn + add), Math.min(1, g * worn + add), Math.min(1, b * worn + add)); finish.push(rough0 * 0.8, metal); }
+      if (edge && !rigid) { colors.push(Math.min(1, r * worn + add), Math.min(1, g * worn + add), Math.min(1, b * worn + add)); finish.push(rough0 * 0.8, metal); }
       else { colors.push(r, g, b); finish.push(rough0, metal); }
     }
   }
@@ -222,30 +225,45 @@ export function createWeaponMaterial(prepare = material => material) {
   material.onBeforeCompile = (shader, renderer) => {
     previous?.call(material, shader, renderer);
     const maps = gloveTextures();
+    shader.uniforms.weaponFinish = { value: weaponTexture() };
     shader.uniforms.gloveCloth = { value: maps.cloth };
     shader.uniforms.gloveLeather = { value: maps.leather };
     shader.vertexShader = 'attribute vec4 tailoring; varying vec4 vPanel; attribute vec2 finish; varying vec2 vFinish; varying vec3 vGrain;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish; vGrain = position; vPanel = tailoring;');
-    // A little grain, so large plain areas do not look like plastic: coarse on cloth, faint on the rest.
+    // The same shader draws firearm finishes, glove panels and ordinary props.
     shader.fragmentShader = `varying vec4 vPanel; varying vec2 vFinish; varying vec3 vGrain;
       float grainHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float grainNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(grainHash(i), grainHash(i + vec3(1, 0, 0)), f.x), mix(grainHash(i + vec3(0, 1, 0)), grainHash(i + vec3(1, 1, 0)), f.x), f.y),
           mix(mix(grainHash(i + vec3(0, 0, 1)), grainHash(i + vec3(1, 0, 1)), f.x), mix(grainHash(i + vec3(0, 1, 1)), grainHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+      ${weaponShader}
       ${gloveShader}` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float gloveRough = 1.0, gloveHeight = 0.0;
-        { float cloth = step(0.84, vFinish.x) * step(vFinish.y, 0.01);
+        float surfaceRough = vFinish.x, surfaceHeight = 0.0, surfaceMetal = vFinish.y;
+        if (vPanel.z < -0.5) weaponSurface(vViewPosition, diffuseColor.rgb, surfaceRough, surfaceHeight, surfaceMetal);
+        else {
+          float cloth = step(0.84, vFinish.x) * step(vFinish.y, 0.01);
           float grain = grainNoise(vGrain * 420.0 + 40.0) * 0.6 + grainNoise(vGrain * 95.0 + 9.0) * 0.4 - 0.5;
-          if (vPanel.z > 0.5) diffuseColor.rgb *= gloveSurface(vPanel, grain, gloveRough, gloveHeight);
-          else diffuseColor.rgb *= 1.0 + grain * mix(0.16, 0.42, cloth); }`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vPanel.z > 0.5 ? gloveRough : vFinish.x;')
+          if (vPanel.z > 0.5) diffuseColor.rgb *= gloveSurface(vPanel, grain, surfaceRough, surfaceHeight);
+          else diffuseColor.rgb *= 1.0 + grain * mix(0.16, 0.42, cloth);
+        }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= surfaceRough;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (vPanel.z > 0.5) {
-          normal = gloveNormal(-vViewPosition, normal, gloveHeight);
+          normal = gloveNormal(-vViewPosition, normal, surfaceHeight);
           // Preserve the relief in rooms where the light field is scalar.
           diffuseColor.rgb *= 0.76 + 0.44 * dot(normal, vec3(-0.32, 0.88, 0.34));
+        } else if (vPanel.z < -0.5) {
+          normal = gloveNormal(-vViewPosition, normal, surfaceHeight);
+          // A broad sky reflection modulated by scene light. Narrower
+          // highlights on polished edges keep the silhouette legible indoors.
+          vec3 reflected = reflect(-normalize(vViewPosition), normal);
+          float sky = smoothstep(-0.55, 0.95, reflected.y);
+          float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+          float sheen = (0.12 + 0.82 * sky + 0.60 * rim) * surfaceMetal * (1.0 - surfaceRough);
+          diffuseColor.rgb *= 0.77 + 0.32 * normal.y + 0.28 * sky;
+          diffuseColor.rgb += vec3(0.23,0.26,0.29) * sheen;
         }`)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vFinish.y;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= surfaceMetal;')
       // Indoors, metal keeps more of its reflections than polymer (src/scene-lighting.js).
       .replace('mix(1.0,indoorSpecular,indoor)', 'mix(1.0,vPanel.z > 0.5 ? 0.36 : mix(0.12,0.6,vFinish.y),indoor)');
   };
