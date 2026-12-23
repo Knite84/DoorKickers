@@ -23,17 +23,18 @@ const both = make => [-1, 1].flatMap(make);
 
 // A direction in front of the eye, as seen from a model held at `rest.turn`.
 const fromEye = (direction, held) => [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(axis => turn(axis, held).reduce((sum, v, i) => sum + v * direction[i], 0));
-const rightElbow = [0.34, -0.72, 1], leftElbow = [-0.5, -0.72, 1];
+const rightElbow = [0.3, -0.42, 1], leftElbow = [-0.5, -0.72, 1];
 
 // Marks the forearm of a hand, and notes the wrist it bends at.
 const armed = (wrist, parts) => parts.map(p => p.finish === 'fabric' ? { ...p, arm: [wrist[0] / 1000, BORE + wrist[1] / 1000, wrist[2] / 1000] } : p);
 // The right fist round something long: half sizes [out, round, corner] of its section, `z`
-// where the index finger lies. `thumb` can lay the thumb somewhere of its own.
-function fist({ section, sections, z, held, grip, thumb, elbow = rightElbow, ...more }) {
+// where the index finger lies. `thumb` can lay the thumb somewhere of its own;
+// `heel` is how far the wrist lies behind the index finger.
+function fist({ section, sections, z, held, grip, thumb, heel = 54, elbow = rightElbow, ...more }) {
   const [a, b] = section;
-  return armed([a - 2, b + 62, z + 30], hand({
+  return armed([a - 2, b + 60, z + heel], hand({
     reach: 520, at: [0, 0, z], along: [0, 0, -1], out: [1, 0, 0], round: [0, -1, 0], section, sections, knuckle: -b * 0.5, ...(grip ? { grip } : {}),
-    wrist: [-30, a - 2, -b - 62], elbow: fromEye(elbow, held),
+    wrist: [-heel, a - 2, -b - 60], elbow: fromEye(elbow, held),
     thumb: thumb ?? [[-14, a, -b - 34], [2, a - 8, -b - 20], [9, -a + 2, -b - 9], [7, -a - 11, -2], [-1, -a - 12, 21]], ...more,
   }));
 }
@@ -131,7 +132,7 @@ const makers = {
         limb([[0, 0, 0, 14.5, 11], [0, 0, 20, 14.2, 10.8], [0, 0, 55, 16.4, 12], [0, 0, 92, 15, 11.2], [0, 0, 108, 15.4, 11.6]], wrap, { side: [0, 1, 0], sides: 16, flat: true, square: 2.3 }),
         ...[14, 32, 50, 68, 86].map(z => limb([[0, 0, z, 15.8, 12.2], [0, 0, z + 3.5, 15.8, 12.2]], hole, { side: [0, 1, 0], sides: 16, flat: true, square: 2.3 })).map((p, i) => ({ ...p, path: p.path.map(q => ({ ...q, r: q.r.map(v => v * [0.955, 0.985, 1.045, 1.03, 0.985][i]) })) })),
         lathe([[107, 0], [107, 15], [109, 16.5], [117, 16.5], [120, 14], [120, 0]].reverse(), gunmetal, { sides: 20 }),
-        ...fist({ section: [12, 15.5, 11], z: 17, held }),
+        ...fist({ section: [12, 15.5, 11], z: 17, held, heel: 62, elbow: [0.26, -0.3, 1] }),
       ],
       rest: { position: [0.15, -0.165, -0.36], turn: held },
     };
@@ -188,7 +189,7 @@ const makers = {
         slab(28, [along(-19, 88), along(23, 88), along(23, 97), along(-19, 97)], rubber, { corner: 3, bevel: 1.5 }),
         slab(8, [[-10, -16], [2, -16], [1, -30, 6], [-4, -44, 3], [-9, -45, 2], [-6, -30, 8]], bright, { bevel: 1.6 }),
         slab(5, [[-34, -16], [-34, -50, 9], [8, -54, 6], [8, -50, 3], [-29, -46, 7], [-29, -16]], shell, { bevel: 1 }),
-        ...armed([9, -34 - 30 * Math.cos(rake) + 84 * Math.sin(rake), 27 + 30 * Math.sin(rake) + 84 * Math.cos(rake)], gripHand({ reach: 520, size: [26, 40, 11], top: [0, -34, 27], rake, elbow: fromEye(rightElbow, held), rest: [[20, -28, 6], [16, -24, -16], [15, -22, -30]] })),
+        ...armed([14, -34 - 52 * Math.cos(rake) + 80 * Math.sin(rake), 27 + 52 * Math.sin(rake) + 80 * Math.cos(rake)], gripHand({ reach: 520, size: [26, 40, 11], top: [0, -34, 27], rake, elbow: fromEye(rightElbow, held), rest: [[20, -28, 6], [16, -24, -16], [15, -22, -30]] })),
       ],
       rest: { position: [0.13, -0.135, -0.4], turn: held },
     };

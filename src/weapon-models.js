@@ -340,7 +340,7 @@ function pistol(p) {
     slab(2.4, [[gf - 4, low - 1], [gf + 22, low - 1], [gf + 22, low - 5, 2], [gf - 4, low - 6, 2]], dark, { x: -p.frame / 2 - 0.6 }), pin(-p.frame / 2 - 1.6, -p.frame / 2 + 2, under + 2, gf + 2, 3.6, dark), pin(-p.frame / 2 - 0.5, p.frame / 2 + 0.5, under + 6, gf - 14, 2, steel),
     p.safety ? both(q => slab(4, [[rear - 20, low - 1, 2], [rear - 3, low - 3, 2], [rear - 6, low - 8, 2], [rear - 20, low - 6, 2]], dark, { x: q * (p.frame / 2 + 1.4) })) : [], p.decocker ? slab(4, [[rear - 24, low - 2, 2], [rear - 4, low - 1, 2], [rear - 4, low - 7, 2], [rear - 26, low - 9, 2]], dark, { x: -p.frame / 2 - 1.4 }) : [],
     p.hammer ? slab(7, [[rear - 2, low + 4], [rear + 3, low + 4], [rear + 12, top - 3, 3], [rear + 6, top + 2, 3], [rear, top - 8]], dark, { bevel: 1 }) : [],
-    can(muzzle, canLength, canRadius, black, 6), gripHand({ ...hold, elbow: [0.32, -0.75, 1], rest: [[p.frame / 2 + 9, under + 8, gf - 6], [p.frame / 2 + 7, under + 9, gf - 32]] }), pistolSupport(hold),
+    can(muzzle, canLength, canRadius, black, 6), gripHand({ ...hold, elbow: [0.22, -0.36, 1], rest: [[p.frame / 2 + 9, under + 8, gf - 6], [p.frame / 2 + 7, under + 9, gf - 32]] }), pistolSupport(hold),
   ] });
 }
 

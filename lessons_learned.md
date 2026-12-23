@@ -235,4 +235,6 @@ Measure shots at the pose people really shoot at. The gun figures were tested on
 
 A wait between shots that ignores early clicks makes fast clicking slower than steady clicking: at six clicks a second, a 0.22 s wait threw away every other one. Remember a click that comes just before the gun is ready.
 
+Hands can touch a gun in all the right places and still look broken: the fingertip test passed while every wrist was bent twice as far as a real one goes. Measure the joint that looks wrong, and look at a swing as well as the resting pose, since a flatter forearm that looked right at rest came in from above in a stab.
+
 Work given a fixed slice of each frame takes longest on the machines that can least afford it: relighting got 3 ms a frame and never finished at two frames a second. Give it to a worker. And log what is drawn while loading: the slowest part was a last picture of the building being left.

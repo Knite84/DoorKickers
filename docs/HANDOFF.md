@@ -13,7 +13,7 @@ Updated 2026-12-23. The current state of the project for a fresh session. Keep i
 - Everything built so far is on `main`, pushed, and live at https://knite84.github.io/DoorKickers/. Pushing `main` runs the tests and publishes the site. Changes made on or after 2026-12-23 may not be committed: run `git status` and `git log -3` first.
 - Five buildings (courtyard, partitions, Meridian Lodge, Martelli House, New Haven) and three designed missions, all at Martelli (`src/missions.js`).
 - **Every numbered polish step except phase 8 is built (◐), and almost nothing has been checked by the owner.** Don't redo built steps, and don't treat them as finished.
-- Newest work, all awaiting the owner's check: speed-ups that leave the look alone (2026-12-23, effort 8), pistols that fire as fast as you click (2026-12-23; an early click also waits for any one-shot-per-click gun, `clickWaits` in `src/combat-input.js`), choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
+- Newest work, all awaiting the owner's check: straighter wrists on every gun and tool (2026-12-23, effort 9; the owner chose this over also reshaping the thumb and wrist), speed-ups that leave the look alone (2026-12-23, effort 8), pistols that fire as fast as you click (2026-12-23; an early click also waits for any one-shot-per-click gun, `clickWaits` in `src/combat-input.js`), choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
 
 ## Good next work
 
@@ -85,6 +85,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 | Impact effects | `recipes` in `src/impacts.js` |
 | What the HUD shows, and for how long | `linger` in `src/hud-model.js` |
 | Gun and tool shapes | `src/weapon-models.js`, `src/tool-models.js` |
+| How the player's hands and forearms lie | `wrist`, `elbow` and `yaw` in `src/weapon-hands.js`; `fist` in `src/tool-models.js`; limits in `test/wrists.test.js` |
 
 ## Working agreement with the owner
 

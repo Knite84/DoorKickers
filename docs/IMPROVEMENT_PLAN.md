@@ -357,6 +357,11 @@ The evidence below describes the game before this change.
 - Look at them in `scripts/weapon-preview.html`, which has a black outline switch. Closest look-alikes: the two MRADs, the two Q Fixes, the two Glocks.
 - **Checked in the running game:** frame time is no worse (2.5 ms against 3.4 before, same spot), and aiming, reloading, switching and holstering look right with the M4A1. Not yet looked at in play: cover poses and casings with every gun.
 
+**Straighter wrists (2026-12-23, waiting for the owner to look).** The owner saw that the player's hands looked bent backwards. At rest, most were turned about 60 degrees towards the little finger (the knife 77); a real wrist manages about 35.
+- Wrists sit lower on the grip, forearms come in flatter, and the left hand lies slantwise under a fore-end, following its forearm (`lean` in `hand()` keeps each finger centred on the gun). At rest, none now turns more than 36 degrees; `test/wrists.test.js` checks every gun and tool.
+- In swings and throws the forearm keeps its slope, and the knife tips less in a stab. Wrists still bend up to about 88 degrees at the end of an axe swing (109 before).
+- Offered and not chosen: a thumb with a muscle at its base, and a slimmer wrist and cuff. As sketched, it put the HK416 and the claymore just over the triangle limits.
+
 **Tools and throwables built the same way (2026-12-22, waiting for the owner to look).** All ten things you can hold: grenade, flashbang, Molotov, knife, axe, crowbar, pick gun, det cord, claymore, med kit.
 - Shapes are in `src/tool-models.js`, at published sizes where there are any (the pick gun, bottle and med kit are guesses). `src/tool-view.js` draws them in the hand and in the world, and `src/tool-handling.js` moves them: throw, swing, stab, place, pick, heal. Look at them in `scripts/tool-preview.html`.
 - Thrown things tumble, roll and lie on the floor. A charge lies flat on its wall or door and swings with the door. The Molotov's rag burns in the air. A grenade's pin and lever stay behind.
