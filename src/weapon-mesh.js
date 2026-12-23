@@ -161,9 +161,10 @@ const shapeOf = (part, rough) => {
 
 // Joins parts into one geometry in the weapon's frame. `rough` leaves out bevels and small
 // facets, for guns seen in other people's hands. `paint: false` leaves out colour and finish.
-export function buildParts(parts, { rough = false, paint = true, skin = false } = {}) {
+export function buildParts(parts, { rough = false, paint = true, skin = false, fixedBone = 0 } = {}) {
   const positions = [], normals = [], colors = [], finish = [], tailoring = [];
   const indices = [], weights = [];
+  let emptyCount;
   const joined = new Set();
   // Preview meshes can contain both hands. Only sew complete groups, so
   // isolated part measurements still work for individual finger guides.
@@ -175,6 +176,9 @@ export function buildParts(parts, { rough = false, paint = true, skin = false } 
   const euler = new THREE.Euler(), matrix = new THREE.Matrix4(), v = new THREE.Vector3();
   for (const part of parts) {
     if (joined.has(part) && part.panel !== 'palm') continue;
+    // The optional cartridge is last so a draw range can hide it without
+    // another mesh, material or draw call.
+    if (part.loaded && emptyCount === undefined) emptyCount = positions.length / 3;
     const shape = joined.has(part) ? gloveShape(part) : shapeOf(part, rough);
     const normal = shape.normals ?? crease(shape.positions, shape.smooth ?? 0.8);
     matrix.makeRotationFromEuler(euler.set(...(part.rotation ?? [0, 0, 0]))).setPosition(...part.position);
@@ -186,9 +190,10 @@ export function buildParts(parts, { rough = false, paint = true, skin = false } 
       if (shape.indices) {
         indices.push(...shape.indices); weights.push(...shape.weights);
       } else {
-        // Non-deforming pieces in a merged draw stay on the wrist.
+        // A moving wrist can share a draw with a fixed receiver.
+        const bone = part.firearm ? fixedBone : 0;
         for (let i = 0; i < shape.positions.length; i += 3) {
-          indices.push(0, 0, 0, 0); weights.push(1, 0, 0, 0);
+          indices.push(bone, 0, 0, 0); weights.push(1, 0, 0, 0);
         }
       }
     }
@@ -206,6 +211,7 @@ export function buildParts(parts, { rough = false, paint = true, skin = false } 
     }
   }
   const geometry = new THREE.BufferGeometry();
+  if (emptyCount !== undefined) geometry.userData.emptyCount = emptyCount;
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   if (paint) { geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); geometry.setAttribute('finish', new THREE.Float32BufferAttribute(finish, 2)); }

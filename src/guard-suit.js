@@ -55,7 +55,7 @@ export function buildSuit(look, context) {
       [469,103,-45,71,140],[509,109,-53,76,136],[660,107,-74,86,117],
       [775,108,-98,94,99],[857,106,-103,96,93],[903,96,-91,82,86],
     ].map(([y,f,b,w,z,c,s])=>[y,f,b,w,Math.min(110,z)*sign,c,s]),bottom,leg(side),10,true);
-    const foot = rigid(B[side+'Shin']);
+    const foot = rigid(B[side+'Ankle']);
     form('shoe',[[4,244,-33,62,110*sign],[23,244,-33,63,110*sign,0x0e0d10],
       [30,241,-31,61,110*sign],[56,231,-28,59,110*sign],[71,195,-25,56,110*sign],
       [116,114,-19,51,110*sign]],boots,foot,8,false,M.leather);

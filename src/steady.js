@@ -1,3 +1,5 @@
+import { blendMotion } from './npc-motion.js';
+
 // The simulation always moves in steps of the same length, however fast the screen draws,
 // so a mission plays out the same on a slow computer as on a fast one. The picture is drawn
 // part-way between the last two steps, so movement stays smooth above 60 frames a second.
@@ -19,7 +21,10 @@ const people = state => [...state.guards, state.captive, state.mate].filter(Bool
 export function remember(state) {
   return {
     state, elapsed: state.elapsed, player: [...state.player], playerY: state.playerY,
-    people: new Map(people(state).map(person => [person, { position: [...person.position], elevation: person.elevation, heading: person.heading }])),
+    people: new Map(people(state).map(person => [person, {
+      position: [...person.position], elevation: person.elevation, heading: person.heading,
+      ...(person.motion && { motion: person.motion }),
+    }])),
     thrown: new Map(state.projectiles.map(item => [item, [...item.position]])),
   };
 }
@@ -35,9 +40,11 @@ export function drawBetween(before, state, part, draw) {
     state.elapsed = before.elapsed + (state.elapsed - before.elapsed) * part;
     if (near(before.player, state.player) && Math.abs(before.playerY - state.playerY) < 0.5) { state.player = mix(before.player, state.player, part); state.playerY = before.playerY + (state.playerY - before.playerY) * part; }
     for (const [person, was] of before.people) {
-      if (person.ragdoll || !near(was.position, person.position)) continue;
+      if (person.ragdoll || !near(was.position, person.position)
+        || Math.abs((was.elevation ?? 0) - (person.elevation ?? 0)) >= 0.5) continue;
       person.position = mix(was.position, person.position, part); person.elevation = (was.elevation ?? 0) + ((person.elevation ?? 0) - (was.elevation ?? 0)) * part;
       person.heading = turn(was.heading, person.heading, part);
+      if (person.motion && was.motion) person.motion = blendMotion(was.motion, person.motion, part);
     }
     for (const [item, was] of before.thrown) if (near(was, item.position)) item.position = mix(was, item.position, part);
     return draw();

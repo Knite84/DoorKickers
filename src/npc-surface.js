@@ -38,6 +38,7 @@ const common = /* glsl */ `
 // The eye, lid and eyebrow share one curved orbital surface. All measurements
 // below are in millimetres. Filter the smallest details at room distance.
 const skin = /* glsl */ `
+  varying float vLid;
   void detail(inout vec3 color, inout float gloss, inout float height) {
     vec3 p = vRest;
     float y = p.y, z = abs(p.z), front = smoothstep(26.0, 68.0, p.x);
@@ -79,7 +80,7 @@ const skin = /* glsl */ `
     base *= 1.0 - beard * vec3(.19,.13,.08) + grain*(.08+beard*.20);
 
     float u = eye.x / 14.0, lid = max(0.0,1.0-u*u);
-    float upper = 4.35*lid, lower = -3.45*lid;
+    float upper = mix(4.35,-2.2,vLid)*lid, lower = mix(-3.45,-2.2,vLid)*lid;
     float opening = max(max(eye.y-upper,lower-eye.y),abs(eye.x)-14.0);
     float pupil = length(eye+vec2(.55,-.8));
     vec3 iris = mix(vec3(.11,.060,.027),vec3(.023,.014,.011),smoothstep(3.9,5.5,pupil));
@@ -93,7 +94,7 @@ const skin = /* glsl */ `
     base *= 1.0 - limit*(.74*ink(abs(eye.y-upper)-1.0,px+.5)+.29*ink(abs(eye.y-lower)-.45,px+.7));
     base *= 1.0 - .19*softSpot(vec2(eye.x,eye.y-lower+4.0),vec2(15,1.5));
     base *= 1.0 - .34*softSpot(vec2(eye.x,eye.y-upper-3.8),vec2(15,1.2));
-    base = mix(base,eyeball,ink(opening,px));
+    base = mix(base,eyeball,ink(opening,px)*(1.0-smoothstep(.8,1.,vLid)));
     float browY = 1659.9+.12*eye.x+.03*max(0.0,eye.x)-.008*eye.x*eye.x;
     float brow = abs(y-browY-.42*sin(.42*z))-(3.55-.035*eye.x)*(1.0-pow(abs(eye.x-1.0)/23.0,3.0));
     base *= 1.0 - (.87+.16*grain)*ink(brow,1.3+px);
@@ -215,6 +216,10 @@ export function finishGuardMaterial(material, slot) {
     previous.call(this,shader,renderer);
     shader.vertexShader = 'attribute float region; varying vec3 vRest; flat out float vRegion;\n'
       + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=position*1000.0; vRegion=region;');
+    if (slot === 2) {
+      shader.vertexShader = 'attribute float lid; varying float vLid;\n'
+        + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLid=lid;');
+    }
     shader.fragmentShader = common + (slot===2 ? skin : uniform) + shader.fragmentShader
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat finishOverride = -1.0, clothHeight=0.0; detail(diffuseColor.rgb,finishOverride,clothHeight);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(finishOverride>=0.0) roughnessFactor=finishOverride;')
@@ -229,5 +234,5 @@ export function finishGuardMaterial(material, slot) {
       `)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(vRegion==4.0) metalnessFactor=.18;');
   };
-  material.customProgramCacheKey = () => key + (slot===2 ? '-guard-skin' : '-guard-kit');
+  material.customProgramCacheKey = () => key + (slot===2 ? '-guard-skin-lids' : '-guard-kit');
 }

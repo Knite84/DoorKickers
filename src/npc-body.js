@@ -1,3 +1,4 @@
+import { placeFeet, stepMotion } from './npc-motion.js';
 import { piecesInArea, damageCount } from './spatial.js';
 import { doorCenter, doorSize, windowCenter, windowSize, propHeight, activeProps } from './world.js';
 
@@ -82,11 +83,12 @@ export function guardPose(guard) {
   const pose = structuredClone(restJoints), injuries = guard.injuries ?? {}, phase = guard.stride ?? 0;
   // Stride is cumulative distance, so a nonzero phase can also mean standing still.
   const gait = guard.gait ?? (phase === 0 ? 0 : 1);
-  const swingPhase = Math.sin(phase) * gait;
+  const motion = guard.motion;
+  const swingPhase = motion?.swing ?? Math.sin(phase) * gait;
   const limp = injuries.leftLeg || injuries.rightLeg;
-  const bob = limp ? Math.abs(swingPhase) * -0.065 : Math.abs(swingPhase) * 0.018;
+  const bob = motion?.bob ?? (limp ? Math.abs(swingPhase) * -0.065 : Math.abs(swingPhase) * 0.018);
   const breath = Math.sin((guard.breath ?? guard.time ?? 0) * 1.9 + (guard.id ?? 0) * 1.7) * 0.004;
-  const sway = swingPhase * (limp ? 0.032 : 0.014);
+  const sway = motion?.weight ?? swingPhase * (limp ? 0.032 : 0.014);
 
   for (const [name, point] of Object.entries(pose)) {
     point[1] += bob;
@@ -94,6 +96,18 @@ export function guardPose(guard) {
   }
   // Subtle idle breathing lift on the upper torso.
   for (const name of ['chest', 'neck', 'head', 'leftShoulder', 'rightShoulder']) pose[name][1] += breath;
+
+  if (motion) {
+    // Hips carry the weight. The spine inclines into motion while the
+    // shoulders follow a turn a fraction behind the gaze.
+    for (const name of ['leftHip', 'rightHip']) rotateY(pose[name], pose.pelvis, motion.hips - guard.heading);
+    for (const name of ['chest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftHand', 'rightHand']) {
+      const lever = name === 'chest' ? 0.45 : name === 'head' ? 1.2 : 1;
+      pose[name][0] += motion.drive * lever;
+      pose[name][2] += motion.bank * lever;
+      rotateY(pose[name], pose.pelvis, motion.chest - guard.heading);
+    }
+  }
 
   // Walking gait: leg stride, knee lift, counter-swinging arms, and upper-body counter-twist.
   const twist = swingPhase * 0.07;
@@ -106,20 +120,23 @@ export function guardPose(guard) {
   }
 
   for (const [side, sign] of [['left', 1], ['right', -1]]) {
-    const legScale = injuries[`${side}Leg`] ? 0.07 : 0.23;
-    const stride = swingPhase * sign * legScale;
-    const lift = gait * Math.max(0, Math.cos(phase) * sign) * (injuries[`${side}Leg`] ? 0.02 : 0.065);
-    pose[`${side}Knee`][0] += stride * 0.58 + lift * 0.35;
-    pose[`${side}Knee`][1] += lift * 0.35;
-    pose[`${side}Foot`][0] += stride;
-    pose[`${side}Foot`][1] += Math.max(0, stride) * 0.3 + lift * 0.6 - bob;
+    // Static pose samples without a simulation history still accept a stride.
+    if (!motion) {
+      const stride = swingPhase * sign * (injuries[`${side}Leg`] ? 0.07 : 0.23);
+      const lift = gait * Math.max(0, Math.cos(phase) * sign) * (injuries[`${side}Leg`] ? 0.02 : 0.065);
+      pose[`${side}Knee`][0] += stride * 0.58 + lift * 0.35;
+      pose[`${side}Knee`][1] += lift * 0.35;
+      pose[`${side}Foot`][0] += stride;
+      pose[`${side}Foot`][1] += Math.max(0, stride) * 0.3 + lift * 0.6 - bob;
+    }
 
     // Natural counter-arm swing during locomotion when uninjured.
-    if (!injuries.leftArm && !injuries.rightArm && gait > 0) {
-      const swing = -swingPhase * sign * 0.11;
-      pose[`${side}Elbow`][0] += swing * 0.55;
-      pose[`${side}Hand`][0] += swing;
-      pose[`${side}Hand`][1] += Math.abs(swing) * 0.18;
+    if (!injuries.leftArm && !injuries.rightArm && (motion?.pace ?? gait) > 0) {
+      const swing = -swingPhase * sign * (motion ? 0.14 : 0.11);
+      const tuck = motion ? motion.pace * 0.028 + motion.run * 0.079 : 0;
+      pose[`${side}Elbow`][0] += swing * 0.55 - tuck * 0.74;
+      pose[`${side}Hand`][0] += swing + tuck;
+      pose[`${side}Hand`][1] += Math.abs(swing) * 0.18 + tuck * 1.65;
     }
 
     if (injuries[`${side}Arm`]) {
@@ -225,6 +242,7 @@ export function guardPose(guard) {
     const factor = name.includes('Foot') || name.includes('Knee') || name.includes('Hip') ? 0 : name === 'pelvis' ? 0.25 : 1;
     point[0] += lean[0] * factor; point[2] += lean[1] * factor;
   }
+  if (motion) placeFeet(world, motion, guard.kneel ?? 0);
   return world;
 }
 
@@ -447,11 +465,10 @@ function collide(point, radius, boxes, bounds) {
 export function stepBodies(state, map, delta) {
   for (const guard of state.captive || state.mate ? [...state.guards, state.captive, state.mate].filter(Boolean) : state.guards) {
     if (!guard.ragdoll && delta > 0) {
-      const stride = guard.stride ?? 0;
-      const walking = stride !== (guard.lastStride ?? 0);
-      guard.gait = Math.max(0, Math.min(1, (guard.gait ?? 0) + (walking ? 1 : -1) * delta * 8));
-      guard.lastStride = stride;
       guard.breath = state.elapsed;
+      stepMotion(guard, map, delta);
+      guard.lastStride = guard.stride ?? 0;
+      guard.gait = guard.motion.pace;
     }
     // Also handle deaths caused by existing tools, blasts, and fire.
     if (guard.health <= 0 && !guard.ragdoll) reactToHit(guard, {}, true);

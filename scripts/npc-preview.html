@@ -80,7 +80,13 @@ function frame(now) {
     state.elapsed += dt;
     if (spin) angle += dt * 0.5;
     state.guards.forEach((g, i) => {
-      if (!g.incapacitated && !g.ragdoll) g.stride = (g.stride ?? 0) + dt * (g.injuries?.leftLeg ? 2 : i % 2 ? 0 : 5);
+      // Walk a short path on the stage so the gait sees real displacement.
+      if (!g.incapacitated && !g.ragdoll && !g.surrendered && (i % 2 === 0 || g.injuries?.leftLeg)) {
+        g.walkPhase = (g.walkPhase ?? 0) + dt * (g.injuries?.leftLeg ? 0.38 : 0.85);
+        const z = Math.sin(g.walkPhase) * 1.45;
+        g.stride = (g.stride ?? 0) + Math.abs(z - g.position[1]) * 7;
+        g.position[1] = z;
+      }
       g.aimTarget = aiming && !g.incapacitated ? camera.position.toArray() : null;
       if (!g.ragdoll) g.heading = g.aimTarget ? Math.atan2(camera.position.z - g.position[1], camera.position.x - g.position[0]) : Math.PI / 2 + angle;
       g.recoil = aiming ? Math.max(0, 1 - (state.elapsed % 0.8) * 7) : 0;

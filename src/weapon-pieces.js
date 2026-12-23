@@ -187,14 +187,20 @@ export const bipod = (z, y, length = 190, mat = black) => [
 ];
 
 // Finishes a model: millimetre facts to metres, and the length without a suppressor.
-export function finish({ muzzle, sight: [sy, sz], port, casing, can: canLength = 0, parts }) {
+export function finish({ muzzle, sight: [sy, sz], port, casing, can: canLength = 0, parts, rake = 0, hinge }) {
   const list = parts.flat(Infinity), ends = list.filter(p => !p.role && (!p.moves || p.moves === 'rotor')).map(partBounds);
   // How far the support hand travels to take hold of the magazine from below.
   const around = keep => { const all = list.filter(keep).map(partBounds); return all.length ? [0, 1, 2].map(i => [Math.min(...all.map(b => b.min[i])), Math.max(...all.map(b => b.max[i]))]) : null; };
   const mag = around(p => p.moves === 'magazine'), glove = around(p => p.moves === 'support' && p.finish === 'glove'), middle = ([lo, hi]) => (lo + hi) / 2;
   const metres = ([x, y, z]) => [x / 1000, BORE + y / 1000, z / 1000];
+  const knob = around(p => p.moves === 'bolt' && p.shape === 'turned' && p.position[0] > 0.03);
   return {
     muzzle: metres([0, 0, muzzle]), sight: metres([0, sy, sz]), port: metres(port), casing: [casing[0] / 1000, casing[1] / 1000, casing[2] ?? brass[0]],
+    // Local pivots for a reload. The support hand and the magazine pivot
+    // about the same point while they are travelling together.
+    seat: mag ? [middle(mag[0]), mag[1][0], middle(mag[2])] : null,
+    rake, hinge: hinge && metres(hinge),
+    knob: knob?.map(middle),
     carry: mag && glove ? [middle(mag[0]) - middle(glove[0]), mag[1][0] - middle(glove[1]), middle(mag[2]) - middle(glove[2])] : [0, 0, 0],
     suppressorLength: canLength / 1000, length: Math.max(...ends.map(b => b.max[2])) - Math.min(...ends.map(b => b.min[2])), parts: list.map(p => p.role === 'hand' ? p : { ...p, firearm: true }),
   };

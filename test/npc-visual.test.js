@@ -50,3 +50,19 @@ test('skinned fingers release on surrender but keep their grip when aiming overh
     assert.equal(mesh.morphTargetInfluences[0], state.surrendered ? 1 : 0);
   }
 });
+
+test('blinking affects only the face of the individual guard, even with a shared palette', () => {
+  const guard = { id: 3, position: [0, 0], heading: 0, health: 100, armored: true, armor: 'vest' };
+  const look = guardLook('lodge', guard, 31);
+  const make = () => createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { body: 'skinned', look });
+  const first = make(), second = make();
+  const attrs = group => group.children.find(child => child.isSkinnedMesh).geometry.attributes;
+  first.userData.update({ ...guard, breath: 0.59 });
+  second.userData.update({ ...guard, id: 4, breath: 0.59 });
+  const { lid, region } = attrs(first);
+  assert.ok(lid.array.includes(255));
+  assert.ok(lid.array.every((value, i) => !value || region.array[i] === 1));
+  assert.ok(attrs(second).lid.array.every(value => !value));
+  first.userData.update({ ...guard, breath: 1 });
+  assert.ok(lid.array.every(value => !value));
+});

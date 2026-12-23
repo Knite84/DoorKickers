@@ -182,6 +182,12 @@ function skinnedBody(group, look, bodyMaterial) {
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
   geometry.setAttribute('region', new THREE.Uint8BufferAttribute(guardRegions(data), 1));
+  // A shared material serves the whole cast. Only update the face vertices
+  // as the lids move, so blinking one character never affects the others.
+  const face = data.parts.find(part => part.name === 'head');
+  const lid = new THREE.Uint8BufferAttribute(new Uint8Array(data.positions.length / 3), 1, true);
+  geometry.setAttribute('lid', lid);
+  let closure = 0;
   geometry.setIndex(data.indices);
   geometry.computeVertexNormals();
   // Tubes and ellipsoids split their UV wrap. Smooth only those pairs,
@@ -230,6 +236,20 @@ function skinnedBody(group, look, bodyMaterial) {
 
   return (guard, pose) => {
     mesh.morphTargetInfluences[0] = Number(palmsRaised(pose));
+    if (face && !look.goggles && !look.glasses && !look.suit) {
+      const id = guard.id ?? 0;
+      const at = ((guard.breath ?? 0) + id * 1.73) % (3.4 + (id % 5) * 0.31) - 1.45;
+      const blink = guard.health <= 0 || guard.incapacitated ? 1
+        : Math.max(0, 1 - Math.abs(at) / (at < 0 ? 0.062 : 0.11));
+      const next = Math.round(255 * blink);
+      if (next !== closure) {
+        closure = next;
+        lid.array.fill(next, face.start, face.start + face.count);
+        lid.clearUpdateRanges();
+        lid.addUpdateRange(face.start, face.count);
+        lid.needsUpdate = true;
+      }
+    }
     const now = boneFrames(pose);
     now.forEach((f, i) => {
       const along = rest[i].length > 1e-6 ? f.length / rest[i].length : 1;

@@ -12,6 +12,7 @@
 // Every tuning number is in `handling` and `sway` below. Angles are radians,
 // distances metres, times seconds.
 import { weaponSpec, weaponKey, baseWeapon } from './kit.js';
+import { cyclePose, reloadPose } from './weapon-actions.js';
 import { modelFor } from './weapon-models.js';
 
 export const handling = {
@@ -262,7 +263,10 @@ export function stepHandling(h, dt, id, { aimed = false, look = { yaw: 0, pitch:
   const rate = dt > 0 ? 1 / dt : 0;
   const targetX = clamp(look.yaw * rate * sway.lookLag, -sway.lookMax, sway.lookMax) * calm;
   const targetY = clamp(-look.pitch * rate * sway.lookLag, -sway.lookMax, sway.lookMax) * calm;
-  const follow = 1 - Math.exp(-dt * sway.lagRate);
+  // Longer draw times indicate heavier weapons. Ease their lateral motion
+  // over a few more frames without changing camera rotation or recovery.
+  const weight = clamp((spec?.draw ?? 0.45) / 0.45, 0.75, 1.55);
+  const follow = 1 - Math.exp(-dt * sway.lagRate / weight);
   h.lagX += (targetX - h.lagX) * follow; h.lagY += (targetY - h.lagY) * follow;
   return recovery;
 }
@@ -310,8 +314,16 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
   position[0] += Math.sin(time * sway.breathRate * 0.5) * sway.breath * calm + h.lagX;
   position[1] += Math.sin(time * sway.breathRate) * sway.breath * 0.6 * calm + h.lagY + bob * (1 - 0.7 * aim);
   rotation[1] += h.lagX * 1.5; rotation[0] += -h.lagY * 1.5;
-  // Kick.
-  position[2] += h.back;
+  // Settle into the sights along a shallow arc. The lag of a turn also
+  // banks the gun slightly. Neither changes the settled sight alignment.
+  const kind = baseWeapon(id);
+  const lift = 4 * aim * (1 - aim);
+  position[1] -= 0.012 * lift;
+  rotation[2] += 0.07 * lift - h.lagX * 1.8;
+  // Keep the kick centred near the grip and let the weight settle forward.
+  const kick = kind === 'pistol' ? 0.07 : 0.105;
+  position[1] += kick * Math.sin(h.rise);
+  position[2] += h.back + kick * (1 - Math.cos(h.rise));
   rotation[0] += h.rise; rotation[2] += h.roll;
   // Melee strike swings the weapon across.
   position[0] += strike * 0.12; rotation[2] -= strike * 0.55;
@@ -327,58 +339,25 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
   const weapon = weaponSpec(id), now = state.elapsed ?? 0;
   const empty = pistol && state.inventory.equipped === 'pistol' && state.ammo === 0;
   if (empty) parts.slide = 0.032 * (fired ? ease(sinceShot / 0.028) : 1);
-  if (weapon && state.inventory.equipped === baseWeapon(id) && state.reloadUntil > now) {
+  const pose = { position, rotation, aim, parts };
+  if (weapon && state.inventory.equipped === kind && state.reloadUntil > now) {
     const r = clamp(1 - (state.reloadUntil - now) / weapon.reload, 0, 1);
-    const tilt = window4(r, 0, 0.15, 0.85, 1);
-    if (spec?.reload === 'magazine') {
-      // An empty pistol stays open through the magazine change.
-      if (empty) parts.slide *= 1 - ease((r - 0.79) / 0.08);
-      // Up in front of the eye, magazine well turned towards the free hand.
-      rotation[2] -= 0.4 * tilt; rotation[0] += 0.16 * tilt; position[1] += 0.055 * tilt; position[2] -= 0.04 * tilt;
-      // Old magazine drops away, a new one comes up from below and seats.
-      let dy = 0;
-      if (r < 0.18) dy = 0;
-      else if (r < 0.38) dy = -0.3 * ease((r - 0.18) / 0.2);
-      else if (r < 0.45) { dy = -0.3; parts.magazine.visible = false; }
-      else if (r < 0.72) dy = -0.3 + 0.28 * ease((r - 0.45) / 0.27);
-      else if (r < 0.8) dy = -0.02 + 0.02 * ease((r - 0.72) / 0.08);
-      parts.magazine.offset = [0, dy, 0];
-      const reach = window4(r, 0.05, 0.18, 0.76, 0.88);
-      // The free hand goes to the magazine, takes it away and brings the new one up.
-      const carry = model?.carry ?? [0, 0, 0.04];
-      // Clear the fore-end before sliding back. Close around the magazine
-      // while it moves, then open again on the way back to the fore-end.
-      const clear = 4 * reach * (1 - reach);
-      parts.release = 0.63 * clear;
-      parts.support = [carry[0] * reach - 0.045 * clear, (carry[1] + dy) * reach - 0.055 * clear, carry[2] * reach];
-    } else if (spec?.reload === 'shells') {
-      rotation[2] -= 0.5 * tilt; rotation[0] += 0.1 * tilt;
-      // One shell per missing round, pushed up into the loading port.
-      const count = clamp(weapon.magazine - (state.ammo ?? 0), 1, weapon.magazine);
-      const reach = window4(r, 0.03, 0.15, 0.80, 0.88);
-      const q = clamp((r - 0.15) / 0.65, 0, 1) * count, f = q - Math.floor(q);
-      const lift = f < 0.6 ? -0.12 + 0.12 * ease(f / 0.6) : -0.12 * ease((f - 0.6) / 0.4);
-      // The pump grip is centred at z = -300 mm. Bring its palm under the
-      // port (-53 mm) and cradle the shell for the whole upward stroke.
-      if (r >= 0.15 && r < 0.80 && f < 0.6) parts.shell = [0, lift - 0.016, -0.053];
-      parts.support = [0, (lift - 0.012) * reach, 0.247 * reach];
-      parts.release = reach * (0.18 + 0.38 * window4(f, 0.48, 0.65, 0.72, 0.96));
-      if (r >= 0.88) { const pump = window4(r, 0.88, 0.93, 0.94, 0.99) * 0.08; parts.pump = [0, 0, pump]; parts.support = [0, 0, pump]; }
-    } else if (spec?.reload === 'box') {
-      position[1] -= 0.25 * tilt; rotation[0] -= 0.4 * tilt;
-    }
-  }
-  const u = cycleProgress(state, id);
-  if (u !== null) {
-    const travel = window4(u, 0.2, 0.35, 0.5, 0.7) * 0.08;
-    if (spec.cycle === 'pump') { parts.pump = [0, 0, travel]; parts.support = [0, 0, travel]; rotation[0] -= window4(u, 0.15, 0.3, 0.55, 0.75) * 0.06; }
-    else { parts.bolt = [0, 0.01 * Math.sign(travel), travel]; rotation[2] += window4(u, 0.1, 0.25, 0.55, 0.75) * 0.25 * (1 - aim * 0.6); }
+    const missing = clamp(weapon.magazine - (state.ammo ?? 0), 1, weapon.magazine);
+    reloadPose(pose, model, kind, r, missing, state.ammo === 0);
+  } else {
+    const u = cycleProgress(state, id);
+    if (u !== null) cyclePose(pose, model, spec.cycle, u);
   }
   // Switching: the item drops below the view and tips down.
   const drop = drawDrop(state, rules);
-  position[1] -= 0.3 * drop; position[2] += 0.05 * drop; rotation[0] -= 0.9 * drop;
+  const sweep = 4 * drop * (1 - drop);
+  position[0] += sweep * (kind === 'pistol' ? 0.052 : 0.026);
+  position[1] -= 0.34 * drop;
+  position[2] += 0.05 * drop;
+  rotation[0] -= 0.9 * drop;
+  rotation[2] -= (kind === 'pistol' ? 0.22 : 0.13) * sweep;
   if (cover) rotation[0] -= 0.7;
-  return { position, rotation, aim, parts };
+  return pose;
 }
 
 // The sniper's scope overlay shows only once the scope has come up to the eye.

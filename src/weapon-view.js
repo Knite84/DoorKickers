@@ -3,7 +3,7 @@
 // show. A gun's meshes are built when it is first carried, not all at start-up.
 import * as THREE from 'three';
 import { modelFor, suppressorFor } from './weapon-models.js';
-import { rod, tint, BORE } from './weapon-parts.js';
+import { rod, lathe, tint, mats, BORE } from './weapon-parts.js';
 import { buildParts, createWeaponMaterial } from './weapon-mesh.js';
 import { heldMesh, poseGrip } from './hand-rig.js';
 import { handlingFor } from './weapon-handling.js';
@@ -52,6 +52,43 @@ function createFlash() {
   group.visible = false; return group;
 }
 
+// Rotate around a contact point in the original model frame, then add
+// travel. An offset of zero always restores the exact bind pose.
+const pivot = new THREE.Vector3();
+function place(mesh, offset, angles, centre) {
+  mesh.position.set(...offset);
+  mesh.rotation.set(0, 0, 0);
+  if (angles && centre) {
+    mesh.rotation.set(...angles);
+    pivot.set(...centre);
+    mesh.position.add(pivot).sub(pivot.applyQuaternion(mesh.quaternion));
+  }
+}
+
+// The magazine body starts and ends at its feed lips, even on a curved
+// magazine. Fit the exposed round to that edge, including the pistol rake.
+function topRound(body, casing) {
+  const [z0, y0] = body.outline[0], [z1, y1] = body.outline.at(-1);
+  const half = Math.hypot(z1 - z0, y1 - y0) * 450, r = casing[0] * 1000;
+  const neck = half - Math.min(half * 1.5, casing[1] * 1000);
+  const at = { position: [0, (y0 + y1) / 2, (z0 + z1) / 2],
+    rotation: [-Math.atan2(y1 - y0, z1 - z0), 0, 0], loaded: true };
+  // Only a sliver above the magazine is visible. Keep it to 20 triangles
+  // including the end cap, even on the largest scoped models.
+  return { ...lathe([[half, 0], [half, r], [neck, r * 0.94], [-half, 0]], mats.brass, { sides: 5 }), ...at };
+}
+
+export function weaponGroups(model) {
+  const lists = {};
+  for (const part of model.parts) {
+    const group = part.role === 'suppressor' ? 'suppressor' : part.moves ?? 'still';
+    (lists[group] ??= []).push(part);
+  }
+  const body = lists.magazine?.[0];
+  if (!model.hinge && body?.axis === 'x') lists.magazine.push(topRound(body, model.casing));
+  return lists;
+}
+
 export function createWeaponView({ decorate, parent }) {
   const group = new THREE.Group(), flash = createFlash(), built = new Map();
   const material = inFront(createWeaponMaterial(decorate));
@@ -63,10 +100,16 @@ export function createWeaponView({ decorate, parent }) {
     if (built.has(key)) return built.get(key);
     const model = modelFor(key); if (!model) return null;
     const entry = { group: new THREE.Group(), meshes: {}, muzzle: model.muzzle, port: model.port, shell: null };
-    const lists = {};
-    for (const part of model.parts) (lists[part.role === 'suppressor' ? 'suppressor' : part.moves ?? 'still'] ??= []).push(part);
-    for (const [name, parts] of Object.entries(lists)) {
-      const mesh = entry.meshes[name] = heldMesh(parts, material);
+    entry.seat = model.seat;
+    entry.hinge = model.hinge;
+    entry.contact = model.seat?.map((p, i) => p - model.carry[i]) ?? [0, 0, -0.3];
+    for (const [name, parts] of Object.entries(weaponGroups(model))) {
+      const movingWrist = name === 'still' && !!model.knob;
+      const mesh = entry.meshes[name] = heldMesh(parts, material, movingWrist);
+      if (movingWrist) {
+        entry.wrist = mesh.skeleton.bones[0];
+        entry.rest = entry.wrist.position.clone();
+      }
       if (name === 'rotor') { mesh.geometry.translate(0, -BORE, 0); mesh.position.y = BORE; }
       mesh.name = `${key}-${name}`; entry.group.add(mesh);
     }
@@ -95,13 +138,31 @@ export function createWeaponView({ decorate, parent }) {
       shown.group.visible = true;
       const { magazine, support, bolt, pump, shell } = pose.parts, { meshes } = shown;
       if (meshes.suppressor) meshes.suppressor.visible = fitted;
-      if (meshes.magazine) { meshes.magazine.position.set(...magazine.offset); meshes.magazine.visible = magazine.visible; }
+      if (meshes.magazine) {
+        place(meshes.magazine, magazine.offset, magazine.rotation, shown.seat);
+        meshes.magazine.visible = magazine.visible;
+        const geometry = meshes.magazine.geometry;
+        if (geometry.userData.emptyCount) geometry.setDrawRange(0, magazine.loaded ? Infinity : geometry.userData.emptyCount);
+      }
+      if (meshes.cover) place(meshes.cover, [0, 0, 0], [pose.parts.cover ?? 0, 0, 0], shown.hinge);
       if (meshes.slide) meshes.slide.position.z = pose.parts.slide;
       poseGrip(meshes.support, pose.parts.release);
-      poseGrip(meshes.still, 0, pose.parts.trigger);
-      meshes.support?.position.set(...support); meshes.bolt?.position.set(...bolt); meshes.pump?.position.set(...pump);
+      poseGrip(meshes.still, pose.parts.firingRelease ?? 0, pose.parts.trigger, pose.parts.hook);
+      if (meshes.support) place(meshes.support, support, pose.parts.supportTurn, shown.contact);
+      if (meshes.bolt) {
+        place(meshes.bolt, bolt, [0, 0, pose.parts.boltRoll ?? 0], [0, BORE, 0]);
+        shown.wrist.position.copy(shown.rest);
+        if (pose.parts.firing) shown.wrist.position.add(pivot.set(...pose.parts.firing));
+      }
+      meshes.pump?.position.set(...pump);
       if (meshes.rotor) meshes.rotor.rotation.z += spin;
-      if (shown.shell) { shown.shell.visible = !!shell; if (shell) shown.shell.position.set(...shell); }
+      if (shown.shell) {
+        shown.shell.visible = !!shell;
+        if (shell) {
+          shown.shell.position.set(...shell);
+          shown.shell.rotation.x = pose.parts.shellPitch;
+        }
+      }
       flash.position.set(shown.muzzle[0], shown.muzzle[1], shown.muzzle[2] - (quiet ? suppressorFor(key) : 0) - 0.02);
     },
     // World position of a gun's ejection port.

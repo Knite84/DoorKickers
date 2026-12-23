@@ -11,6 +11,7 @@ import { buildGear } from './guard-gear.js';
 import { buildSuit } from './guard-suit.js';
 import { seededRandom } from './guard-traits.js';
 
+import { orientation } from './npc-motion.js';
 import { restJoints } from './npc-body.js';
 export { restJoints };
 
@@ -26,6 +27,8 @@ export const bones = [
   ['rightUpperArm', 'rightShoulder', 'rightElbow', 'arm'], ['rightForearm', 'rightElbow', 'rightHand', 'arm'],
   ['leftThigh', 'leftHip', 'leftKnee', 'hips'], ['leftShin', 'leftKnee', 'leftFoot', 'hips'],
   ['rightThigh', 'rightHip', 'rightKnee', 'hips'], ['rightShin', 'rightKnee', 'rightFoot', 'hips'],
+  // Rotation-only pivots. Shoes no longer scale or tilt with the shin.
+  ['leftAnkle', 'leftFoot', 'leftFoot', 'sole'], ['rightAnkle', 'rightFoot', 'rightFoot', 'sole'],
 ];
 export const boneIndex = Object.fromEntries(bones.map(([name], i) => [name, i]));
 
@@ -41,7 +44,24 @@ function frame(pose, [, from, to, reference], name) {
   const origin = pose[from], x = unit(sub(pose[to], origin), [0, 1, 0]);
   const side = name.startsWith('left') ? 'left' : 'right';
   const across = reference === 'hips' ? sub(pose.leftHip, pose.rightHip) : sub(pose.leftShoulder, pose.rightShoulder);
+  const motion = pose[orientation];
+  if (reference === 'sole') {
+    const foot = motion?.[side];
+    if (foot) {
+      const c = Math.cos(foot.heading), s = Math.sin(foot.heading), p = Math.sin(foot.pitch);
+      const up = [-c * p, Math.cos(foot.pitch), -s * p], left = [s, 0, -c];
+      return { origin, x: up, y: left, z: cross(up, left), length: 0 };
+    }
+    // On a ragdoll the ankle follows the shin again. Calibrate the frame
+    // to the small forward slope of the shin in the standing pose.
+    const shin = unit(sub(pose[side + 'Knee'], origin));
+    const ahead = unit(cross(across, shin));
+    const up = unit(add(shin, ahead, 0.025 / 0.36));
+    const left = unit(cross(up, ahead));
+    return { origin, x: up, y: left, z: cross(up, left), length: 0 };
+  }
   let ref = across;
+  if (name === 'head' && motion) ref = [Math.sin(motion.gaze), 0, -Math.cos(motion.gaze)];
   if (reference === 'arm') {
     const upper = sub(pose[`${side}Elbow`], pose[`${side}Shoulder`]), fore = sub(pose[`${side}Hand`], pose[`${side}Elbow`]);
     const bend = cross(upper, fore), strength = length(bend) / Math.max(1e-6, length(upper) * length(fore));

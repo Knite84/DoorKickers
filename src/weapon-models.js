@@ -7,7 +7,7 @@
 // at +45. `role` marks parts the scene shows or hides: 'suppressor' (only when fitted) and
 // 'hand' (glove and sleeve). `moves` marks parts that are animated (weapon-handling.js):
 // 'magazine' (drops and returns on reload), 'bolt' and 'pump' (cycle after a shot),
-// 'support' (the front hand), 'slide' (self-loading pistols), 'rotor' (spins).
+// 'support' (the front hand), 'slide' (self-loading pistols), 'rotor' (spins), 'cover' (feed cover).
 // `muzzle` is where the flash appears with no suppressor fitted. `sight` is the point that
 // sits on the crosshair when aiming down the sights. `port` is where spent casings leave
 // the gun, `casing` their [radius, length, colour], and `length` the whole gun from end to
@@ -254,10 +254,11 @@ const smgs = {
 // `box`: [front, rear, top, bottom, width] of the receiver; the feed cover sits on top of it.
 function beltFed({ body, face, barrel, barrelRadius = 11.5, hider = 44, end, box: [z0, z1, top, bottom, w], cover = body, coverHeight = 22, fore, stock, furniture = polymer, pouch, casing, handle, gas, sightZ, extra = [], fins }) {
   const barrelEnd = face - barrel * inch, muzzle = barrelEnd - hider, roof = top + coverHeight, line = roof + 34, coverRear = 44, coverFront = z0 + 26, under = bottom - 4;
-  return finish({ muzzle, sight: [line, sightZ], port: [w / 2 + 2, -10, -40], casing, can: 200, parts: [
+  const lid = (...parts) => parts.flat(Infinity).map(p => ({ ...p, moves: 'cover' }));
+  return finish({ muzzle, hinge: [0, top + 5, coverRear - 6], sight: [line, sightZ], port: [w / 2 + 2, -10, -40], casing, can: 200, parts: [
     slab(w, [[z0, bottom + 10, 4], [z0, top - 6, 4], [z0 + 10, top], [z1, top, 3], [z1 + 4, top - 14, 4], [z1 + 4, bottom + 16, 6], [z1 - 26, bottom], [z0 + 14, bottom]], body, { bevel: 2.4 }),
     // Feed cover, hinged at the rear, with its rail and the open feed way on the left.
-    slab(w + 4, [[coverFront - 8, top + 1, 3], [coverFront, roof - 7, 6], [coverFront + 26, roof - 1, 6], [coverRear - 18, roof - 1, 5], [coverRear, top + 10, 5], [coverRear, top + 1]], cover, { bevel: 3.4, steps: 2 }), picatinny(coverFront + 16, coverRear - 20, roof + 5, cover), pin(-w / 2 - 3, w / 2 + 3, top + 5, coverRear - 6, 5, steel),
+    lid(slab(w + 4, [[coverFront - 8, top + 1, 3], [coverFront, roof - 7, 6], [coverFront + 26, roof - 1, 6], [coverRear - 18, roof - 1, 5], [coverRear, top + 10, 5], [coverRear, top + 1]], cover, { bevel: 3.4, steps: 2 }), picatinny(coverFront + 16, coverRear - 20, roof + 5, cover)), pin(-w / 2 - 3, w / 2 + 3, top + 5, coverRear - 6, 5, steel),
     slab(9, [[coverFront + 14, top - 10], [coverRear - 44, top - 10], [coverRear - 44, top + 7], [coverFront + 14, top + 7]], steel, { x: -w / 2 - 3 }), slab(2, [[z0 + 60, bottom + 16], [20, bottom + 16], [20, bottom + 24], [z0 + 60, bottom + 24]], hole, { x: w / 2 }), slab(2, [[-70, -18], [-10, -18], [-10, -4], [-70, -4]], hole, { x: w / 2 }), pin(w / 2, w / 2 + 16, -2, z0 + 74, 6, black),
     ...[z0 + 40, -20, 70].flatMap(z => pin(-w / 2 - 0.8, w / 2 + 0.8, bottom + 9, z, 3.2, steel)),
     // Belt: rounds lying across the feed way and hanging down into the pouch.
@@ -270,7 +271,7 @@ function beltFed({ body, face, barrel, barrelRadius = 11.5, hider = 44, end, box
     fore, lathe([[z0 + 6, barrelRadius + 5], [z0 - 60, barrelRadius + 3], [z0 - 70, barrelRadius], [barrelEnd, barrelRadius - 1.5]], steel, { sides: 18 }), fins ? Array.from({ length: 8 }, (_, i) => lathe([[z0 - 74 - i * 18, barrelRadius], [z0 - 75 - i * 18, barrelRadius + 4], [z0 - 80 - i * 18, barrelRadius + 4], [z0 - 81 - i * 18, barrelRadius]], steel, { sides: 12 })) : [],
     gas ? [rod(sightZ - 16, z0 + 10, gas, black, { y: -29 }), lathe([[sightZ - 14, gas], [sightZ - 16, gas + 3], [sightZ - 30, gas + 3], [sightZ - 32, gas - 2]], steel, { y: -29, sides: 10 })] : [],
     slab(20, [[sightZ - 14, -36, 3], [sightZ + 12, -36, 3], [sightZ + 12, 12, 5], [sightZ + 7, 16], [sightZ + 5, line - 12], [sightZ - 5, line - 12], [sightZ - 7, 16], [sightZ - 14, 12, 5]], black, { bevel: 3 }), block([0, line - 7, sightZ], [2.4, 14, 3], steel, { bevel: 0.2 }), ...both(s => slab(2.6, [[sightZ - 6, line - 13], [sightZ + 6, line - 13], [sightZ + 4, line + 3, 2], [sightZ - 4, line + 3, 2]], black, { x: s * 8.7 })),
-    rearSight(20, roof + 5, line), muzzles.birdcage(barrelEnd, hider, 12.5), can(muzzle, 200, 25), bipod(sightZ + 26, -42, Math.min(200, sightZ - muzzle - 10)),
+    lid(rearSight(20, roof + 5, line)), muzzles.birdcage(barrelEnd, hider, 12.5), can(muzzle, 200, 25), bipod(sightZ + 26, -42, Math.min(200, sightZ - muzzle - 10)),
     // Carry handle, folded over to the right so that it leaves the sights clear.
     handle ? [limb([[0, 8, z0 - 34, 6], [handle * 0.7, handle * 0.6, z0 - 34, 6]], black, { sides: 8 }), limb([[handle * 0.72, handle * 0.62, z0 - 52, 8], [handle * 0.76, handle * 0.65, z0 - 20, 11], [handle * 0.75, handle * 0.64, z0 + 60, 11], [handle * 0.72, handle * 0.62, z0 + 74, 8]], polymer, { sides: 10 })] : [],
     stock, extra, firing, foreHand({ size: [46, 62, 14], at: [0, -8, z0 - 92] }),
@@ -320,7 +321,7 @@ function pistol(p) {
   const dot = tint(0xe5e2cf, 'polymer');
   const serrations = (from, count) => both(q => Array.from({ length: count }, (_, i) => slab(1.36, [[from + i * 5.2, low + 3], [from + 2.2 + i * 5.2, low + 3], [from + 3.6 + i * 5.2, top - r - 2], [from + 1.4 + i * 5.2, top - r - 2]], dark, { x: q * (w / 2), bevel: 0.47 })));
   const hold = { size: [gripWidth, gripDepth, 12], top: [0, under - 3, zc + 4], rake };
-  return finish({ muzzle, sight: [line, front + 12], port: [w / 2 - 2, top - 5, chamber + 8], casing: p.casing ?? [4.8, 19], can: canLength, parts: [
+  return finish({ muzzle, rake, sight: [line, front + 12], port: [w / 2 - 2, top - 5, chamber + 8], casing: p.casing ?? [4.8, 19], can: canLength, parts: [
     // The sights and extractor travel with the slide. The barrel stays on the frame.
     slide(
       slab(w, p.step ? [[rear, low], [rear, top - 3, 3], [rear - 3, top], [front + 74, top, 2], [front + 68, top - 4, 2], [front, top - 4, 3], [front, low + 1]] : [[rear, low], [rear, top - 2, 2], [rear - 2, top], [front + (p.square ? 1.5 : 9), top], [front, top - (p.square ? 2 : 6), 3], [front, low + (p.square ? 0 : 3)], [front + 4, low]], p.slideMat, { bevel: r, steps: 3, detail: 'slide' }),
@@ -406,7 +407,7 @@ function minigunModel() {
     around(8, (x, y, a) => rod(126, 130, 4.4, steel, { x: 49 * Math.cos(a), y: 49 * Math.sin(a), detail: 'socket' })),
     // Drive motor on top right, feeder on the left with its belt chute.
     lathe([[-40, 0], [-40, 20], [-36, 25], [72, 25], [76, 21], [104, 21], [106, 0]], tint(0x3a4043), { x: 42, y: 74, sides: 20 }), ...[-20, 0, 20, 40].map(z => lathe([[z, 25], [z + 1, 27], [z + 6, 27], [z + 7, 25]], gunmetal, { x: 42, y: 74, sides: 20 })), block([30, 52, 30], [36, 22, 60], housing),
-    bar(-34, 52, [[-62, -34, 8], [-104, -24, 10], [-104, 26, 10], [-62, 38, 8]], gunmetal, { bevel: 4 }), ...curve([[-100, 6], [-128, 0], [-150, -26], [-160, -70], [-164, -130], [-166, -200]], 4).map(([x, y], i, list) => { const n = list[Math.min(i + 1, list.length - 1)], m = list[Math.max(0, i - 1)]; return block([x, y, 8], [15, 13, 80], i % 2 ? gunmetal : tint(0x6c7477, 'steel'), { rotation: [0, 0, Math.atan2(n[1] - m[1], n[0] - m[0]) + Math.PI / 2], bevel: 1.5 }); }),
+    bar(-34, 52, [[-62, -34, 8], [-104, -24, 10], [-104, 26, 10], [-62, 38, 8]], gunmetal, { bevel: 4 }), ...curve([[-100, 6], [-128, 0], [-150, -26], [-160, -70], [-164, -130], [-166, -200]], 4).map(([x, y], i, list) => { const n = list[Math.min(i + 1, list.length - 1)], m = list[Math.max(0, i - 1)]; return block([x, y, 8], [15, 13, 80], i % 2 ? gunmetal : tint(0x6c7477, 'steel'), { rotation: [0, 0, Math.atan2(n[1] - m[1], n[0] - m[0]) + Math.PI / 2], ...magazine, bevel: 1.5 }); }),
     // Twin spade grips with the triggers between them, and a safety cover.
     both(spade), slab(90, [[132, 10, 3], [168, 10, 6], [168, -14, 6], [132, -14, 3]], gunmetal, { bevel: 3 }), block([0, 12, 158], [14, 6, 12], tint(0xa83a2c, 'polymer')), ...both(s => slab(9, [[186, 30, 4], [214, 26, 4], [212, 18, 4], [186, 16, 4]], black, { x: s * 40 })),
     gripHand({ size: [29, 29, 13], top: [62, 18, 239], rake: 0.08, rest: undefined, elbow: [0.4, -0.5, 1] }), postHand({ size: [29, 29, 13], top: [-62, 18, 239], rake: 0.08, elbow: [-0.4, -0.5, 1] }),

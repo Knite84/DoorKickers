@@ -4,7 +4,7 @@
 import { bodyTools, headProfile, mix, tint } from './guard-parts.js';
 
 export function buildGear(look, context) {
-  const { B, M } = context, { top, bottom, skin, boots, accent, helmet = accent } = look;
+  const { B, M, between } = context, { top, bottom, skin, boots, accent, helmet = accent } = look;
   const { rigid, head, hips, chest, torso, hair, tone, oval, trim, form, loft, surface, pad, sweep, face, scalp, glasses, hand, leg, arm } = bodyTools(look, context);
   const build = look.girth ?? 1, wide = rows => rows.map(([y,f,b,w,...rest]) => [y,f*build,b*build,w*build,...rest]);
   const plate = look.vest === 'plate', soft = look.vest === 'soft', short = look.shortSleeves;
@@ -50,7 +50,7 @@ export function buildGear(look, context) {
       [775,110,-100,96,98],[857,113,-112,97,92,undefined,-4],[912,114,-113,86,84,tint(bottom,0.92)],[936,110,-106,78,78],
     ]).map(([y,f,b,w,z,...rest])=>[y,f*build,b*build,w*build,Math.min(110,z)*sign,...rest]);
     form(side+'Trouser', shape, bottom, on, 14, true);
-    const onLeg = surface(shape), foot = rigid(B[side+'Shin']), z = 110*sign;
+    const onLeg = surface(shape), foot = between(B[side+'Ankle'], B[side+'Shin'], 122, 222), z = 110*sign;
 
     if (plate) {
       // Cargo pocket, set a little behind the seam, with a buttoned flap.

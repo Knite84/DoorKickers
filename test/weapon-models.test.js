@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { weapons } from '../src/kit.js';
 import { weaponModels, modelFor, suppressorFor } from '../src/weapon-models.js';
 import { finishes, partBounds, BORE } from '../src/weapon-parts.js';
+import { weaponGroups as groups } from '../src/weapon-view.js';
 import { buildParts } from '../src/weapon-mesh.js';
 import { sectionDistance, wrapFinger } from '../src/weapon-hands.js';
 import { weaponTexture } from '../src/weapon-surface.js';
@@ -12,8 +13,6 @@ import { restFor, handlingFor, createHandling, fireKick, weaponPose } from '../s
 const all = Object.entries(weaponModels);
 const finite = v => Array.isArray(v) ? v.every(finite) : Number.isFinite(v);
 const triangles = geometry => geometry.attributes.position.count / 3;
-// The groups src/weapon-view.js draws: one mesh each.
-const groups = model => { const out = {}; for (const part of model.parts) (out[part.role === 'suppressor' ? 'suppressor' : part.moves ?? 'still'] ??= []).push(part); return out; };
 const bare = model => model.parts.filter(p => !p.role);
 const reachOf = parts => Math.min(...parts.map(p => partBounds(p).min[2]));
 
@@ -35,7 +34,7 @@ test('parts are well formed', () => {
     const name = `${id} part ${n} (${part.shape})`;
     assert.ok(part.position.length === 3 && finite(part.position) && finite(part.rotation ?? []), name);
     assert.ok(Number.isInteger(part.color) && finishes[part.finish], name);
-    assert.ok([undefined, 'magazine', 'support', 'bolt', 'pump', 'rotor', 'slide'].includes(part.moves), name);
+    assert.ok([undefined, 'magazine', 'support', 'bolt', 'pump', 'rotor', 'slide', 'cover'].includes(part.moves), name);
     if (part.shape === 'box') assert.ok(part.size.length === 3 && part.size.every(v => v > 0), name);
     else if (part.shape === 'cylinder') assert.ok(part.radius > 0 && part.length > 0, name);
     else if (part.shape === 'profile') assert.ok(part.depth > 0 && part.outline.length >= 3 && finite(part.outline) && finite(part.holes) && 'xyz'.includes(part.axis), name);
