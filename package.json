@@ -10,6 +10,8 @@
     "test": "node --test",
     "score": "node scripts/score.mjs",
     "views": "node scripts/views.mjs",
+    "play-check": "node scripts/play-check.mjs",
+    "map-check": "node scripts/map-check.mjs",
     "licenses": "node scripts/licenses.mjs"
   },
   "keywords": [],
