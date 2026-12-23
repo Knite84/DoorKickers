@@ -57,8 +57,8 @@ The build currently produces a JavaScript chunk above Vite's size-warning thresh
 | `src/player-cover.js` | Nearby cover attachment, safe pop-up/edge peeks, immediate tuck-back, clearance and destroyed-cover validation |
 | `src/window-traversal.js`, `src/maps/ceilings.js` | Visible interaction selection, collision-checked window vaults, polygon ceiling coverage and stair-shaft cutouts |
 | `src/lighting.js`, `src/scene-lighting.js` | Architectural room/window light field, sunny directional admission, electric fixtures/power cuts, night-vision amplification and occluded thermal materials |
-| `src/npc-body.js` | Shared anatomical capsules and articulated poses, persistent deployment injuries, fixed 120 Hz Verlet ragdolls with distance/bend constraints and world contacts |
-| `src/npc-visual.js` | Procedural capsule-segment guards rendered directly from simulation joints |
+| `src/npc-body.js` | Shared anatomical capsules and articulated poses, persistent deployment injuries, fixed 120 Hz Verlet ragdolls with distance/bend constraints, one-way knees, a short topple before going limp (`falling`) and world contacts |
+| `src/npc-visual.js` | Skinned guard bodies, built in code by `npc-shape.js` and the `guard-*.js` clothes, moved by the simulation joints |
 | `src/destruction.js` | Layered wall/floor pieces, exterior segments, ray/AABB intersection, damage, structural connectivity |
 | `src/weapons.js` | Firearms, pellet rays, hit ordering, penetration, head/body hits, ammunition and reloads |
 | `src/combat.js` | Shared damage, obstruction checks, noise alerts, radio reports, window shattering |

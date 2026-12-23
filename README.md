@@ -76,9 +76,9 @@ Mobile guards who survive a hit retreat toward nearby reachable cover, preferrin
 - A surviving leg hit causes a persistent limp and reduces movement to 48%; both legs injured reduce it to 25%.
 - A surviving arm hit bends the wounded arm and brings the opposite hand across to support it. Firing slows from 0.8 to 1.8 seconds between shots; two wounded arms prevent firing.
 - A surviving stomach hit drops the guard, who curls and rolls onto a side. A chest hit staggers the guard, and once enough damage adds up they drop into a ragdoll. The Guards rule **Graded chest wounds** turns this off, so one unprotected torso hit always drops a guard. Being dropped incapacitates for the rest of the deployment, without counting as kills; there is no recovery/bleeding system yet.
-- A headshot immediately releases the joints into a gravity-driven limp collapse near the hit location. Any other lethal damage also produces a ragdoll. Surviving incapacitated guards remain damageable and discoverable by teammates.
+- A headshot drops the guard near the hit location: the legs give way within about half a second and the body topples, partly the way it was hit and partly by its own balance. Any other lethal damage also produces a ragdoll. Surviving incapacitated guards remain damageable and discoverable by teammates.
 
-Ragdolls use a fixed-step particle/joint solver with gravity, distance/bend constraints, contact friction, and collisions against remaining walls, floors, closed doors, intact glass, props, and map boundaries. They fall when floor support is destroyed. Pause freezes bodies; a new deployment clears injuries. This is a lightweight procedural foundation: bodies do not collide with each other or the player, and there are no production skinned models, directional joint limits, or recovery animations yet.
+Ragdolls use a fixed-step particle/joint solver with gravity, distance/bend constraints, knees that bend only forwards, contact friction, and collisions against remaining walls, floors, closed doors, intact glass, props, and map boundaries. They fall when floor support is destroyed. Pause freezes bodies; a new deployment clears injuries. This is a lightweight procedural foundation: bodies do not collide with each other or the player, and there are no production skinned models, directional joint limits, or recovery animations yet.
 
 For development, open [NPC reaction preview](http://127.0.0.1:5179/scripts/npc-preview.html) while the Vite dev server is running. **Apply hits** compares healthy, leg, arm, stomach, chest, and head reactions; **Reset bodies** repeats it. The preview uses the same body solver and meshes as the mission.
 
@@ -210,7 +210,7 @@ Wooden doors have 120 durability by default. Bullet hits accumulate damage, dark
     `src/teammate.js` is the teammate: orders, fighting, hiding, breaching, and all their tuning at the top. `src/intruders.js` lists the people guards look for, and `src/walking.js` is the walk that guards and the teammate share.
 11. `src/doors.js`: shared door damage and destruction state, used by gunfire, tools, and blasts.
 12. `src/combat-input.js`: independent mouse-button press/release handling so firing works while the aim button is held.
-13. `src/npc-body.js`: shared articulated poses, anatomical ray capsules, injury effects, and fixed-step ragdoll physics. `src/npc-visual.js` renders those poses as procedural body segments.
+13. `src/npc-body.js`: shared articulated poses, anatomical ray capsules, injury effects, and fixed-step ragdoll physics. `src/npc-shape.js` builds each guard's body from code (`src/guard-parts.js` is the person, `src/guard-suit.js` and `src/guard-gear.js` the clothes), and `src/npc-visual.js` draws it in those poses.
 
 Art is procedural geometry created in this project. The rendering factories are the replacement boundary for future GLB assets; collision and mission data stay independent. No external models, fonts, textures, or sound files are included. No new dependencies were needed for the first-person/destruction milestone.
 

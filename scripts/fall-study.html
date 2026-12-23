@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Guard · how bodies fall</title>
+<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas>
+<script type="module">
+// Twenty falls side by side, from the same hits every time. ?t=4 is the moment shown, in seconds;
+// add &play to watch them. Rows: shot from the front, behind, left and right; a wall behind.
+import * as THREE from 'three';
+import { createGuardVisual } from '/src/npc-visual.js';
+import { guardLook } from '/src/npc-shape.js';
+import { stepBodies } from '/src/npc-body.js';
+import { damageGuard } from '/src/combat.js';
+const query = new URLSearchParams(location.search), stop = Number(query.get('t') ?? 5), COLS = 5, ROWS = 4;
+const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true });
+renderer.setClearColor(0x9aa3a6); renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+scene.add(new THREE.HemisphereLight(0xfffaff, 0x9898aa, 1.8));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.6); sun.position.set(5, 12, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 }); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0xb9ab95 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const map = { bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 }, doors: [], props: [] };
+const zones = ['head', 'chest', 'stomach', 'chest', 'head'], from = [[-1, 0], [1, 0], [0, 1], [0, -1]];
+const guards = Array.from({ length: COLS * ROWS }, (_, i) => ({ id: i, armored: i % 3 > 0, armor: i % 3 === 1 ? 'plate' : 'vest', armorHits: 0, position: [(Math.floor(i / COLS) - 1.5) * 2.6, (i % COLS - 2) * 2.5], elevation: 0, heading: 0, health: 100, stride: 0 }));
+const state = { elapsed: 0, kills: 0, events: [], wallPieces: [], player: [0, 80], playerY: 0, guardReports: [], doors: [], windowHealth: [], guards };
+const visuals = guards.map(g => { const v = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { body: 'skinned', look: guardLook('martelli', g, 4242) }); scene.add(v); return v; });
+guards.forEach((g, i) => { const zone = zones[i % COLS], dir = from[Math.floor(i / COLS)], dead = i % COLS !== 2 && i % COLS !== 3; damageGuard(state, g, dead ? 200 : 60, { zone, direction: [dir[0], 0, dir[1]] }); });
+const step = () => { state.elapsed += 1 / 60; stepBodies(state, map, 1 / 60); };
+function draw() {
+  renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.position.set(10, 17, 0); camera.lookAt(-0.6, 0, 0); camera.up.set(-1, 0, 0);
+  visuals.forEach((v, i) => v.userData.update(guards[i])); renderer.render(scene, camera);
+}
+if (query.has('play')) { const frame = () => { step(); draw(); requestAnimationFrame(frame); }; frame(); }
+else { while (state.elapsed < stop) step(); draw(); }
+window.ready = true;
+</script>

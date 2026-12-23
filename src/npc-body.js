@@ -39,9 +39,20 @@ const bendLimits = [
   ...['left', 'right'].flatMap(side => [
     [`${side}Hip`, `${side}Foot`, 0.32, 0.76],
     [`${side}Shoulder`, `${side}Hand`, 0.18, 0.62],
+    // The spine turns about 45 degrees each way, and the hips fold little past a right angle.
+    [`${side}Shoulder`, `${side}Hip`, 0.36, 0.505],
+    ['chest', `${side}Knee`, 0.44, 0.75],
+    // Limbs lie beside the body, not inside it.
+    ['pelvis', `${side}Foot`, 0.36, Infinity], ['chest', `${side}Hand`, 0.2, Infinity], ['pelvis', `${side}Hand`, 0.2, Infinity],
   ]),
+  ['leftKnee', 'rightKnee', 0.14, Infinity], ['leftFoot', 'rightFoot', 0.13, Infinity],
 ];
 const constraints = [...links, ...bendLimits];
+// For a moment after the hit the legs and back still hold, so a body topples before it crumples.
+const holding = [
+  ['leftHip', 'leftFoot', 0.73, 0.62], ['rightHip', 'rightFoot', 0.73, 0.66], ['chest', 'leftKnee', 0.66, 0.62], ['chest', 'rightKnee', 0.66, 0.6], ['pelvis', 'neck', 0.535, 0.53],
+];
+export const falling = { holds: [0.3, 0.55], release: 0.25, topple: [0.9, 1.5], grip: 0.7, settle: 0.94, relaxed: [0.03, 2.5], calming: [1.5, 3.5] };
 
 // Keep a minimum contact radius for joints with clothing, hands and shoes.
 const radii = Object.fromEntries(Object.keys(restJoints).map(name => [
@@ -259,6 +270,47 @@ export function hitGuard(guard, origin, direction, limit = 80) {
   return hit;
 }
 
+// Knees bend only forwards, and thighs neither cross over nor swing far behind or out. Each
+// limit pushes the joint one way and its neighbours the other, so nothing is thrown about.
+const axisRight = [0, 0, 0], axisUp = [0, 0, 0], axisFront = [0, 0, 0];
+function direction(out, from, to) {
+  for (let i = 0; i < 3; i++) out[i] = to[i] - from[i];
+  const size = Math.hypot(...out) || 1; for (let i = 0; i < 3; i++) out[i] /= size;
+}
+const along = (axis, a, b) => axis[0] * (a[0] - b[0]) + axis[1] * (a[1] - b[1]) + axis[2] * (a[2] - b[2]);
+const shift = (point, axis, amount) => { for (let i = 0; i < 3; i++) point[i] += axis[i] * amount; };
+function limitLegs(points, strength) {
+  const at = name => points[name].position;
+  direction(axisUp, at('pelvis'), at('chest')); direction(axisRight, at('leftHip'), at('rightHip'));
+  axisFront[0] = axisUp[1] * axisRight[2] - axisUp[2] * axisRight[1];
+  axisFront[1] = axisUp[2] * axisRight[0] - axisUp[0] * axisRight[2];
+  axisFront[2] = axisUp[0] * axisRight[1] - axisUp[1] * axisRight[0];
+  for (const [side, sign] of [['left', -1], ['right', 1]]) {
+    const hip = at(`${side}Hip`), knee = at(`${side}Knee`), foot = at(`${side}Foot`);
+    const bend = (along(axisFront, knee, hip) + along(axisFront, knee, foot)) / 2;
+    const half = strength / 2;
+    if (bend < 0) { shift(knee, axisFront, -bend * half); shift(hip, axisFront, bend * half / 2); shift(foot, axisFront, bend * half / 2); }
+    const behind = along(axisFront, knee, hip) + 0.12;
+    if (behind < 0) { shift(knee, axisFront, -behind * half); shift(hip, axisFront, behind * half); }
+    for (const [upper, lower, least, most] of [[hip, knee, -0.05, 0.2], [knee, foot, -0.12, 0.12]]) {
+      const out = along(axisRight, lower, upper) * sign, over = out < least ? least - out : out > most ? most - out : 0;
+      if (over) { shift(lower, axisRight, over * sign * half); shift(upper, axisRight, -over * sign * half); }
+    }
+  }
+}
+
+// A number from 0 to 1 that depends only on who fell and where, so a replay falls the same way.
+function luck(guard, salt) {
+  const n = Math.sin((guard.id ?? 0) * 12.9898 + guard.position[0] * 78.233 + guard.position[1] * 37.719 + guard.heading * 4.1 + salt * 19.19) * 43758.5453;
+  return n - Math.floor(n);
+}
+// Which way someone goes down: mostly the way they were hit, partly their own balance.
+function topple(guard, zone, hit) {
+  const own = guard.heading + (luck(guard, 1) - 0.5) * 2 * Math.PI, pull = hit.direction ? zone === 'head' ? 0.7 : 1.3 : 0;
+  const x = Math.cos(own) + (hit.direction?.[0] ?? 0) * pull, z = Math.sin(own) + (hit.direction?.[2] ?? 0) * pull, size = Math.hypot(x, z) || 1;
+  return [x / size, z / size];
+}
+
 export const guardDisabled = guard => guard.health <= 0 || !!guard.incapacitated || !!guard.surrendered;
 export const guardSpeed = guard => guard.fallen ? 0 : guard.injuries?.leftLeg && guard.injuries?.rightLeg ? 0.25 : guard.injuries?.leftLeg || guard.injuries?.rightLeg ? 0.48 : 1;
 export const guardShotInterval = guard => guard.injuries?.leftArm || guard.injuries?.rightArm ? 1.8 : 0.8;
@@ -270,8 +322,10 @@ export const bodyPush = { mass: 2.5, usual: 3.6, most: 5 };
 export function pushBody(person, from, speed) {
   const body = person.ragdoll, middle = body.points.pelvis.position, away = [middle[0] - from[0], 0, middle[2] - from[2]], length = Math.hypot(...away) || 1;
   for (const point of Object.values(body.points)) [away[0] / length, 0.45, away[2] / length].forEach((v, i) => { point.previous[i] -= v * speed / 120; });
-  body.asleep = false; body.still = 0;
+  disturb(body);
 }
+// Anything that moves a body that had come to rest starts its settling over.
+export function disturb(body) { body.asleep = false; body.still = 0; body.calm = 0; }
 export function reactToHit(guard, hit = {}, dead = false) {
   const zone = hit.zone ?? 'chest';
   guard.injuries ??= {};
@@ -282,27 +336,43 @@ export function reactToHit(guard, hit = {}, dead = false) {
   if (!guard.ragdoll) {
     const pose = guardPose(guard);
     guard.ragdoll = {
-      age: 0, accumulator: 0, reaction: dead ? 'limp' : zone,
+      age: 0, accumulator: 0, reaction: dead ? 'limp' : zone, side: luck(guard, 2) < 0.5 ? -1 : 1,
+      holds: falling.holds[0] + (falling.holds[1] - falling.holds[0]) * luck(guard, 3),
       anchor: [...guard.position], heading: guard.heading, base: guard.elevation ?? 0,
       points: Object.fromEntries(Object.entries(pose).map(([name, position]) => [name, { position: [...position], previous: [...position] }])),
     };
-    // A tiny asymmetry breaks the perfectly balanced standing pose. Headshots
-    // receive no ballistic launch; gravity folds the unsupported joints in place.
-    guard.ragdoll.points.pelvis.previous[0] -= Math.cos(guard.heading) * 0.002;
+    // Someone hit while crouched or aiming starts outside the limits of a limp body. They are
+    // eased in from here, because snapping to them would fling the body.
+    guard.ragdoll.start = constraints.map(([a, b]) => separation(pose[a], pose[b]));
+    guard.ragdoll.held = holding.map(([a, b, straight]) => Math.min(straight, separation(pose[a], pose[b])));
+    // Lose balance: the body starts to tip about its feet, faster the higher up. This is a
+    // stumble, not a launch; gravity does the rest.
+    const [x, z] = topple(guard, zone, hit), speed = falling.topple[0] + (falling.topple[1] - falling.topple[0]) * luck(guard, 4);
+    for (const point of Object.values(guard.ragdoll.points)) {
+      const lean = Math.max(0, point.position[1] - (guard.elevation ?? 0) - 0.12) / 1.5 * speed / 120;
+      point.previous[0] -= x * lean; point.previous[2] -= z * lean;
+    }
   }
   if (dead) guard.ragdoll.reaction = 'limp';
-  // Any new hit disturbs a body that had come to rest.
-  guard.ragdoll.asleep = false; guard.ragdoll.still = 0;
+  disturb(guard.ragdoll);
   if (zone !== 'head' && hit.direction) {
     const point = guard.ragdoll.points[hit.joint ?? (zone === 'stomach' ? 'pelvis' : 'chest')];
     if (point) point.previous = point.previous.map((v, i) => v - hit.direction[i] * Math.min(bodyPush.most, (hit.push ?? bodyPush.usual) / bodyPush.mass) / 120);
   }
 }
 
+// Hurt in the stomach: on one side, knees drawn up, both hands to the wound.
+const curled = {
+  head: [0.1, 1.6, 0], neck: [0.04, 1.41, 0],
+  leftElbow: [0.1, 1.07, -0.2], leftHand: [0.21, 0.98, -0.04], rightElbow: [0.1, 1.07, 0.2], rightHand: [0.21, 0.98, 0.05],
+  leftKnee: [0.33, 0.66, -0.1], leftFoot: [0.08, 0.4, -0.1], rightKnee: [0.27, 0.6, 0.1], rightFoot: [0.0, 0.36, 0.1],
+};
+
 const nearest = [0, 0, 0];
 const RESTING = 0.00025;
+// Returns true when something is holding the joint up.
 function collide(point, radius, boxes, bounds) {
-  const p = point.position;
+  const p = point.position, height = p[1];
   p[1] = Math.max(radius, p[1]);
   p[0] = Math.max(bounds.minX + radius, Math.min(bounds.maxX - radius, p[0]));
   p[2] = Math.max(bounds.minZ + radius, Math.min(bounds.maxZ - radius, p[2]));
@@ -319,11 +389,13 @@ function collide(point, radius, boxes, bounds) {
       p[axis] = box.center[axis] + (p[axis] >= box.center[axis] ? 1 : -1) * (box.size[axis] / 2 + radius);
     }
   }
-  // Contact friction damps sliding without freezing bodies above a newly breached floor.
-  if (p[1] <= radius + 0.001 || boxes.some(box => Math.abs(p[1] - radius - box.center[1] - box.size[1] / 2) < 0.003 && Math.abs(p[0] - box.center[0]) < box.size[0] / 2 + radius && Math.abs(p[2] - box.center[2]) < box.size[2] / 2 + radius)) {
-    point.previous[0] += (p[0] - point.previous[0]) * 0.35;
-    point.previous[2] += (p[2] - point.previous[2]) * 0.35;
-  }
+  // Friction grows with how hard the joint is pressed down: a light touch slides, weight grips.
+  const pressed = p[1] - height;
+  if (pressed <= 0) return false;
+  const x = p[0] - point.previous[0], z = p[2] - point.previous[2], slide = Math.hypot(x, z);
+  const grip = slide > 1e-9 ? Math.min(1, falling.grip * pressed / slide) : 0;
+  point.previous[0] += x * grip; point.previous[2] += z * grip;
+  return true;
 }
 
 export function stepBodies(state, map, delta) {
@@ -343,7 +415,7 @@ export function stepBodies(state, map, delta) {
     // structure, doors or glass around it change.
     const surroundings = damageCount(state) + ':' + state.doors.join('') + ':' + (state.windowHealth ?? []).join('');
     if (body.asleep && body.surroundings === surroundings) continue;
-    body.asleep = false; body.surroundings = surroundings;
+    if (body.surroundings !== surroundings) { disturb(body); body.surroundings = surroundings; }
     body.accumulator += Math.min(Math.max(delta, 0), 0.25);
     const points = Object.values(body.points);
     // Broad phase once per body/frame, rather than each constraint iteration.
@@ -361,21 +433,43 @@ export function stepBodies(state, map, delta) {
     let stepped = 0;
     while (body.accumulator + 1e-10 >= dt) {
       body.accumulator -= dt; body.age += dt; stepped++;
+      // Once most of the weight is on the ground, what movement is left dies away.
+      const drag = body.resting >= 4 && body.age > 0.8 ? falling.settle : 0.993;
+      // A body wedged against furniture would tremble for ever, so lying still grows on it.
+      if (body.resting >= 3) body.calm = (body.calm ?? 0) + dt;
+      const freeze = Math.max(0, Math.min(1, ((body.calm ?? 0) - falling.calming[0]) / (falling.calming[1] - falling.calming[0])));
+      const from = freeze > 0 ? points.map(point => [...point.position]) : null;
+      body.resting = 0;
       for (const [name, point] of Object.entries(body.points)) {
         const before = [...point.position];
-        point.position = point.position.map((v, i) => v + (v - point.previous[i]) * 0.993 - (i === 1 ? 9.8 * dt * dt : 0));
+        point.position = point.position.map((v, i) => v + (v - point.previous[i]) * drag - (i === 1 ? 9.8 * dt * dt : 0));
         point.previous = before;
         // A surviving abdominal casualty actively curls and rolls onto a side.
         // This muscle force ends on death; headshots never use a target pose.
         if (body.reaction === 'stomach' && body.age > 0.25) {
-          const [x, y, z] = restJoints[name], bend = name.includes('Knee') ? 0.48 : name.includes('Foot') ? 0.2 : 0;
-          const local = { [name]: [x + bend, 0.48 - z, y - 0.85] };
+          const [x, y, z] = curled[name] ?? restJoints[name], side = body.side ?? 1;
+          const local = { [name]: [x, 0.42 - side * z, side * (y - 0.85)] };
           const target = worldPose({ position: body.anchor, elevation: body.base, heading: body.heading }, local)[name];
           for (let i = 0; i < 3; i++) point.position[i] += (target[i] - point.position[i]) * 45 * dt * dt;
         }
       }
+      const hold = body.reaction === 'stomach' ? 0 : Math.max(0, Math.min(1, ((body.holds ?? 0) - body.age) / falling.release + 1));
+      const ease = Math.min(1, body.age / 0.5);
+      const relax = body.reaction === 'stomach' || body.age > falling.relaxed[1] ? 0 : falling.relaxed[0];
       for (let iteration = 0; iteration < 8; iteration++) {
-        for (const [a, b, min, max = min] of constraints) {
+        const firm = Math.max(hold * hold, relax);
+        if (firm > 0) for (let i = 0; i < holding.length; i++) {
+          const [a, b, , loose] = holding[i], straight = hold * hold > relax ? body.held[i] : loose, p = body.points[a].position, q = body.points[b].position, dist = separation(p, q);
+          if (dist >= straight || dist < 1e-8) continue;
+          for (let axis = 0; axis < 3; axis++) {
+            const correction = (q[axis] - p[axis]) * (dist - straight) / dist * 0.5 * firm;
+            p[axis] += correction; q[axis] -= correction;
+          }
+        }
+        limitLegs(body.points, ease);
+        for (let i = 0; i < constraints.length; i++) {
+          const [a, b, least, most = least] = constraints[i], from = body.start[i];
+          const min = from < least ? from + (least - from) * ease : least, max = from > most ? from + (most - from) * ease : most;
           const p = body.points[a].position, q = body.points[b].position, dist = separation(p, q);
           if (dist < 1e-8) continue;
           const length = Math.max(min, Math.min(max, dist));
@@ -384,15 +478,16 @@ export function stepBodies(state, map, delta) {
             p[axis] += correction; q[axis] -= correction;
           }
         }
-        for (const [name, point] of Object.entries(body.points)) collide(point, radii[name], boxes, map.bounds);
+        for (const [name, point] of Object.entries(body.points)) if (collide(point, radii[name], boxes, map.bounds) && iteration === 7) body.resting++;
       }
+      if (from) points.forEach((point, i) => { for (let axis = 0; axis < 3; axis++) point.position[axis] += (from[i][axis] - point.position[axis]) * freeze; });
     }
     if (stepped) {
       let motion = 0;
       for (const point of points) for (let i = 0; i < 3; i++) motion = Math.max(motion, Math.abs(point.position[i] - point.previous[i]));
       // Under about 3 cm a second for a full second counts as lying still.
       body.still = motion < RESTING ? (body.still ?? 0) + stepped * dt : 0;
-      if (body.still >= 1) body.asleep = true;
+      if (body.still >= 1 || (body.calm ?? 0) >= falling.calming[1]) body.asleep = true;
     }
     const root = body.points.pelvis.position;
     guard.position = [root[0], root[2]]; guard.elevation = Math.max(0, root[1] - radii.pelvis);

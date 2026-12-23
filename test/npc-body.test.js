@@ -231,3 +231,40 @@ test('guards plant both feet at rest and settle after a walk without resetting s
   assert.deepEqual(guardPose(guard).leftFoot, idle.leftFoot);
   assert.deepEqual(guardPose(guard).rightFoot, idle.rightFoot);
 });
+
+// Falls from every stance and side, as [guard, joint positions] once at rest.
+const fallen = () => [...Array(32).keys()].map(k => {
+  const a = k * Math.PI / 16 * 5, heading = k * 0.7, stance = k % 5;
+  const guard = { id: k, position: [0, 0], elevation: 0, heading, health: 100, stride: stance === 1 ? 1.2 : 0, gait: stance === 1 ? 1 : 0, duck: stance === 2 ? 1 : 0, aimTarget: stance === 3 ? [Math.cos(heading) * 5, 1.5, Math.sin(heading) * 5] : null, down: stance === 4, fallen: stance === 4 };
+  const state = { elapsed: 0, kills: 0, events: [], wallPieces: [], player: [0, 80], playerY: 0, guardReports: [], doors: [], windowHealth: [], guards: [guard] };
+  const map = { bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 }, doors: [], props: [] };
+  damageGuard(state, guard, 200, { zone: k % 2 ? 'head' : 'chest', direction: [Math.cos(a), 0, Math.sin(a)] });
+  for (let i = 0; i < 480; i++) { state.elapsed += 1 / 60; stepBodies(state, map, 1 / 60); }
+  return [guard, Object.fromEntries(Object.entries(guard.ragdoll.points).map(([name, point]) => [name, point.position]))];
+});
+test('the dead end up lying down, not folded in a heap, and stay near where they fell', () => {
+  const lengths = fallen().map(([guard, p]) => {
+    assert.ok(guard.ragdoll.asleep, `guard ${guard.id} never came to rest`);
+    assert.ok(Object.values(p).every(at => at[1] < 0.6), `guard ${guard.id} is not lying down`);
+    assert.ok(Math.hypot(...guard.position) < 1.5, `guard ${guard.id} slid to ${guard.position}`);
+    return Math.hypot(p.head[0] - (p.leftFoot[0] + p.rightFoot[0]) / 2, p.head[2] - (p.leftFoot[2] + p.rightFoot[2]) / 2);
+  }).sort((a, b) => a - b);
+  assert.ok(lengths[16] > 1.1, `half of them are shorter than ${lengths[16]} m`); assert.ok(lengths[3] > 0.5, `${lengths[3]}`);
+});
+test('knees bend only forwards and thighs do not cross, whichever way someone falls', () => {
+  const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0), unit = v => v.map(x => x / Math.hypot(...v));
+  for (const [guard, p] of fallen()) {
+    const right = unit(sub(p.rightHip, p.leftHip)), up = unit(sub(p.chest, p.pelvis));
+    const front = [up[1] * right[2] - up[2] * right[1], up[2] * right[0] - up[0] * right[2], up[0] * right[1] - up[1] * right[0]];
+    for (const [side, sign] of [['left', -1], ['right', 1]]) {
+      const between = p[`${side}Hip`].map((v, i) => (v + p[`${side}Foot`][i]) / 2);
+      assert.ok(dot(sub(p[`${side}Knee`], between), front) > -0.04, `guard ${guard.id}: ${side} knee bends backwards`);
+      assert.ok(dot(sub(p[`${side}Knee`], p[`${side}Hip`]), right) * sign > -0.12, `guard ${guard.id}: ${side} thigh crosses over`);
+    }
+  }
+});
+test('people fall in different ways, but the same hit always gives the same fall', () => {
+  const first = fallen(), again = fallen(), facing = new Set(first.map(([guard, p]) => Math.round((Math.atan2(p.head[2] - p.pelvis[2], p.head[0] - p.pelvis[0]) + Math.PI) / (Math.PI / 4)) % 8));
+  assert.ok(facing.size >= 6, `${facing.size} directions`);
+  assert.deepEqual(first.map(([, p]) => p), again.map(([, p]) => p));
+});

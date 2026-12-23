@@ -8,7 +8,7 @@
 // counts as open or shut and what you see must agree. People who brush an open leaf push it along.
 import { alertGuards, damageGuard, segmentClear } from './combat.js';
 import { chooseSwing, doorFrame, swing } from './door-swing.js';
-import { guardDisabled } from './npc-body.js';
+import { disturb, guardDisabled } from './npc-body.js';
 import { slide } from './shove.js';
 import { activeProps, doorCenter, doorHeight, elevation, propDown, propHeight, propsOf } from './world.js';
 
@@ -140,7 +140,7 @@ function meet(state, map, line, leaf, thing, movePlayer) {
     // Slide the body along in front of the leaf, and leave it moving.
     const push = thing.radius - place(line, thing.at).ahead;
     for (const axis of [0, 2]) { const step = line.turn[axis / 2] * push; thing.point.position[axis] += step; thing.point.previous[axis] += step * 0.6; }
-    thing.person.ragdoll.asleep = false; leaf.speed *= 0.93;
+    disturb(thing.person.ragdoll); leaf.speed *= 0.93;
     return false;
   }
   if (thing.kind === 'furniture') {

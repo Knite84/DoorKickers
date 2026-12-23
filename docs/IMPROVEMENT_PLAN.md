@@ -351,6 +351,15 @@ The evidence below describes the game before this change.
 4. **If the ready-made body wins:** drive it from the existing 16 joints, so hit zones, wounds and falls stay exactly as they are.
 5. **Clothing and gear that mean something:** armor and weapons visible, matching efforts 4 and 7.
 
+**◐ Step 5 (gear) and the neck and head part of step 1, built 2026-12-22, awaiting owner check.** The armored guard was still the older body, with a tube neck and boxes for armor.
+- **One person, two wardrobes:** the face, hair, hands and shaping tools of the suited guard moved to `src/guard-parts.js`; `src/guard-gear.js` dresses everyone else. The suit is the same, triangle for triangle.
+- **Gear follows the body.** Pouches, pads and webbing are laid on the surface of the clothes (`surface` and `pad`), so they bend with it when a guard crouches or falls.
+- **Rifle plates:** plate carrier, pouches, radio, back pack, belt with an empty holster, high-cut helmet, often ear protection, a mask, goggles or glasses, gloves, knee pads, laced boots. Four matched color sets.
+- **Handgun vest:** a zipped vest with badge and name strip over a uniform shirt, bare head, duty belt. Four sets. Armor is always clearly darker than the shirt, and no guard wears the teammate's blue. Tests check both.
+- **Measured in the running game:** eight armored guards 3.0 ms a frame, eight suits 3.0. A guard in plates is about 10,700 triangles, in a vest about 7,500.
+- **Falls (built 2026-12-22, awaiting owner check):** bodies topple and lie down instead of folding up. The legs hold for a moment, the body tips mostly the way it was hit, knees bend only forwards, thighs do not cross, and a lying body grows still until it rests. Over 96 fatal hits on open floor, head to feet went from about 0.4 m to 1.3 to 1.4 m; about one in six still ends up curled under a metre. `scripts/fall-study.html` shows twenty falls at once.
+- **Still open from step 1:** variety among the suited guards, who still share one face.
+
 **Known limits:** the ready-made bodies average 13,000 triangles, against roughly 2,000–3,000 for the first skinned guards. I haven't confirmed that the library has pistol-aiming or hit animations; its page only says it covers "combat and gun".
 
 **Done when:** at 10 m you can tell guards apart and see who is armored, and aiming hands hold the gun.
