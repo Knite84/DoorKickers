@@ -34,6 +34,10 @@ export const views = [
   { name: 'room-kitchen', at: [440, 300], look: [390, 470], level: 1, pitch: -0.3 },
   { name: 'house-front', at: [677, 1100], look: [677, 500], level: 1, pitch: 0.12 },
   ...Object.keys(toolModels).map(id => ({ name: `tool-${id}`, ...openFloor, tool: id })),
+  { name: 'guard-armored-aiming', ...openFloor, pitch: -0.05, guard: { distance: 1.8, armored: true, aiming: true } },
+  { name: 'guard-vest-aiming', ...openFloor, pitch: -0.05, guard: { distance: 1.8, armored: true, armor: 'vest', aiming: true, turn: Math.PI / 2 } },
+  { name: 'guard-armored-fallen', ...openFloor, pitch: -0.6, guard: { distance: 2, armored: true, fallen: true } },
+  { name: 'guard-vest-fallen', ...openFloor, pitch: -0.6, guard: { distance: 2, armored: true, armor: 'vest', fallen: true } },
 ];
 
 function seededRandom(seed) {

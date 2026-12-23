@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bodySegments, guardPose } from '../src/npc-body.js';
-import { restJoints, bones, boneFrames, restFrames, carry, guardLook, buildBody, poseBody, mapGuardMix } from '../src/npc-shape.js';
+import { restJoints, bones, boneFrames, restFrames, carry, guardLook, buildBody, poseBody, mapGuardMix, armoredKits, captiveLook, mateLook } from '../src/npc-shape.js';
 
 const close = (a, b, eps = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < eps);
 const looks = Array.from({ length: 12 }, (_, id) => guardLook('martelli', { id, armored: id === 3 }, 4242));
+// Every kind of dressed body: plates and vests in different builds and extras, your teammate, the captive.
+const everyone = [...Array.from({ length: 8 }, (_, id) => guardLook('lodge', { id, armored: true, armor: id % 2 ? 'vest' : 'plate' }, 31)), mateLook, captiveLook];
 
 // Distance from a point to the segment between two joints.
 function toSegment(p, a, b) {
@@ -15,7 +17,7 @@ function toSegment(p, a, b) {
 const insideCapsules = (p, pose, tolerance) => bodySegments.some(([a, b, radius]) => toSegment(p, pose[a], pose[b]) <= radius + tolerance);
 
 test('every vertex is weighted to real bones, and the weights add up to one', () => {
-  for (const look of looks) {
+  for (const look of [...looks, ...everyone]) {
     const body = buildBody(look);
     for (let v = 0; v < body.positions.length / 3; v++) {
       const weights = body.skinWeight.slice(v * 4, v * 4 + 4), total = weights.reduce((s, w) => s + w, 0);
@@ -23,7 +25,9 @@ test('every vertex is weighted to real bones, and the weights add up to one', ()
       for (let k = 0; k < 4; k++) if (weights[k] > 0) assert.ok(body.skinIndex[v * 4 + k] >= 0 && body.skinIndex[v * 4 + k] < bones.length);
     }
     assert.equal(body.indices.length % 3, 0);
-    assert.ok(body.indices.length / 3 < 4000, `${body.indices.length / 3} triangles`);
+    // A suit is about 4,000 and a full set of rifle plates about 10,600. Eight of the largest
+    // are still a seventh of what a room in the house draws.
+    assert.ok(body.indices.length / 3 < (look.suit ? 4000 : 12000), `${body.indices.length / 3} triangles`);
   }
 });
 
@@ -44,7 +48,7 @@ test('the solid body stays inside the hit capsules while standing, walking and a
     guardPose({ id: 0, position: [0, 0], heading: 1.1, health: 100, stride: 0.9 }),
     guardPose({ id: 0, position: [0, 0], heading: -0.4, health: 100, aimTarget: [5, 1.4, 2] }),
   ];
-  for (const look of looks) {
+  for (const look of [...looks, ...everyone]) {
     const body = buildBody(look);
     for (const pose of poses) {
       const placed = poseBody(body, pose);
@@ -92,7 +96,33 @@ test('unarmored guards share the same suit and face on every map', () => {
 });
 
 test('every part is wound so its faces point outward (front faces are drawn, back faces culled)', () => {
-  for (const body of [buildBody(looks[1]), buildBody({ ...looks[3], vest: 'carrier', headwear: 'cap' })]) checkWinding(body);
+  for (const look of [looks[1], ...everyone]) checkWinding(buildBody(look));
+});
+
+test('gear is worn by the right guards, and plates and vests look different from across a room', () => {
+  const has = (look, name) => buildBody(look).parts.some(part => part.name === name);
+  const plate = guardLook('lodge', { id: 1, armored: true, armor: 'plate' }, 5), vest = guardLook('lodge', { id: 1, armored: true, armor: 'vest' }, 5);
+  for (const name of ['helmet', 'cummerbund', 'knuckles']) assert.ok(has(plate, name) && !has(vest, name), name);
+  for (const name of ['hair', 'badge', 'zip']) assert.ok(has(vest, name) && !has(plate, name), name);
+  for (const look of [captiveLook, mateLook]) assert.ok(!has(look, 'vestFront') && !has(look, 'jacket'));
+  // The armor is always clearly darker than the shirt it covers.
+  const bright = hex => 0.3 * (hex >> 16) + 0.59 * ((hex >> 8) & 255) + 0.11 * (hex & 255);
+  for (const kit of [...armoredKits.plate, ...armoredKits.vest]) assert.ok(bright(kit.accent) < bright(kit.top) * 0.65);
+  // Nobody hostile wears blue sleeves: that is how you know your teammate.
+  const blue = hex => (hex & 255) - (hex >> 16);
+  assert.ok(blue(mateLook.top) > 100);
+  for (const kit of [...armoredKits.plate, ...armoredKits.vest]) assert.ok(blue(kit.top) < 8, kit.top.toString(16));
+});
+
+test('the plates cover the chest that the hit zones protect, front and back', () => {
+  const body = buildBody(looks[3]);
+  for (const [name, side] of [['vestFront', 1], ['vestBack', -1]]) {
+    const part = body.parts.find(p => p.name === name), xs = [], ys = [], zs = [];
+    for (let v = part.start; v < part.start + part.count; v++) { xs.push(body.positions[v * 3] * side); ys.push(body.positions[v * 3 + 1]); zs.push(body.positions[v * 3 + 2]); }
+    assert.ok(Math.min(...ys) < 1.08 && Math.max(...ys) > 1.37, `${name} height`);
+    assert.ok(Math.min(...zs) < -0.1 && Math.max(...zs) > 0.1, `${name} width`);
+    assert.ok(Math.min(...xs) > 0, `${name} is on its own side`);
+  }
 });
 
 function checkWinding(body) {
@@ -110,6 +140,18 @@ function checkWinding(body) {
       if (Math.hypot(...n) < 1e-12) continue;
       total++; if (n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] > 0) outward++;
     }
-    assert.ok(total === 0 || outward / total > 0.9, `${part.name}: ${outward}/${total} faces point outward`);
+    if (total === 0 || outward / total > 0.9) continue;
+    // Curved straps and turned-down collars have faces that rightly look back at their middle.
+    // They are sound when every triangle agrees with its neighbours and the whole encloses space.
+    const edges = new Set(); let volume = 0, triangles = 0;
+    for (let t = 0; t < body.indices.length; t += 3) {
+      const corners = [0, 1, 2].map(k => body.indices[t + k]);
+      if (corners[0] < part.start || corners[0] >= part.start + part.count) continue;
+      triangles++; corners.forEach((a, k) => edges.add(`${a}>${corners[(k + 1) % 3]}`));
+      const [A, B, C] = corners.map(i => at(i).map((x, k) => x - centroid[k]));
+      volume += A[0] * (B[1] * C[2] - B[2] * C[1]) + A[1] * (B[2] * C[0] - B[0] * C[2]) + A[2] * (B[0] * C[1] - B[1] * C[0]);
+    }
+    const shared = [...edges].filter(edge => edges.has(edge.split('>').reverse().join('>'))).length;
+    assert.ok(edges.size === triangles * 3 && shared > edges.size * 0.7 && volume > 0, `${part.name}: ${outward}/${total} faces point outward`);
   }
 }
