@@ -51,6 +51,8 @@ export const missions = {
   },
 };
 const order = Object.keys(missions);
+// The designed missions set in one building.
+export const missionsAt = map => order.filter(id => missions[id].map === map);
 export const nextMission = id => order[order.indexOf(id) + 1 || order.length] ?? null;
 
 // The map as this mission uses it. Kept, so a retry does not rebuild the house.

@@ -42,7 +42,7 @@ try {
   // The loadout screen, reached the way a player reaches it. The profile is new, so it shows the defaults.
   await chrome.send('Page.navigate', { url: address });
   const button = text => `[...document.querySelectorAll('button')].find(button => button.offsetParent && button.textContent.trim().startsWith(${JSON.stringify(text)}))`;
-  for (const [name, found] of [['Start a mission', button('Start a mission')], ['first mission', `document.querySelector('[data-mission]')`], ['Choose your kit', button('Choose your kit')]]) { await chrome.until(`!!${found}`, `the "${name}" button`); await chrome.run(`${found}.click()`); }
+  for (const [name, found] of [['Start a mission', button('Start a mission')], ['first building', `document.querySelector('[data-building=martelli]')`], ['first mission', `document.querySelector('[data-mission]')`], ['Choose your kit', button('Choose your kit')]]) { await chrome.until(`!!${found}`, `the "${name}" button`); await chrome.run(`${found}.click()`); }
   await chrome.until(`!!document.querySelector('#kit-menu[open]')`, 'the loadout screen'); await sleep(900);
   save('screen-loadout', (await chrome.send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })).data);
 

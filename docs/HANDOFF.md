@@ -13,7 +13,7 @@ Updated 2026-12-23. The current state of the project for a fresh session. Keep i
 - Everything built so far is on `main`, pushed, and live at https://knite84.github.io/DoorKickers/. Pushing `main` runs the tests and publishes the site. Changes made after 2026-12-23 may not be committed: run `git status` and `git log -3` first.
 - Five buildings (courtyard, partitions, Meridian Lodge, Martelli House, New Haven) and three designed missions, all at Martelli (`src/missions.js`).
 - **Every numbered polish step except phase 8 is built (◐), and almost nothing has been checked by the owner.** Don't redo built steps, and don't treat them as finished.
-- Newest work, all awaiting the owner's check: stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
+- Newest work, all awaiting the owner's check: choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
 
 ## Good next work
 
@@ -55,12 +55,12 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 - **Swap a scene and its mission together,** with no wait in between (`deploy` in `src/main.js`).
 - **Tests never load `src/scene.js` or `src/main.js`.** All of them can pass while the game does not start. Run `npm run play-check`.
 - **Tests about bare guards** must set `armoredGuards: 0`; tests about a guard's pistol, `guardGuns: 'pistols'`.
-- **Every start goes map, kit, start** (`src/flow-steps.js`): only the kit screen starts a mission, apart from "Try again" and "Play again", which replay the last one at once.
+- **Every start goes building, mission, kit, start** (`src/flow-steps.js`): only the kit screen starts a mission, apart from "Try again" and "Play again", which replay the last one at once.
 - **Mission `intel` must stay true;** `test/missions.test.js` checks it. `planned()` in `main.js` is the one place that combines a mission with the player's rules.
 - **Storeys are 3.2 m** in the light field, contact shading and guard sight.
 - **Many files have Windows line endings.** Keep each file's own; a careless `sed` changes the whole file.
 
-**Adding a building:** a data file in `src/maps/`, one line in `src/maps/index.js`. It needs `captives` for rescues, two `entries`, `posts` and eight `patrols`. Walls run along x or z only. The navigation grid can miss ground drops between 0.5 and 2.7 m that have no stair or slope, so step the ground by 0.54 m or add one, and overlap neighbouring floor slabs slightly. Check with `npm run map-check -- <id>`, then `npm run play-check`; copy the shape of `test/newhaven.test.js`. For New Haven, room positions follow a builder's published plan; heights, roof, yard and furniture are guesses, and the plan pictures must not be added to the repo.
+**Adding a building:** a data file in `src/maps/`, two lines in `src/maps/index.js` (one is the sentence on its card). It needs `captives` for rescues, two `entries`, `posts` and eight `patrols`. Walls run along x or z only. The navigation grid can miss ground drops between 0.5 and 2.7 m that have no stair or slope, so step the ground by 0.54 m or add one, and overlap neighbouring floor slabs slightly. Check with `npm run map-check -- <id>`, then `npm run play-check`; copy the shape of `test/newhaven.test.js`. For New Haven, room positions follow a builder's published plan; heights, roof, yard and furniture are guesses, and the plan pictures must not be added to the repo.
 
 ## Where to tune things
 
@@ -113,7 +113,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 
 - **Run `views` and `play-check` one at a time.** Together, one timed out and the other never ended.
 - In `views`, add cameras at the end and leave the existing ones alone. Unchanged Martelli pictures come out identical byte for byte, so `cmp` finds any change; `screen-loadout` and `newhaven-storage` can differ a little.
-- `npm run dev` starts the game (`.claude/launch.json` uses port 5173). To play a building: Start a mission → Custom mission → Building. **M** opens the map, **F** switches floors, and holding **`** shows the whole HUD. "Live guard tracking" in Settings → Game shows the guards.
+- `npm run dev` starts the game (`.claude/launch.json` uses port 5173). To play a building: Start a mission → the building → Custom mission (buildings without designed missions go straight there). **M** opens the map, **F** switches floors, and holding **`** shows the whole HUD. "Live guard tracking" in Settings → Game shows the guards.
 - **Preview pages** (`/scripts/*.html` on the dev server): `interior-preview` (the real renderer from fixed places, with frame times), `furniture-preview`, `weapon-preview`, `tool-preview`, `npc-preview`, `guard-study`, `fall-study`, and others for cover, lighting and windows.
 - The desktop app's browser pane may slow a hidden page to about one frame a second, so don't time frames there. `scripts/score/chrome.mjs` drives a hidden Chrome with the graphics card, which can.
 - A leftover worktree, `.claude/worktrees/agent-a413f5f1c60856216`, holds an agent's working copy from the firearm rebuild, with uncommitted changes. That work is already on `main`. Never commit the folder; ask the owner before removing it.

@@ -35,7 +35,8 @@ body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
 .mission-pick canvas { width: 100%; height: auto; margin-bottom: 0.7rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--ui-line); }
 .mission-pick strong { font-size: 1.5rem; line-height: 1.15; } .mission-pick b { font-weight: 600; color: #8f4a16; }
 .mission-pick small { margin-top: auto; padding-top: 0.6rem; font-size: var(--fs-sm); color: var(--ui-dim); } .mission-pick em { font-style: normal; color: var(--ui-dim); } .mission-pick.is-done em { color: var(--ui-ok); font-weight: 600; }
-.mission-more { display: grid; grid-template-columns: 1fr auto; gap: 1.3rem; margin-top: 1.3rem; } .mission-pick.is-custom strong { font-size: 1.15rem; }
+.screen-table.is-wide { width: min(1560px, 100%); } .building-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; } .building-list .mission-pick { padding: 1rem; } .building-list strong { font-size: 1.25rem; }
+.mission-more { display: grid; grid-template-columns: 1fr auto; gap: 1.3rem; margin-top: 1.3rem; } .mission-pick.is-custom strong { font-size: 1.15rem; } .mission-more.is-back { grid-template-columns: auto; justify-content: end; } .is-back .secondary { min-height: 3rem; }
 .mission-more .secondary { min-width: 9rem; background: #1d1814d9; border: 0; color: #f3ece0; }
 
 /* Where you are on the way into a mission (src/flow-steps.js); the kit screen shows it too. */
@@ -62,7 +63,7 @@ body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
 .challenge-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; } .challenge-picks label { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; } .challenge-picks input { width: 1rem; height: 1rem; margin: 0; accent-color: #b8741a; color-scheme: light; } .screen .challenge-picks select { width: auto; }
 .intel { margin: 0 0 0.9rem; padding-left: 1.1em; font-size: var(--fs-sm); line-height: 1.5; } .intel li { margin-bottom: 0.25rem; } .intel li::marker { color: #b8741a; }
 .paper-plan canvas { display: block; width: 100%; height: auto; border: 1px solid var(--ui-line); } .setup-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 1rem; align-content: start; }
-.setup-fields label { display: grid; gap: 0.3rem; font-size: var(--fs-sm); color: var(--ui-dim); } .setup-fields label:nth-child(-n+3) { grid-column: 1 / -1; } .screen .setup-fields select { padding: 0.55rem 0.6rem; }
+.setup-fields label { display: grid; gap: 0.3rem; font-size: var(--fs-sm); color: var(--ui-dim); } .setup-fields label:nth-child(-n+2) { grid-column: 1 / -1; } .screen .setup-fields select { padding: 0.55rem 0.6rem; }
 
 /* Debrief and loading. */
 .outcome-success h2 { color: var(--ui-ok); } .outcome-failure h2 { color: var(--ui-danger); } .screen .debrief-where { margin: 0 0 0.3rem; color: var(--ui-dim); } .screen-card[class*=outcome] { width: min(1120px, 100%); }
@@ -76,5 +77,6 @@ body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
 .timeline li[data-kind=danger] { color: var(--ui-danger); } .timeline li[data-kind=warn] { color: var(--ui-warn); } .timeline li[data-kind=objective] { color: var(--ui-ok); font-weight: 600; }
 .loading-stages { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 0.4rem; font-size: var(--fs-sm); color: var(--ui-faint); } .loading-stages li.is-active { color: var(--ui-text); font-weight: 600; } .loading-stages li.is-done { color: var(--ui-dim); } .loading-stages li.is-done::after { content: ' ✓'; color: var(--ui-ok); }
 .loading-bar { height: 6px; background: #cdbfa6; overflow: hidden; } .loading-bar div { height: 100%; width: 0; background: #b8741a; transition: width 200ms ease-out; }
+@media (max-width: 1100px) { .building-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .screen { place-items: start center; } .briefing-grid, .debrief-grid, .mission-list, .mission-more { grid-template-columns: 1fr; } .stat-grid { grid-template-columns: 1fr 1fr; } .screen-actions.row { grid-auto-flow: row; } .mission-pick canvas { display: none; } }
 @media (max-height: 800px) and (min-width: 861px) { .screen { padding: 0.8rem; } .screen-card { padding: 1rem 1.6rem; } .screen h2 { font-size: 1.6rem; } .plan-box canvas { width: min(100%, 60vh); } .plan-key { margin-top: 0.3rem; padding-top: 0.3rem; } .screen-actions { margin-top: 0.8rem; } .fact-list > * { padding: 0.22rem 0; } .briefing-grid { margin-top: 0.6rem; } .intel { margin-bottom: 0.5rem; } }

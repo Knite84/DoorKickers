@@ -26,7 +26,7 @@ The production build is in `dist/`. No backend, accounts, paid services, API key
 
 ## Play
 
-**Floorplan map:** choose **Custom mission → Building → Martelli House**, to play the layout traced from the images in `references/`. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. The photos guide the front approach and lakeside orientation; dimensions and furnishings are approximate. See [reference notes](references/README.md).
+**Floorplan map:** choose **Start a mission → Martelli House → Custom mission**, to play the layout traced from the images in `references/`. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. The photos guide the front approach and lakeside orientation; dimensions and furnishings are approximate. See [reference notes](references/README.md).
 
 Player health is the large bordered panel at the bottom left, with a thick bar and a numeric value out of 100. It turns amber at 50 health and red at 25, with explicit low-health warnings.
 
@@ -96,13 +96,13 @@ Guards visually discover incapacitated teammates (including stunned guards) and 
 
 ### Missions
 
-**Start a mission** offers three designed missions at the Martelli House, and a custom one:
+**Start a mission** asks for the building first, then what to do there, then your kit. The Martelli House has three designed missions; every building can have a custom one:
 
 1. **The Ledger** (dusk, 3 guards): take a ledger from the bedroom wing.
 2. **The Guest** (night, 4 guards): bring a captive out of the lower level to the lakeside lawn.
 3. **Closing Time** (day, 8 guards, two in rifle plates): clear the house and leave by the front door.
 
-Each sets its own goal, guards, armor and time of day. The way in, your kit, the weather and the challenges are yours. The guards the briefing describes are always there; the rest change every time. **Custom mission** is the open sandbox: any map, goal and guards.
+Each sets its own goal, guards, armor and time of day. The way in, your kit, the weather and the challenges are yours. The guards the briefing describes are always there; the rest change every time. **Custom mission** is the open sandbox: any goal and guards, in the building you chose. Buildings without designed missions go straight to it.
 
 ### Goals, challenges and results
 
@@ -149,9 +149,9 @@ Each named gun fires a real cartridge. `src/calibers.js` holds one published loa
 
 Set **Enemies (0–8)** beside the map, entry point, and weather in loadout planning. The selected count applies when you deploy and is saved with the sandbox rules. The current maps each supply eight patrol routes.
 
-**Meridian Lodge** adds two stories, twelve rooms plus stair halls, central and cross hallways, glass windows, locked doors, and an upstairs archive. Choose it under **Custom mission → Building**. **West stair hall · inside** starts beside the stairs; **Front approach · locked entry** starts outside. Walk up the west stairs, turn east along the north landing, and enter the upper central hall to reach the locked archive. F opens the tactical map and switches its displayed floor; M returns to play. The ordinary guard count is preserved, with guards distributed across stories.
+**Meridian Lodge** adds two stories, twelve rooms plus stair halls, central and cross hallways, glass windows, locked doors, and an upstairs archive. Choose it on the first screen after **Start a mission**. **West stair hall · inside** starts beside the stairs; **Front approach · locked entry** starts outside. Walk up the west stairs, turn east along the north landing, and enter the upper central hall to reach the locked archive. F opens the tactical map and switches its displayed floor; M returns to play. The ordinary guard count is preserved, with guards distributed across stories.
 
-**New Haven** is a ranch house over a walk-out basement, laid out from a home builder's published floorplan. Choose it under **Custom mission → Building**. Start on the front walk and climb to the foyer, or start in the back yard and go down through the sunken patio under the deck. The archive is in storage on **Foundation**.
+**New Haven** is a ranch house over a walk-out basement, laid out from a home builder's published floorplan. Choose it on the first screen after **Start a mission**. Start on the front walk and climb to the foyer, or start in the back yard and go down through the sunken patio under the deck. The archive is in storage on **Foundation**.
 
 **C toggles crouching. Ctrl holds creeping.** Both use the creep-speed setting. Crouching lowers the camera and collision body, allows low breaches, reduces suspicion gain to half of walking, and reduces detection range to 80%. Creeping reduces suspicion gain to a quarter of walking and range to 65%; you can creep while crouched. Running cannot override either posture. Standing is refused if there is not enough headroom.
 
@@ -163,7 +163,7 @@ Equip **Door picking gun** in Tab inventory, close inventory, aim at a nearby lo
 
 The upper floor has independently damageable particleboard sheet panels (24 health) over much larger trusses (80 health), compared with 1-health drywall and 4-health wall studs. Floors stop sight, shots, movement, and blasts between stories until breached. A floor opening removes foot support, so characters fall through when neither a panel nor a truss remains underfoot. Explosives can now breach exterior masonry on every map; bullets, axes, and crowbars cannot directly damage it. The normal destruction toggle controls walls and floors. Damage and support checking remain abstract game rules rather than a structural simulation.
 
-Under **Custom mission → Building**, choose **The quiet house** or **The long house**. The long house adds three successive drywall-and-timber partitions, an inspection corridor around their south ends, and the regular archive retrieval objective with guards. Map selection persists separately from rules and applies when you deploy.
+After **Start a mission**, choose **The quiet house** or **The long house**. The long house adds three successive drywall-and-timber partitions, an inspection corridor around their south ends, and the regular archive retrieval objective with guards. Map selection persists separately from rules and applies when you deploy.
 
 For a direct comparison, choose **The long house → Entry point → West Gallery · face three partitions**. You start facing east through all three walls. Select your firearm and projectile, deploy, and shoot. The message reports how many interior walls were hit; press M for the top-down map or walk around the south ends to inspect the exit-side damage. Tab changes ammunition in the field. Use **Sandbox rules → New deployment** between comparisons to restore intact walls. You can set patrol speed to zero for repeatable guard positions; guards and other settings remain configurable.
 

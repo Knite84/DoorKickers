@@ -8,11 +8,11 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { openChrome, sleep } from './score/chrome.mjs';
 import { maps } from '../src/maps/index.js';
-import { missions } from '../src/missions.js';
+import { missions, missionsAt } from '../src/missions.js';
 
 const root = join(import.meta.dirname, '..'), profile = mkdtempSync(join(tmpdir(), 'game-play-'));
 // Lets this script see the running mission. Only this server adds it; the game itself has no such thing.
-const peek = { name: 'peek', transform: (code, id) => /\/src\/main\.js(\?|$)/.test(id) ? `${code}\n;window.game = { get state() { return state; }, screens };` : null };
+const peek = { name: 'peek', transform: (code, id) => /\/src\/main\.js(\?|$)/.test(id) ? `${code}\n;window.game = { get state() { return state; }, get map() { return map; }, screens };` : null };
 const server = await createServer({ root, logLevel: 'error', plugins: [peek], server: { host: '127.0.0.1', port: 5191 } });
 let chrome;
 try {
@@ -26,14 +26,15 @@ try {
     const before = chrome.errors.length;
     let problem = '';
     try {
-      await click('[data-action=start]'); await click(`[data-mission="${mission ?? 'custom'}"]`);
-      if (map) {
-        await chrome.until(`!!document.querySelector('[data-map]')`, 'the building list');
-        await chrome.run(`(() => { const list = document.querySelector('[data-map]'); list.value = ${JSON.stringify(map)}; list.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        await click('[data-action=briefing]');
-      }
+      // The way a player goes: the building, then a mission there; without any, straight to a custom one.
+      const building = map ?? missions[mission].map;
+      await click('[data-action=start]'); await click(`[data-building="${building}"]`);
+      if (missionsAt(building).length) await click(`[data-mission="${mission ?? 'custom'}"]`);
+      if (map) await click('[data-screen=setup] [data-action=briefing]');
       await click('[data-action=planning]'); await click('#kit-menu[open] #kit-deploy');
       await chrome.until(`window.game.state.status === 'active'`, 'the mission to start');
+      const loaded = await chrome.run('window.game.map.id');
+      if (loaded !== maps[building].id) throw new Error(`Chose ${maps[building].id}, but ${loaded} was loaded.`);
       const start = await chrome.run('window.game.state.elapsed'); await sleep(1000);
       const moved = await chrome.run('window.game.state.elapsed') - start;
       if (!(moved > 0.2)) problem = `the mission clock stands still (${moved.toFixed(2)} s in a second)`;
