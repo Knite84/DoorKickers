@@ -68,15 +68,17 @@ test('thrown things bounce off furniture, roll under tables and come to rest', (
 });
 
 test('a heavier round pushes a body harder, and nothing throws one across the room', () => {
-  const pushed = (weapon, ammoType = 'standard') => {
-    const state = ready(open); state.guards[0].position = [4, 0]; state.guards[0].health = 1; state.guards[0].armor = null;
+  // How one body comes to rest is partly luck, so this takes the average of falls facing every way.
+  const falls = 12, average = weapon => Array.from({ length: falls }, (_, i) => pushed(weapon, i / falls * 2 * Math.PI)).reduce((sum, far) => sum + far, 0) / falls;
+  const pushed = (weapon, heading, ammoType = 'standard') => {
+    const state = ready(open); state.guards[0].position = [4, 0]; state.guards[0].heading = heading; state.guards[0].health = 1; state.guards[0].armor = null;
     state.inventory.weapons.probe = { weapon, ammoType }; state.inventory.equipped = weapon; state.inventory.weapons[weapon] = { ...state.inventory.weapons[weapon], ammoType }; state.ammo = 5;
     fireWeapon(state, open, { ...rules, unlimitedAmmo: true }, [0, 1.25, 0], [1, 0, 0]);
     assert.ok(state.guards[0].ragdoll, weapon); run(state, open, 1.5);
-    return state.guards[0].ragdoll.points.pelvis.position[0] - 4;
+    const far = state.guards[0].ragdoll.points.pelvis.position[0] - 4; assert.ok(far < 1.5, `${weapon} ${far}`); return far;
   };
-  const pistol = pushed('pistol'), sniper = pushed('sniper');
-  assert.ok(sniper > pistol, `${pistol} ${sniper}`); assert.ok(sniper < 1.5);
+  const pistol = average('pistol'), sniper = average('sniper');
+  assert.ok(sniper > pistol, `${pistol} ${sniper}`);
 });
 test('a blast throws the fallen away from it, further than a bullet does', () => {
   const state = ready(open); state.player = [-8, 0]; state.guards[0].position = [2, 0]; damageGuard(state, state.guards[0], 200, {}); run(state, open, 1.5);

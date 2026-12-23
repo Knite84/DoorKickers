@@ -54,6 +54,7 @@ export const views = [
     'family-room': { at: [385, 345], look: [660, 190], y: 0, pitch: -0.12 }, pub: { at: [455, 350], look: [570, 470], y: 0, pitch: -0.15 },
     storage: { at: [735, 400], look: [840, 530], y: 0, pitch: -0.15 }, garage: { at: [460, 740], look: [250, 480], y: 2.66, pitch: -0.05 },
   }).map(([name, view]) => ({ name: `newhaven-${name}`, house: 'newhaven', ...view })),
+  { name: 'guard-winded', ...openFloor, pitch: -0.2, guard: { distance: 1.8, armored: true, winded: true, turn: 0.5 } },
 ];
 
 function seededRandom(seed) {
@@ -82,11 +83,12 @@ export async function startViews(canvas) {
     const [x, z] = metres(view.look), dx = x - state.player[0], dz = z - state.player[1], length = Math.hypot(dx, dz);
     scene.setView('first'); scene.reset(Math.atan2(-dx, -dz)); scene.look(0, view.pitch);
     if (view.guard) {
-      const guard = state.guards[0], { distance, armored, aiming, fallen, weapon, turn = 0 } = view.guard;
+      const guard = state.guards[0], { distance, armored, aiming, fallen, winded, weapon, turn = 0 } = view.guard;
       guard.position = [state.player[0] + dx / length * distance, state.player[1] + dz / length * distance];
       guard.elevation = state.playerY; guard.armored = !!armored; guard.stride = 0; if (weapon) guard.weapon = { rounds: 0, state: weapon, until: 1e9 };
       guard.heading = Math.atan2(-dz, -dx) + turn;
       if (aiming) guard.aimTarget = turn ? [guard.position[0] + Math.cos(guard.heading) * 5, guard.elevation + 1.5, guard.position[1] + Math.sin(guard.heading) * 5] : playerEye(state);
+      if (winded) { guard.fallen = guard.down = true; guard.duck = 1; }
       if (fallen) {
         damageGuard(state, guard, 200, { zone: 'chest', direction: [dx / length, 0, dz / length] });
         for (let time = 0; time < 5; time += DT) { state.elapsed += DT; stepBodies(state, map, DT); }

@@ -13,7 +13,7 @@ Updated 2026-12-23. The current state of the project for a fresh session. Keep i
 - Everything built so far is on `main`, pushed, and live at https://knite84.github.io/DoorKickers/. Pushing `main` runs the tests and publishes the site. Changes made after 2026-12-23 may not be committed: run `git status` and `git log -3` first.
 - Five buildings (courtyard, partitions, Meridian Lodge, Martelli House, New Haven) and three designed missions, all at Martelli (`src/missions.js`).
 - **Every numbered polish step except phase 8 is built (◐), and almost nothing has been checked by the owner.** Don't redo built steps, and don't treat them as finished.
-- Newest work, all awaiting the owner's check: the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
+- Newest work, all awaiting the owner's check: stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
 
 ## Good next work
 
@@ -38,8 +38,8 @@ Ask the owner which. Suggested order:
 
 A session can't do these. Remind the owner when relevant; don't block on them.
 
-- **Play and judge:** how bodies fall, armored guards at a distance, the HUD staying quiet, the kit bench and armoury, New Haven's layout against the plan, difficulty (rule `closeNotice` is the first slider to try), arrests, the three missions, the teammate, weapon climb and draw times, impact effects, furniture damage, which way doors swing, movement feel, how the guards' submachine guns feel to face, and whether long guns should also point straight ahead at rest (only the pistol was changed).
-- **Listen:** Claude has heard none of the sound. The owner heard birds and seventies casino beeps; casings, metal, glass, china and the radio were pure notes and are now short bursts of noise, and the birds and crickets are gone. Measured less like notes, not listened to. Gun reports, footsteps, direction of guard gunfire, reloads, doors, explosions, radio, ambience balance, whether suppressed shots behind walls draw a sensible reaction.
+- **Play and judge:** how bodies fall, armored guards at a distance, the HUD staying quiet, the kit bench and armoury, New Haven's layout against the plan, difficulty (rule `closeNotice` is the first slider to try), arrests, the three missions, the teammate, weapon climb and draw times, impact effects, furniture damage, which way doors swing, movement feel, how the guards' submachine guns feel to face, whether guards in plates should fall over rather than go to a knee when a heavy round is stopped, and whether long guns should also point straight ahead at rest (only the pistol was changed).
+- **Listen:** Claude has heard none of the sound. The owner heard birds and seventies casino beeps; casings, metal, glass, china and the radio were pure notes and are now short bursts of noise, and the birds and crickets are gone. The owner has since played it and says it feels and sounds better. Gun reports, footsteps, direction of guard gunfire, reloads, doors, explosions, radio, ambience balance, whether suppressed shots behind walls draw a sensible reaction.
 - **Look at Martelli against the real house:** window highlights, reflections, contact shading, light fittings, roof, level strips along the side walls, fence layout, where the sun comes from.
 - **Frame time** on their machine, Low to High at 1080p.
 
@@ -49,6 +49,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 - **Doors move.** Open one with `openDoor` (`src/door-motion.js`), never by setting `state.doors`, and heed its answer: false means something holds the door.
 - **A door's hinge end is fixed** for the mission (`state.hinges`, `doorHinges` in `src/door-swing.js`), so the handle can sit opposite. Aim, blasts and tools must use `rayDoor` / `openLeaf`, which know where an open leaf stands. Marks on a door are stored where it hangs shut, and `scene.js` carries them.
 - **`scene.reset` wipes bullet holes,** so don't use it to turn the camera when checking them.
+- **A shot can meet an arm first.** `hitGuard` then also gives `behind`, the head or torso further along; `src/weapons.js` decides which counts.
 - **Guards fight a person, not "the player".** Go through `guard.foe` and `src/intruders.js`.
 - **Resting bodies sleep.** Anything new that moves one must call `disturb` (`src/npc-body.js`). Look at `scripts/fall-study.html?t=5` before and after.
 - **Swap a scene and its mission together,** with no wait in between (`deploy` in `src/main.js`).
@@ -68,6 +69,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 | Rules and sliders, with defaults | `src/rules.js` |
 | Designed missions | `src/missions.js` |
 | Cartridges, penetration, armor | `src/calibers.js`, `src/ballistics.js` |
+| What one heavy round does | `heavy`, `clings` in `src/ballistics.js`; `heavyHits` in `src/guard-wounds.js` |
 | Recoil, draw times, aiming | `handling` in `src/weapon-handling.js` |
 | Furniture strength and materials | `durability` in `src/furniture.js`, `src/furniture-makeup.js`, `src/materials.js` |
 | Walking, running, view bob | `motion` in `src/player-motion.js` |

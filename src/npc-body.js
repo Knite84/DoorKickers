@@ -146,11 +146,13 @@ export function guardPose(guard) {
       pose[`${side}Hand`] = [0.1, 1.72, sign * 0.25];
     }
   } else if (guard.fallen && !guard.aimTarget) {
-    // Down on a knee, both hands clamped to the wounded leg.
+    // Down on a knee, both hands clamped to the wounded leg, or to the chest when winded.
+    const winded = !injuries.leftLeg && !injuries.rightLeg;
     const sign = injuries.leftLeg ? -1 : 1;
     for (const side of ['left', 'right']) {
-      pose[`${side}Elbow`] = [0.15, 1.02, sign * 0.16 + (side === 'left' ? -0.08 : 0.08)];
-      pose[`${side}Hand`] = [0.19, 0.9, sign * 0.12];
+      const out = side === 'left' ? -1 : 1;
+      pose[`${side}Elbow`] = winded ? [0.16, 1.06, out * 0.2] : [0.15, 1.02, sign * 0.16 + out * 0.08];
+      pose[`${side}Hand`] = winded ? [0.21, 1.2 + out * 0.04, out * 0.04] : [0.19, 0.9, sign * 0.12];
     }
   }
 
@@ -300,13 +302,18 @@ export function rayCapsule(origin, direction, a, b, radius, limit = 80) {
   return result <= limit ? result : null;
 }
 
+// The first part of the body a shot meets. When that is an arm, `behind` is the head or torso
+// further along the same line, if there is one: arms holding a gun cover much of the chest.
 export function hitGuard(guard, origin, direction, limit = 80) {
   const pose = guardPose(guard);
-  let hit = null;
+  let hit = null, vital = null;
   for (const [a, b, radius, zone] of bodySegments) {
     const distance = rayCapsule(origin, direction, pose[a], pose[b], radius, limit);
-    if (distance !== null && (!hit || distance < hit.distance)) hit = { distance, zone, joint: a };
+    if (distance === null) continue;
+    if (!hit || distance < hit.distance) hit = { distance, zone, joint: a };
+    if (['head', 'chest', 'stomach'].includes(zone) && (!vital || distance < vital.distance)) vital = { distance, zone, joint: a };
   }
+  if (vital && hit.zone.endsWith('Arm')) hit.behind = vital;
   return hit;
 }
 

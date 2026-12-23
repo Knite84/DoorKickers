@@ -130,16 +130,22 @@ function traceShot(state, map, rules, gun, origin, direction, damage, wallPower,
     }
     if (hit.kind === 'mate') { damageMate(state, hit.zone === 'head' ? hit.object.health : damage, { zone: hit.zone, joint: hit.joint, direction, position, origin, push: given(fixedCosts.body) }); mateHit = true; resistance = fixedCosts.body; }
     if (hit.kind === 'guard') {
-      headshot ||= hit.zone === 'head';
-      const torso = hit.zone === 'chest' || hit.zone === 'stomach', level = armorOf(hit.object);
+      const level = armorOf(hit.object), behind = hit.behind;
+      // An arm in front of the head or torso does not save them, unless armor behind it does.
+      const { zone, joint } = behind && (behind.zone === 'head' || !throughArmor(level, hit.object.armorHits ?? 0, round, damage).stopped) ? behind : hit;
+      headshot ||= zone === 'head';
+      const torso = zone === 'chest' || zone === 'stomach', heavy = (torso || !!behind && zone === hit.zone) && damage >= tuning.heavy;   // or into armor behind the arm
       const effect = torso ? throughArmor(level, hit.object.armorHits ?? 0, round, damage) : { damage, stopped: false };
       if (torso) hit.object.armorHits = effect.left;
-      const left = hit.object.health - (hit.zone === 'head' ? hit.object.health : effect.damage);
+      let left = hit.object.health - (zone === 'head' ? hit.object.health : effect.damage);
+      const bleeds = heavy && torso && !effect.stopped && !round.clean;
+      if (bleeds) left = Math.min(left, tuning.clings);
+      if (zone !== hit.zone && !hit.object.ragdoll) { const hurt = hit.object.injuries ??= {}; hurt[hit.zone] = (hurt[hit.zone] ?? 0) + 1; }
       // Graded wounds: a guard stays up until worn down. Without them any torso hit drops one,
       // unless armor stopped it.
       const standing = torso && rules.gradedWounds !== false && left > tuning.downAt, collapse = torso && rules.gradedWounds !== false && !standing;
       resistance = effect.stopped ? Infinity : fixedCosts.body;
-      killed = damageGuard(state, hit.object, hit.object.health - left, { zone: hit.zone, joint: hit.joint, direction, position, origin, push: given(resistance), standing, collapse, protectedHit: effect.stopped && !collapse }) || killed;
+      killed = damageGuard(state, hit.object, hit.object.health - left, { zone, joint, direction, position, origin, push: given(resistance), standing, collapse, bleeds, winded: heavy && !bleeds, protectedHit: effect.stopped && !collapse }) || killed;
       hitGuards.add(hit.object); guardHit = true;
     }
     if (penetration <= resistance) { stopped = true; break; }

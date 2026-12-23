@@ -3,7 +3,8 @@
 // `bore` is the nominal bullet diameter in mm. `perInch` is the speed gained or lost per inch
 // of barrel; where `perInchEstimate` is set, no figure was found for that cartridge and a
 // similar one was used. `pierce` is game balance (see src/ballistics.js): 2 beats a handgun
-// vest and 4 beats rifle plates.
+// vest and 4 beats rifle plates. `opens` is balance too: extra damage from a slow bullet that is
+// made to open up wide, which its energy alone does not show.
 export const calibers = {
   '9mm': { grains: 124, fps: 1150, barrel: 4, bore: 9.0, perInch: 30, perInchEstimate: true, pierce: 1, handgun: true,
     source: 'https://le.vistaoutdoor.com/ammunition/federal/handgun/details.aspx?id=93' },   // 58 ft/s is published for 4 to 5 in; it falls off in longer barrels
@@ -17,7 +18,7 @@ export const calibers = {
     subsonic: { grains: 220, fps: 1000, pierce: 1.5, source: 'https://www.ammunitiontogo.com/500rds-300-aac-blackout-federal-american-eagle-220gr-otm-subsonic-ammo' },
     source: 'https://www.hornady.com/ammunition/rifle/300-blackout-125-gr-hp-american-gunner' },
   '8.6 BLK': { grains: 190, fps: 2202, barrel: 16, bore: 8.6, perInch: 38, pierce: 3.1,
-    subsonic: { grains: 285, fps: 1054, pierce: 1.8, source: 'https://www.ammunitiontogo.com/lodge/?p=81112' },
+    subsonic: { grains: 285, fps: 1054, pierce: 1.8, opens: 1.3, source: 'https://www.ammunitiontogo.com/lodge/?p=81112' },
     source: 'https://www.ammunitiontogo.com/lodge/?p=81112' },   // a retailer's measured averages, not a factory rating; perInch is their 16 to 8 in loss
   '6.5 CM': { grains: 140, fps: 2710, barrel: 24, bore: 6.7, perInch: 23, perInchEstimate: true, pierce: 3.6,
     source: 'https://www.hornady.com/ammunition/rifle/6-5-creedmoor-140-gr-eld-match' },

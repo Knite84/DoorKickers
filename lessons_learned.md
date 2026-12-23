@@ -230,3 +230,5 @@ Swap a scene and its mission together, with no pause between them. Deploying use
 A pure tone above a few hundred hertz sounds like a machine, however short, and several together sound like a slot machine. For anything that rings, squeeze noise around a pitch and vary it a little each time. Claude can't listen, but it can render each sound into memory and measure how much of it sits on one pitch.
 
 Turning one direction onto another with `setFromUnitVectors` leaves the roll to chance, so a gun aimed the opposite way can come out upside down. Build the rotation from forward, up and side.
+
+Measure shots at the pose people really shoot at. The gun figures were tested on a guard with arms at their sides, so they were right on paper, but in play over a third of upper-chest shots at a guard aiming a pistol met a forearm first and stopped counting there.

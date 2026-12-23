@@ -75,7 +75,9 @@ Mobile guards who survive a hit retreat toward nearby reachable cover, preferrin
 
 - A surviving leg hit causes a persistent limp and reduces movement to 48%; both legs injured reduce it to 25%.
 - A surviving arm hit bends the wounded arm and brings the opposite hand across to support it. Firing slows from 0.8 to 1.8 seconds between shots; two wounded arms prevent firing.
-- A surviving stomach hit drops the guard, who curls and rolls onto a side. A chest hit staggers the guard, and once enough damage adds up they drop into a ragdoll. The Guards rule **Graded chest wounds** turns this off, so one unprotected torso hit always drops a guard. Being dropped incapacitates for the rest of the deployment, without counting as kills; there is no recovery/bleeding system yet.
+- A surviving stomach hit drops the guard, who curls and rolls onto a side. A chest hit staggers the guard, and once enough damage adds up they drop into a ragdoll. The Guards rule **Graded chest wounds** turns this off, so one unprotected torso hit always drops a guard. Being dropped incapacitates for the rest of the deployment and does not count as a kill by itself.
+- **Heavy rounds** (50 damage or more on arrival: the 8.6 Blackout, full-size rifle rounds, slugs) put anyone down with one hit that gets into the torso, except with solid core. They cannot shoot, and they bleed out 12 to 30 seconds later, which does count as a kill. When armor stops a heavy round, or a solid core passes clean through, the guard drops to a knee, winded, and cannot shoot for 2.5 to 4 seconds.
+- An arm held in front of the chest or head does not stop a round: it carries on into the body behind, unless armor there stops it.
 - A headshot drops the guard near the hit location: the legs give way within about half a second and the body topples, partly the way it was hit and partly by its own balance. Any other lethal damage also produces a ragdoll. Surviving incapacitated guards remain damageable and discoverable by teammates.
 
 Ragdolls use a fixed-step particle/joint solver with gravity, distance/bend constraints, knees that bend only forwards, contact friction, and collisions against remaining walls, floors, closed doors, intact glass, props, and map boundaries. They fall when floor support is destroyed. Pause freezes bodies; a new deployment clears injuries. This is a lightweight procedural foundation: bodies do not collide with each other or the player, and there are no production skinned models, directional joint limits, or recovery animations yet.
@@ -140,7 +142,7 @@ Each named gun fires a real cartridge. `src/calibers.js` holds one published loa
 - **Guns:** guards carry a pistol, or a submachine gun fired in short bursts; armored ones more often have the latter. Each submachine gun round does less harm than a pistol's. Set **Their guns** on the custom mission screen to choose.
 - **Armor:** one guard wears armor by default, a vest in some missions and plates in others; the briefing says what to expect. Change **Armored enemies** and **Armor worn** in planning. A slim vest (bare head) stops handgun rounds. Rifle plates (helmet and pouches) stop most rifle rounds, but not standard .338, .300 Norma, .50 or 6.8x51. Armor wears out as it is hit, and never covers the head or limbs.
 - **Ammunition:** solid core beats armor one level up, for less damage. Hollow-point does more damage but loses a level. Standard sits between.
-- **Subsonic** is quieter and weaker. .300 Blackout and 8.6 Blackout have heavy subsonic loads made for it, so they lose the least.
+- **Subsonic** is quieter and weaker. .300 Blackout and 8.6 Blackout have heavy subsonic loads made for it, so they lose the least. The 8.6 load also opens up wide, so one to the chest still drops an unarmored guard.
 - Every weapon card in planning shows the chest hits needed against each kind of armor, for the model and ammunition chosen.
 
 ### Maps and penetration

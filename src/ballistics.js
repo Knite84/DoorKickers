@@ -7,6 +7,8 @@ export const tuning = {
   scale: 1.315,       // damage per square root of a joule, for a 9 mm bullet
   bore: 0.25,         // how much a wider bullet adds
   downAt: 40,         // a guard with this much health or less goes down when hit in the torso
+  heavy: 50,          // one round doing this much puts anyone down, if it opens up inside the torso
+  clings: 8,          // the most health left to someone a heavy round put down
   through: 0.92,      // damage kept by a round that beats the armor
   blunt: 0.15,        // damage felt through armor that stops the round
   subsonicSpeed: 1050, // ft/s, for cartridges without a subsonic load of their own
@@ -33,7 +35,7 @@ export function ballisticsFor(name, barrel) {
   const key = `${name}:${barrel}`;
   if (cache.has(key)) return cache.get(key);
   const speed = muzzleSpeed(caliber, barrel), slow = caliber.subsonic ?? { grains: caliber.grains, fps: Math.min(speed, tuning.subsonicSpeed) };
-  const damage = damageOf(energy(caliber.grains, speed), caliber.bore), quiet = damageOf(energy(slow.grains, slow.fps), caliber.bore);
+  const damage = damageOf(energy(caliber.grains, speed), caliber.bore), quiet = damageOf(energy(slow.grains, slow.fps), caliber.bore) * (slow.opens ?? 1);
   const result = {
     damage: Math.round(damage * 10) / 10, pierce: caliber.pierce, handgun: !!caliber.handgun,
     subsonicDamage: Math.min(1, quiet / damage), subsonicPierce: caliber.subsonic?.pierce ?? caliber.pierce * slow.fps / speed,
@@ -51,7 +53,7 @@ export function projectileFor(weapon, ammo, subsonic = false) {
   const push = (subsonic ? weapon.quietMomentum : weapon.momentum) ?? (ammo.pellets === 1 ? 13 : 1.4);
   const pierce = subsonic ? weapon.subsonicPierce ?? (weapon.pierce ?? 1) * 0.85 : weapon.pierce ?? 1;
   return {
-    push, damage: weapon.damage * ammo.damage * slow, pierce: pierce + (ammo.pierce ?? 0), blunt: ammo.blunt ?? tuning.blunt,
+    push, damage: weapon.damage * ammo.damage * slow, pierce: pierce + (ammo.pierce ?? 0), blunt: ammo.blunt ?? tuning.blunt, clean: !!ammo.clean,   // passes through without opening up
     pellets: ammo.pellets ?? weapon.pellets ?? 1, wear: (ammo.pellets ?? weapon.pellets ?? 1) > 1 ? 0.35 : weapon.handgun ? 1 : 2,
   };
 }
@@ -73,6 +75,7 @@ export function hitsToDrop(weapon, ammo, level = 'none', { subsonic = false, rul
   for (let hits = 1; hits <= 99; hits++) for (let pellet = 0; pellet < round.pellets; pellet++) {
     const result = throughArmor(level, left, round, round.damage * power);
     health -= result.damage; left = result.left;
+    if (!result.stopped && !round.clean && round.damage * power >= tuning.heavy) return hits;
     if (graded ? health <= tuning.downAt : !result.stopped || health <= 0) return hits;
   }
   return Infinity;
