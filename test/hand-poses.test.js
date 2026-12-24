@@ -42,6 +42,26 @@ test('skinned fingers extend from anchored knuckles and return to the closed gri
   }
 });
 
+test('the forward left thumb curls toward the weapon even as the grip opens', () => {
+  for (const key of ['rifle', 'shotgun', 'smg', 'lmg', 'dmr', 'sniper', 'pistol']) {
+    const parts = modelFor(key).parts.filter(p => p.moves === 'support');
+    const mesh = heldMesh(parts, new THREE.MeshStandardMaterial());
+    const joints = parts.find(p => p.panel === 'thumb').joints.map(p => new THREE.Vector3(...p));
+    for (const release of [0, 0.5, 1]) {
+      poseGrip(mesh, release);
+      // Viewed from above, each successive bone turns farther right, toward the palm.
+      const angles = joints.slice(1).map((end, i) => {
+        const bone = mesh.skeleton.getBoneByName('thumb.' + (i + 1));
+        const axis = end.clone().sub(joints[i]).applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()));
+        return Math.atan2(axis.x, -axis.z);
+      });
+      assert.ok(angles[0] < angles[1] && angles[1] < angles[2], key + ' release ' + release);
+      if (release === 0) assert.ok(angles[2] > 0, key);
+      if (release === 1) assert.ok(angles[0] < 0, key);
+    }
+  }
+});
+
 test('glove seams stay closed across the palm, finger webs and thumb', () => {
   const parts = [...heldParts('grenade'), ...modelFor('rifle').parts, ...modelFor('shotgun').parts];
   for (const palm of parts.filter(p => p.panel === 'palm')) {

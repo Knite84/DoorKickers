@@ -11,7 +11,7 @@ export function bindCombatMouse(surface, releaseTarget, { primaryDown, primaryUp
   const down = event => {
     if (event.button === 0) primaryDown(event);
     else if (event.button === 2) secondaryDown(event);
-    else if (event.button === 3 && meleeDown) { event.preventDefault(); meleeDown(event); }
+    else if ((event.button === 1 || event.button === 3) && meleeDown) { event.preventDefault(); meleeDown(event); }
   };
   const up = event => { if (event.button === 0) primaryUp(event); };
   surface.addEventListener('mousedown', down);

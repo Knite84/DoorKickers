@@ -41,11 +41,16 @@ test('button binding does not duplicate clicks and can be detached', () => {
   detach(); mouse(surface, 'mousedown', 0, 1); assert.equal(fired, 1);
 });
 
-test('mouse button 4 triggers melee independently of left and right buttons', () => {
+test('middle click and mouse 4 trigger melee without firing, aiming or starting autoscroll', () => {
   const surface = new EventTarget(), releaseTarget = new EventTarget(); let strikes = 0, shots = 0;
-  bindCombatMouse(surface, releaseTarget, { primaryDown: () => shots++, primaryUp: () => {}, secondaryDown: () => {}, meleeDown: () => strikes++ });
-  mouse(surface, 'mousedown', 3, 8); mouse(surface, 'mousedown', 0, 9);
-  assert.equal(strikes, 1); assert.equal(shots, 1);
+  bindCombatMouse(surface, releaseTarget, { primaryDown: () => shots++, primaryUp: () => {}, secondaryDown: () => assert.fail('aimed'), meleeDown: () => strikes++ });
+  for (const button of [1,3]) {
+    const press = Object.assign(new Event('mousedown', { cancelable: true }), { button });
+    surface.dispatchEvent(press);
+    assert.ok(press.defaultPrevented);
+  }
+  mouse(surface, 'mousedown', 0, 9);
+  assert.equal(strikes, 2); assert.equal(shots, 1);
 });
 
 test('a pistol keeps up with fast clicking', () => {

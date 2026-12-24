@@ -62,7 +62,7 @@ function fingerLine(path, r) {
 // `lean` slides everything along `round` as it goes along the hand, so that a hand laid slantwise
 // keeps each finger centred on the thing held. A real wrist bends about 35 degrees towards the
 // little finger and no more: `wrist` and `elbow` together must keep to that (tested).
-export function hand({ at, along, out, round, section, sections, knuckle = 0, wrist, thumb, elbow, index, extra = {}, reach = 330, grip = 20.5, skip = 0, lean = 0 }) {
+export function hand({ at, along, out, round, section, sections, knuckle = 0, wrist, thumb, thumbForward = false, elbow, index, extra = {}, reach = 330, grip = 20.5, skip = 0, lean = 0 }) {
   const c = gloveColors, parts = [], o = { role: 'hand', ...extra };
   const S = unit(along), U = unit(out), V = unit(round), to = ([s, u, v]) => add(add(add(at, S, s), U, u), V, v + lean * s);
   const put = (points, mat, more) => limb(points.map(([p, a, b]) => [...p, a, b]), mat, { ...o, ...more });
@@ -111,12 +111,16 @@ export function hand({ at, along, out, round, section, sections, knuckle = 0, wr
     const p = i === 0 ? add(centre, add(W, centre, -1), 0.35) : centre;
     return [...p, widths[i], widths[i] * 0.94];
   });
-  const closed = thumbLine(0), spread = thumbLine(1);
+  const closed = thumbLine(0), spread = thumbForward ? closed : thumbLine(1);
   const landmarks = [0, closed.length - 3, closed.length - 2, closed.length - 1];
   const thumbPart = limb(curve(closed, 2), c.glove, {
     ...o, panel: 'thumb', digit: 4, side: S, sides: 16, square: 2.22,
     joints: landmarks.map(i => metres(closed[i])),
-    directions: landmarks.slice(1).map((i, j) => unit(add(spread[i].slice(0, 3), spread[landmarks[j]], -1))),
+    directions: landmarks.slice(1).map((i, j) => {
+      const direction = unit(add(spread[i].slice(0, 3), spread[landmarks[j]], -1));
+      // A forward support thumb swings clear from its base, keeping its inward curl.
+      return thumbForward ? spin(direction, [0, 1, 0], 0.38) : direction;
+    }),
   });
   parts.push(thumbPart);
   // Keep the guides individually measurable. The renderer sews a complete
@@ -146,11 +150,13 @@ export function gripHand({ size: [w, d, r], top, rake, rest, elbow = [0.24, -0.3
 // the hand to follow the forearm, so the fingers cross the fore-end slantwise.
 export function foreHand({ size: [w, h, r], at: [x, y, z], elbow = [-0.5, -0.5, 1], yaw = -0.45, ...more }) {
   const a = h / 2, b = w / 2, up = [0, 1, 0], pitch = [1, 0, 0];
+  const halfWidth = b / Math.cos(yaw);
   const tilt = v => spin(spin(v, up, -yaw), pitch, -0.08);
   return hand({
-    at: [x, y, z - 30], along: tilt([0, 0, -1]), out: tilt([0, -1, 0]), round: tilt([1, 0, 0]), lean: -Math.tan(yaw), section: [a, b / Math.cos(yaw), r], knuckle: -b * 0.55,
+    at: [x, y, z - 30], along: tilt([0, 0, -1]), out: tilt([0, -1, 0]), round: tilt([1, 0, 0]), lean: -Math.tan(yaw), section: [a, halfWidth, r], knuckle: -b * 0.55,
     wrist: [-58, a + 14, -b - 44], elbow, extra: { moves: 'support' }, reach: 520,
-    thumb: [[-46, a + 6, -b - 34], [-26, a - 8, -b - 22], [-4, 4, -b - 12], [20, -4, -b - 10], [42, -8, -b - 9]], ...more,
+    thumbForward: true,
+    thumb: [[-46, a + 6, -b - 34], [-29, a - 10, -halfWidth - 32], [-7, -4, -halfWidth - 31], [17, -14, -halfWidth - 24], [35, -8, -halfWidth - 10]], ...more,
   });
 }
 // The support hand wrapped over the firing hand on a pistol, thumb forward along the frame.
@@ -159,7 +165,8 @@ export function pistolSupport({ size: [w, d, r], top, rake, elbow = [-0.42, -0.4
   return hand({
     at: add(top, [0, c, -s], -21), along: [0, c, -s], out: [-1, 0, 0], round: [0, -s, -c], section: [a, b, r + 12], knuckle: b * 0.15,
     wrist: [-56, a + 6, -b - 44], elbow, extra: { moves: 'support' },
-    thumb: [[-8, a + 6, -b - 6], [14, a + 2, -b * 0.4], [27, a - 4, 8], [31, a - 6, 30], [31, a - 8, 50]], ...more,
+    thumbForward: true,
+    thumb: [[-8, a + 6, -b - 6], [14, a + 7, -b * 0.4], [27, a + 6, 8], [31, a + 1, 30], [31, a - 7, 50]], ...more,
   });
 }
 // The support hand on a vertical foregrip.

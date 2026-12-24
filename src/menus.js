@@ -77,7 +77,12 @@ export function createKitMenu(callbacks) {
       : `Health ${Math.ceil(state.health)} of 100 · $${state.budget.toLocaleString()} support · mission ${callbacks.getRules().inventoryPause ? 'paused' : 'still running'}`;
     parts.innerHTML = `<header class="kit-head"><button class="kit-back" id="kit-close" data-act="close" data-key="close">${planning ? '‹ Back' : '‹ Back to the mission'}</button><div>${planning ? flowSteps('kit') : ''}<h1 id="kit-title">Your kit</h1><p>${esc(about)}</p></div></header>
       <aside class="kit-panel"><div class="kit-panel-body">${slots[selected] ? gunPanel(selected, planning, state) : itemPanel(selected, planning)}</div>
-      <div class="kit-panel-foot"><p id="kit-status" role="status">${esc(note)}</p>${planning ? '<button class="primary" data-act="deploy" id="kit-deploy" data-key="deploy">Start the mission</button>'
+      <div class="kit-panel-foot"><p id="kit-status" role="status">${esc(note)}</p>${planning ? `
+        <label class="kit-switch kit-god-mode">
+          <span><strong>God Mode</strong><small id="god-mode-help">Prevents damage and arrest. Counts as assisted.</small></span>
+          <input type="checkbox" role="switch" id="kit-god-mode" data-key="god-mode" aria-label="God Mode" aria-describedby="god-mode-help"${rules.invulnerable ? ' checked' : ''}>
+        </label>
+        <button class="primary" data-act="deploy" id="kit-deploy" data-key="deploy">Start the mission</button>`
         : `<div class="kit-buttons"><button class="secondary" data-act="holster" data-key="holster"${kit().equipped === 'unarmed' ? ' disabled' : ''}>${kit().equipped === 'unarmed' ? 'Hands are empty' : 'Empty hands'}</button><button class="secondary" data-act="detonate" data-key="detonate">Detonate (B)</button></div><button class="secondary" data-act="restock" data-key="restock" title="Debug: refill equipment and support cash to $10,000">Refill equipment and cash (debug)</button>`}</div></aside>`;
     view?.showBench(kit(), selected);
     drawLabels();
@@ -151,6 +156,10 @@ export function createKitMenu(callbacks) {
     else if (step) { const current = kit(), item = items[selected]; current.items[selected] = Math.max(0, Math.min(item.max, current.items[selected] + Number(step))); save(); render(); }
   });
   dialog.addEventListener('change', event => {
+    if (isPlanning() && event.target.id === 'kit-god-mode') {
+      callbacks.setGodMode(event.target.checked);
+      return;
+    }
     const control = event.target, current = kit(); note = '';
     if (control.matches('[data-suppressor]')) { (trying?.config ?? carried(selected).config).suppressor = control.checked; if (!trying) save(); }
     else if (control.matches('[data-pack]')) { current.items[selected] = Number(control.checked); if (!control.checked && current.vision === selected) current.vision = 'off'; save(); }

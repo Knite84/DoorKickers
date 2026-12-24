@@ -36,9 +36,9 @@ test('rebinding refuses a key another action uses and names it', () => {
   assert.equal(bad.conflict, 'forward');
   assert.match(bad.message, /W is already used by Move forward/);
   assert.equal(bad.bindings, defaultBindings);
-  const good = rebind(defaultBindings, 'reload', 'KeyO');
+  const good = rebind(defaultBindings, 'reload', 'Semicolon');
   assert.equal(good.ok, true);
-  assert.equal(good.bindings.reload, 'KeyO');
+  assert.equal(good.bindings.reload, 'Semicolon');
   assert.equal(defaultBindings.reload, 'KeyR');
   assert.equal(rebind(defaultBindings, 'reload', 'KeyR').ok, true, 'rebinding an action to its own key is fine');
   assert.equal(rebind(defaultBindings, 'reload', 'Escape').ok, false);
@@ -55,6 +55,16 @@ test('saved bindings with duplicates or reserved keys never leave two actions on
   assert.equal(result.forward, 'KeyW');
   assert.ok(!Object.values(result).includes('Escape'));
   assert.deepEqual(validateBindings('garbage'), defaultBindings);
+});
+
+test('old control profiles get a melee key without losing their custom keys', () => {
+  const { melee, ...older } = defaultBindings;
+  assert.equal(actionLookup(validateBindings(older)).get('KeyO'), 'melee');
+  const layout = validateBindings({ ...older, reload: 'KeyO' });
+  assert.equal(layout.reload, 'KeyO');
+  assert.equal(layout.melee, 'KeyR');
+  const changed = rebind(layout, 'melee', 'BracketLeft');
+  assert.equal(actionLookup(changed.bindings).get('BracketLeft'), 'melee');
 });
 
 test('labels, lookup and storage round trips', () => {

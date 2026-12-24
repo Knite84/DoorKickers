@@ -231,7 +231,7 @@ function renderHints() {
   const move = [names.forward, names.left, names.back, names.right];
   hud.setKeys(names, [{ key: move.join(' '), label: 'Move' }, { key: names.interact, label: 'Use' }, { key: 'Tab', label: 'Your kit' }, { key: names.map, label: 'Map' }, { key: names.showHud, label: 'Hold to see everything' }], [
     row('Move', ...move), row('Run', names.run), row('Creep', names.creep), row('Crouch', names.crouch), row('Jump', names.jump), row('Use', names.interact), row('Kick or push', names.shove), row('Take cover', names.cover), row('Lean out', names.peek),
-    row('Fire', 'Left click'), row('Aim', names.aim, 'Right click'), row('Reload', names.reload), row('Holster', names.holster), row('Night vision', names.nightvision), row('Thermals', names.thermal), row('Detonate', names.detonate),
+    row('Fire', 'Left click'), row('Aim', names.aim, 'Right click'), row('Melee', names.melee, 'Middle click'), row('Reload', names.reload), row('Holster', names.holster), row('Night vision', names.nightvision), row('Thermals', names.thermal), row('Detonate', names.detonate),
     ...(state.mate ? [row('Teammate: go or hold', names.mateGo), row('Teammate: follow', names.mateFollow)] : []), row('Your kit', 'Tab'), row('Map', names.map), row('View from above', names.view), row('Pause', names.pause)]);
   $('#map-help').textContent = `Everything waits. ${names.map} goes back.`; $('#floor-toggle').textContent = `Next floor (${names.floor})`;
 }
@@ -258,7 +258,7 @@ function captureFallback() {
 }
 $('#capture-mouse').addEventListener('click', () => { if (state.status === 'paused' && !mapOpen) pause(); captureMouse(); });
 canvas.addEventListener('contextmenu', event => event.preventDefault());
-canvas.addEventListener('auxclick', event => { if (event.button === 3) event.preventDefault(); });
+canvas.addEventListener('auxclick', event => { if (event.button === 1 || event.button === 3) event.preventDefault(); });
 bindCombatMouse(canvas, window, {
   primaryDown: () => {
     if (state.status !== 'active' || mapOpen || menuVisible) return;
@@ -269,13 +269,13 @@ bindCombatMouse(canvas, window, {
   },
   primaryUp: () => { firing = false; },
   secondaryDown: () => { if (document.pointerLockElement === canvas) toggleAim(); },
-  meleeDown: () => {
-    if (state.status !== 'active' || mapOpen || menuVisible || !scene) return;
-    if (!weaponReady(state,rules)) return;
-    const aim = scene.aim(state);
-    reportStrike(weaponStrike(state,map,rules,aim.origin,aim.direction,{firstPerson:view==='first'}));
-  },
+  meleeDown: melee,
 });
+function melee() {
+  if (state.status !== 'active' || mapOpen || menuVisible || !scene || !weaponReady(state,rules)) return;
+  const aim = scene.aim(state);
+  reportStrike(weaponStrike(state,map,rules,aim.origin,aim.direction,{firstPerson:view==='first'}));
+}
 function reportStrike(result) {
   if (result?.kind !== 'guard') return;
   hitUntil = performance.now() + 150;
@@ -319,6 +319,7 @@ let menuWasActive = false, menuPaused = false;
 woodBackdrop();
 const kitMenu = createKitMenu({
   getState: () => state, getRules: () => planned().rules, getPlan: planned, getLoadout: () => loadout, saveLoadout, deploy,
+  setGodMode: enabled => { rules.invulnerable = enabled; syncRules(); saveRules(); },
   onOpen: mode => {
     if (mapOpen) toggleMap();
     menuVisible = true; menuWasActive = state.status === 'active'; menuPaused = mode === 'planning' || rules.inventoryPause;
@@ -654,6 +655,7 @@ window.addEventListener('keydown', event => {
   if (action === 'crouch' && state.status === 'active' && !mapOpen) { const before = state.crouched, said = toggleCrouch(state, map); if (state.crouched === before) message(said); }
   if (action === 'reload' && weaponReady(state, rules)) reload(state);
   if (action === 'aim') toggleAim();
+  if (action === 'melee') melee();
   if (action === 'detonate') detonate();
   if (action?.startsWith('weapon')) equipSlot(Number(action.slice(6)));
   if (action === 'jump' && !mapOpen) jump(state, map);
