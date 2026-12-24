@@ -19,6 +19,7 @@ import { tipPose } from './furniture-tip.js';
 import { batchFurnitureMeshes, createFurnitureMaterials, furnitureMeshes } from './furniture-mesh.js';
 import { createSurfaceShading } from './surface-materials.js';
 import { exposureRange, graphicsPresets } from './graphics.js';
+import { boundaryCrowns, createFoliage } from './foliage-mesh.js';
 import { createSceneSky } from './scene-sky.js';
 import { createPaneledDoor } from './door-visual.js';
 import { trimFor, trimKinds } from './trim.js';
@@ -77,7 +78,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   canvas.addEventListener('pointermove', pointerMove);
   const structure = buildWallPieces(map);
   const lighting = createSceneLighting(map, structure);
-  const sky = createSceneSky(renderer, scene, lighting.sunDirection);
+  const sky = createSceneSky(renderer, scene, lighting.sunDirection, map.scenery?.find(item => item.kind === 'lake'));
   // Impact particles, bullet holes, blood, scorch, explosions and fire (src/scene-effects.js).
   const impactEffects = createSceneEffects({ scene, renderer, lighting, map });
   let drawnState = null, muzzleLight = null;
@@ -148,10 +149,11 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const roof = createRoofMesh(map, lighting.decorate);
   if (roof) scene.add(roof);
   // Lawn slopes, retaining walls, porch screens and trees (src/site.js).
-  const site = createSiteMesh(map, lighting.decorate, surfaceShading?.grass);
+  const foliage = createFoliage(lighting.decorate);
+  const site = createSiteMesh(map, lighting.decorate, surfaceShading?.grass, foliage);
   if (site) scene.add(site.group);
   const windowGlass = lighting.decorate(new THREE.MeshStandardMaterial(map.surfaces
-    ? { color: 0xb8d8db, transparent: true, opacity: 0.24, roughness: 0.065, metalness: 0.28, side: THREE.DoubleSide, depthWrite: false }
+    ? { color: 0xb8d8db, transparent: true, opacity: 0.13, roughness: 0.065, metalness: 0.28, side: THREE.DoubleSide, depthWrite: false }
     : { color: 0x8bdce4, transparent: true, opacity: 0.27, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
   const windowMeshes = (map.windows ?? []).map(window => {
     const mesh = box(windowCenter(window), windowSize(window), 0x8bdce4);
@@ -360,9 +362,13 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     } else box([x, base + 0.45, z], [prop.size[0], 0.9, prop.size[1]], prop.kind === 'crate' ? 0x776347 : 0x394e46);
     if (prop.kind === 'planter') {
       for (let i = -1; i <= 1; i++) {
-        const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.65, 0), material(0x658267));
-        bush.position.set(x + i * 0.8, base + 1.15, z);
-        bush.castShadow = true;
+        const bush = new THREE.Mesh(foliage.geometry, foliage.material);
+        const alongX = prop.size[0] > prop.size[1];
+        const offset = i * Math.max(...prop.size) * 0.32;
+        bush.position.set(x + (alongX ? offset : 0), base + 1.1, z + (alongX ? 0 : offset));
+        bush.scale.set(0.41, 0.52 + i * 0.06, 0.41);
+        bush.rotation.y = i * 2;
+        bush.castShadow = bush.receiveShadow = true;
         scene.add(bush);
       }
     }
@@ -535,7 +541,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     trees.push([x, z]);
   }
   boxBatch(trees.map(([x, z]) => ({ position: [x, 0.9, z], size: [0.35, 1.8, 0.35] })), 0x5a5945);
-  boxBatch(trees.map(([x, z]) => ({ position: [x, 3.3, z] })), 0x304d40, { geometry: new THREE.ConeGeometry(1.6, 3.8, 7) }).mesh.receiveShadow = false;
+  const crowns = boundaryCrowns(trees, foliage);
+  scene.add(crowns);
   const rainPositions = new Float32Array(600 * 3);
   for (let i = 0; i < rainPositions.length; i += 3) {
     rainPositions[i] = Math.random() * 30 - 15;
@@ -736,6 +743,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     mateRouteVisual.update(controls.mateRun, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     if (roof) roof.visible = !overview && roofShown;
     site?.update(overview, selectedLevel);
+    crowns.visible = !overview;
     for (let i = 0; i < 8; i++) {
       const guard = state.guards[i];
       if (guard) rebuildGuard(i, state, guard);

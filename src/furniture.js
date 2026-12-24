@@ -15,7 +15,7 @@
 // into meshes. A model can replace a component's drawing later without any
 // change to the map entries.
 
-const color = {
+export const color = {
   oak: 0x9a7650, walnut: 0x5e4330, espresso: 0x3a2b22, white: 0xe8e5dc, cream: 0xd9d1bd,
   greige: 0xb9b2a4, lightGrey: 0xb8bab6, grey: 0x7d8186, charcoal: 0x3d4044, black: 0x1d1f21,
   leather: 0x5b3a26, blue: 0x3f6489, navy: 0x2b3a55, linen: 0xf0ece2, duvet: 0x8a9aa8,
@@ -38,8 +38,8 @@ const furnitureFinishes = new Map([
 
 // Box helpers in the piece's own frame: x across the width, y up from the
 // floor, z from the back (-d/2) to the front (+d/2).
-const box = (x, y0, z, w, h, d, c, extra) => ({ center: [x, y0 + h / 2, z], size: [w, h, d], color: c, ...extra });
-const cyl = (x, y0, z, diameter, h, c, extra) => ({ center: [x, y0 + h / 2, z], size: [diameter, h, diameter], color: c, shape: 'cylinder', ...extra });
+export const box = (x, y0, z, w, h, d, c, extra) => ({ center: [x, y0 + h / 2, z], size: [w, h, d], color: c, ...extra });
+export const cyl = (x, y0, z, diameter, h, c, extra) => ({ center: [x, y0 + h / 2, z], size: [diameter, h, diameter], color: c, shape: 'cylinder', ...extra });
 // A disc standing upright against the back wall (oval mirror).
 const disc = (x, yc, z, w, h, c) => ({ center: [x, yc, z], size: [w, h, 0.03], color: c, shape: 'cylinder', axis: 'z' });
 
@@ -584,15 +584,21 @@ export function flipDrift({ position, size, flipped: { from, dir, shift } }) {
   drift[along] -= dir[along] * (from.size[along] / 2 + size[along] / 2 + shift);
   return drift;
 }
-export function furnitureBoxes(prop) {
+// Only the renderer supplies a detail pass. Penetration, hit tests and
+// falling props keep the original boxes, independent of visual refinements.
+export function furnitureBoxes(prop, detail) {
   if (prop.flipped) return flippedBoxes(prop);
   const kind = furnitureKinds[prop.kind], [name, variant] = variantOf(prop), q = quarter(prop.facing);
   const [w, d] = swap(prop.size, q), base = prop.elevation ?? 0;
-  return kind.draw(w, d, variant, prop.options ?? {}, name).map(local => {
+  const original = kind.draw(w, d, variant, prop.options ?? {}, name);
+  const parts = detail ? detail(prop, w, d, variant, original, name) : original;
+  return parts.map(local => {
     const [x, z] = turn([local.center[0], local.center[2]], q), [sx, sz] = swap([local.size[0], local.size[2]], q);
-    const finish = local.glass ? 'glass' : furnitureFinishes.get(local.color) ?? 'paintedCabinet';
+    const finish = local.glass ? 'glass' : local.finish ?? furnitureFinishes.get(local.color) ?? 'paintedCabinet';
     const out = { ...local, finish, center: [prop.position[0] + x, base + local.center[1], prop.position[1] + z], size: [sx, local.size[1], sz] };
     if (local.axis === 'z' && q % 2) out.axis = 'x';
+    if (local.axis === 'x' && q % 2) out.axis = 'z';
+    if (local.shape === 'pillow') out.yaw = q * Math.PI / 2 + (local.turn ?? 0);
     return out;
   });
 }

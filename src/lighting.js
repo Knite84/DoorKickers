@@ -24,6 +24,19 @@ export function defaultRoomLights(map) {
     return {position:[r.center[0],ceiling?ceiling.elevation-.12:elevation(r)+2.55,r.center[1]],elevation:elevation(r),room:r};
   });
 }
+// The renderer needs the direction of the incoming light as well as its
+// intensity. Blend visible sources so the shading doesn't flip halfway between
+// lamps. Keep the original strongest-source values for stealth and visibility.
+function addDirection(result, offset, eye, source, intensity) {
+  const x = source[0] - eye[0], y = source[1] - eye[1], z = source[2] - eye[2];
+  const weight = intensity ** 3;
+  const scale = weight / Math.max(0.01, Math.sqrt(x*x + y*y + z*z));
+  result[offset] += x * scale;
+  result[offset + 1] += y * scale;
+  result[offset + 2] += z * scale;
+  result[offset + 3] += weight;
+}
+
 export function createLightingModel(map) {
   const fixtures=roomLights(map),windows=map.windows??[];
   const indoorRooms = map.rooms.filter(room => !outdoors.test(room.name));
@@ -39,7 +52,8 @@ export function createLightingModel(map) {
       && !(map.fixtures && doors.some((door, index) => !state?.doors?.[index]
         && (state?.doorHealth?.[index] ?? 1) > 0 && hits(door)));
   }
-  function sample(position,base=0,destroyed=[],height=1.2,state) {
+  function sample(position,base=0,destroyed=[],height=1.2,state,directions) {
+    directions?.fill(0);
     const direction = lightingProfile(state?.timeOfDay).direction;
     const unobstructed = (a, b) => clear(a, b, state);
     const roomAt=indoorRooms.find(r=>Math.abs(elevation(r)-base)<.2&&inside(position,r.center,r.size)),room=!!roomAt;
@@ -51,7 +65,9 @@ export function createLightingModel(map) {
         if (state?.timeOfDay === 'day' || destroyed[index] || Math.abs(fixture.elevation - base) > 0.2) continue;
         const distance = Math.hypot(...fixture.position.map((value, axis) => value - receiver[axis]));
         if (distance < 3 && unobstructed(receiver, fixture.position)) {
-          electric = Math.max(electric, fixture.strength * (1 - distance / 3) / (1 + distance ** 2));
+          const amount = fixture.strength * (1 - distance / 3) / (1 + distance ** 2);
+          electric = Math.max(electric, amount);
+          if (directions) addDirection(directions, 4, receiver, fixture.position, amount);
         }
       }
       return {interior:false,daylight:1,solar:1,electric};
@@ -69,14 +85,18 @@ export function createLightingModel(map) {
     if(solidAt([position[0],base+height,position[1]])){
       const [cx,cz]=roomAt?.center??position,away=Math.hypot(cx-position[0],cz-position[1]);
       let best=null;
+      const candidate = directions && new Float32Array(8);
       for(const [dx,dz] of [...(away>1e-6?[[(cx-position[0])/away,(cz-position[1])/away]]:[]),[1,0],[-1,0],[0,1],[0,-1]]){
         for(let step=.05;step<=.5;step+=.05){
           const moved=[position[0]+dx*step,position[1]+dz*step];
           if(solidAt([moved[0],base+height,moved[1]])) continue;
           // A step through an outside wall lands outdoors; it never stands in for an indoor point.
           if(roomAt&&!inside(moved,roomAt.center,roomAt.size)) break;
-          const lit=sample(moved,base,destroyed,height,state),amount=lit.daylight+lit.solar+lit.electric;
-          if(lit.interior&&(!best||amount>best.amount)) best={lit,amount};
+          const lit=sample(moved,base,destroyed,height,state,candidate),amount=lit.daylight+lit.solar+lit.electric;
+          if(lit.interior&&(!best||amount>best.amount)) {
+            best={lit,amount};
+            if (directions) directions.set(candidate);
+          }
           break;
         }
       }
@@ -86,7 +106,11 @@ export function createLightingModel(map) {
     for(const window of windows) {
       if(Math.abs(elevation(window)-base)>.2) continue;
       const center=windowCenter(window),distance=Math.hypot(...center.map((v,i)=>v-eye[i]));
-      if(distance<16&&unobstructed(eye,center)) daylight=Math.max(daylight,Math.exp(-distance*.28));
+      if(distance<16&&unobstructed(eye,center)) {
+        const amount = Math.exp(-distance * .28);
+        daylight = Math.max(daylight, amount);
+        if (directions) addDirection(directions, 0, eye, center, amount);
+      }
       const axis=window.size[0]<window.size[1]?0:2,along=axis===0?2:0;
       const origin=[position[0],base+.08,position[1]],t=(center[axis]-origin[axis])/direction[axis];
       if(t<=0||t>18) continue;
@@ -106,7 +130,11 @@ export function createLightingModel(map) {
         height === 1.2 && !fixture.id ? 0 : eye[1]-fixture.position[1]);
       const source = fixture.kind === 'lamp' || fixture.kind === 'vanity'
         ? fixture.position : [fixture.position[0],base+1.8,fixture.position[2]];
-      if(distance<10&&unobstructed(eye,source)) electric=Math.max(electric,(fixture.strength??1)/(1+distance*distance*.12));
+      if(distance<10&&unobstructed(eye,source)) {
+        const amount = (fixture.strength ?? 1) / (1 + distance * distance * .12);
+        electric = Math.max(electric, amount);
+        if (directions) addDirection(directions, 4, eye, fixture.position, amount);
+      }
     }
     return {interior:true,daylight,solar,electric};
   }

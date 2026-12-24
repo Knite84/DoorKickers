@@ -544,7 +544,7 @@ export const martelli = {
     { center: point(149,540), size: [0.96,1.6], from: point(149,580), to: point(149,500), bottom: garageFloor, top: main, material: 'concrete', steps: 4 },
   ],
   slopes, retainingWalls, screens, trees, fences, shrubs, curbs, passages,
-  scenery: [{ center: [0,-12.5], size: [32,3], elevation: 0.03, color: 0x4c8798 }],
+  scenery: [{ kind: 'lake', center: [0,-12.5], size: [32,3], elevation: 0.03, color: 0x4c8798 }],
   patrols: [
     [point(480,470),point(600,470)], [point(795,485),point(965,485)],
     [point(1045,620),point(1140,620)], [point(350,310),point(650,310)],

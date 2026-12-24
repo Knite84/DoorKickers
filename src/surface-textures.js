@@ -128,9 +128,21 @@ const painters = {
   },
   counterStone: (ctx, rand) => {
     ctx.fillStyle = '#eeeeee'; ctx.fillRect(0, 0, SIZE, SIZE);
-    for (let i = 0; i < 2500; i++) {
-      ctx.fillStyle = rand() < .5 ? '#c3c3c3' : '#fafafa';
-      const size = 1 + rand()*3;
+    // Fine aggregate and thin, irregular veins stay legible on a long counter.
+    for (let i = 0; i < 19; i++) {
+      let x = rand()*SIZE, y = rand()*SIZE;
+      ctx.beginPath(); ctx.moveTo(x,y);
+      const dx = rand()-.5;
+      for (let j=0; j<38; j++) {
+        x += dx*2 + (rand()-.5)*3; y += 1+rand()*2;
+        ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle = '#aea8a237'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = '#fffefaab'; ctx.lineWidth = .8; ctx.stroke();
+    }
+    for (let i = 0; i < 5200; i++) {
+      ctx.fillStyle = rand() < .5 ? '#cac8c5' : '#fafafa';
+      const size = .5 + rand()*1.3;
       ctx.fillRect(rand()*SIZE, rand()*SIZE, size, size);
     }
     noise(ctx, 18, rand);
@@ -170,6 +182,19 @@ const painters = {
     }
     noise(ctx, 20, rand);
   },
+  patternedRug: (ctx, rand) => {
+    ctx.fillStyle = '#cecece'; ctx.fillRect(0,0,SIZE,SIZE);
+    for (let y=0; y<=SIZE; y+=32) for (let x=0; x<=SIZE; x+=32) {
+      for (const radius of [14,10,4]) {
+        ctx.strokeStyle = radius===10 ? '#aaa' : '#eee';
+        ctx.lineWidth = radius===4 ? 3 : 1.5;
+        ctx.beginPath(); ctx.moveTo(x,y-radius); ctx.lineTo(x+radius,y);
+        ctx.lineTo(x,y+radius); ctx.lineTo(x-radius,y); ctx.closePath(); ctx.stroke();
+      }
+    }
+    ctx.strokeStyle='#f2f2f2'; ctx.lineWidth=3; ctx.strokeRect(3,3,SIZE-6,SIZE-6);
+    noise(ctx,40,rand);
+  },
 };
 
 // One canvas per finish, for the preview page and for the texture array.
@@ -189,7 +214,7 @@ const roughnessByFinish = {
   deckBoards: .72, paint: .81, siding: .63,
   woodGrain: .52, wovenFabric: .91, leatherGrain: .58, counterStone: .38,
   brushedMetal: .32, paintedCabinet: .57, ceramic: .23, moldedPlastic: .69,
-  ceilingPaint: .93, grass: .97,
+  ceilingPaint: .93, grass: .97, patternedRug: .95,
 };
 
 function materialPixels(kind) {

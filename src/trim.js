@@ -56,19 +56,25 @@ function baseboards(map, pieces, out) {
 
 // The wall piece a trim box on `side` of an opening hangs on, and that face's
 // distance from the wall centre line. Interior walls hang trim on the drywall
-// skin; an exterior wall takes trim on its inside face only.
+// skin. Masonry gets casing on both faces, including the street side.
 function facePiece(map, pieces, opening, across, side, along, y) {
   const x = across === 0 ? opening.position[0] + side * SKIN_OFFSET : along, z = across === 0 ? along : opening.position[1] + side * SKIN_OFFSET;
   const skin = pieceAt(pieces, x, y, z);
   if (skin?.material === 'drywall') return skin;
   const wall = pieceAt(pieces, across === 0 ? opening.position[0] : along, y, across === 0 ? along : opening.position[1]);
   if (wall?.material !== 'masonry' || !wall.blastOnly) return null;
-  const outward = exteriorFaces(map, wall).outward[across === 0 ? 0 : 1];
-  return outward === -side ? wall : null;
+  // At a corner a probe may instead hit the end of a perpendicular wall.
+  const axis = map.walls[wall.wall]?.axis;
+  if (axis && axis !== (across === 0 ? 'z' : 'x')) return null;
+  return wall;
 }
 
 function openings(map, pieces, out) {
   const entries = [...(map.doors ?? []).map(opening => ({ opening, door: true })), ...(map.windows ?? []).map(opening => ({ opening, door: false }))];
+  const openings = entries.map(({ opening, door }) => ({
+    center: door ? doorCenter(opening) : windowCenter(opening),
+    size: door ? doorSize(opening) : windowSize(opening),
+  }));
   for (const { opening, door } of entries) {
     const horizontal = opening.size[0] > opening.size[1], along = horizontal ? 0 : 2, across = horizontal ? 2 : 0;
     const center = door ? doorCenter(opening) : windowCenter(opening), size = door ? doorSize(opening) : windowSize(opening);
@@ -77,6 +83,18 @@ function openings(map, pieces, out) {
     const make = (kind, a, y, faceAcross, side, sizeAlong, sizeY, thick, hang) => {
       const c = [0, y, 0], s = [0, sizeY, 0];
       c[along] = a; s[along] = sizeAlong; c[across] = faceAcross + side * thick / 2; s[across] = thick;
+      // Stop the profile where it meets an adjacent opening, for example
+      // where a casement turns the corner beside the door to the deck.
+      for (const other of openings) {
+        if (![1,across].every(i => Math.abs(c[i]-other.center[i]) < (s[i]+other.size[i])/2-.001)) continue;
+        const lo = c[along]-s[along]/2, hi = c[along]+s[along]/2;
+        const left = other.center[along]-other.size[along]/2, right = other.center[along]+other.size[along]/2;
+        if (right<=lo || left>=hi) continue;
+        const [start,end] = left-lo > hi-right ? [lo,left] : [right,hi];
+        if (end-start<.006) return;
+        c[along]=(start+end)/2;
+        s[along]=end-start;
+      }
       out.push({ kind, center: c, size: s, piece: hang.id });
     };
     for (const side of [-1, 1]) {
@@ -87,15 +105,27 @@ function openings(map, pieces, out) {
         const hang = facePiece(map, pieces, opening, across, side, a, y);
         if (!hang) continue;
         const face = hang.center[across] + side * hang.size[across] / 2;
-        if (door) make('casing', a, bottom + (size[1] + wide) / 2, face, side, wide, size[1] + wide, proud, hang);
-        else make('casing', a, (bottom + top) / 2 + 0.01, face, side, wide, size[1] + 0.12, proud, hang);
+        const height = door ? size[1]+wide : size[1]+.12;
+        const middle = door ? bottom+height/2 : (bottom+top)/2+.01;
+        make('casing', a,middle,face,side,wide,height,proud,hang);
+        // Projecting outside bead along the jamb, stopping at the head.
+        make('casing', a+end*(wide/2-.01),bottom+size[1]/2,face+side*proud,side,
+          .02,size[1],.012,hang);
       }
       // Doors get a head casing once there is a wall header above them.
       const aboveHang = facePiece(map, pieces, opening, across, side, center[along], top + 0.1);
-      if (aboveHang) make('casing', center[along], top + wide / 2, aboveHang.center[across] + side * aboveHang.size[across] / 2, side, size[along] + 2 * wide, wide, headProud, aboveHang);
+      if (aboveHang) {
+        const face = aboveHang.center[across]+side*aboveHang.size[across]/2;
+        make('casing',center[along],top+wide/2,face,side,size[along]+2*wide,wide,headProud,aboveHang);
+        make('casing',center[along],top+wide+.012,face,side,size[along]+2*wide+.056,.024,.045,aboveHang);
+      }
       if (door) continue;
       const belowHang = facePiece(map, pieces, opening, across, side, center[along], bottom - 0.1);
-      if (belowHang) make('casing', center[along], bottom - 0.025, belowHang.center[across] + side * belowHang.size[across] / 2, side, size[along] + 2 * wide, 0.05, headProud, belowHang);
+      if (belowHang) {
+        const face = belowHang.center[across]+side*belowHang.size[across]/2;
+        make('casing',center[along],bottom-.022,face,side,size[along]+2*wide+.064,.044,.089,belowHang);
+        make('casing',center[along],bottom-.081,face,side,size[along]+2*wide,.074,headProud,belowHang);
+      }
     }
     if (!door) continue;
     // A thin lining over each wall end, just outside the clear opening.

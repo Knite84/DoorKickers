@@ -73,3 +73,30 @@ export function roofFor(map) {
   });
   return out;
 }
+
+// Trace the union of the overlapping roofs. A shared edge or a valley
+// inside another wing should never carry a gutter through the house.
+export function gutterRuns(roof) {
+  if (!roof?.wings?.length) return [];
+  const wings = roof.wings.map(wing => wingOutline(roof,wing));
+  const edges = axis => [...new Set(wings.flatMap(w => [w[axis],w[axis+2]]))].sort((a,b)=>a-b);
+  const runs = [];
+  for (const along of [0,1]) {
+    const across = 1-along, stops = edges(along);
+    for (const line of edges(across)) {
+      let run;
+      for (let i=1; i<stops.length; i++) {
+        const start = stops[i-1], end = stops[i], mid = (start+end)/2;
+        const inside = p => wings.some(w => w[along]<mid && mid<w[along+2] && w[across]<p && p<w[across+2]);
+        const side = Number(inside(line-.001))-Number(inside(line+.001));
+        if (!side) { run = null; continue; }
+        if (run?.side === side) run.end = end;
+        else {
+          run = { along, line, side, start, end };
+          runs.push(run);
+        }
+      }
+    }
+  }
+  return runs;
+}

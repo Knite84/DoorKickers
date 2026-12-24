@@ -1,8 +1,28 @@
 import * as THREE from 'three';
-import { roofFor } from './roof.js';
+import { gutterRuns, roofFor } from './roof.js';
 
-// Three.js glue for src/roof.js: one shingle mesh with a painted texture and
-// one white trim mesh (fascia and soffit), two draw calls in all.
+// One instanced batch for the channel, projecting lip and retaining clips.
+function rainGutters(roof, decorate) {
+  const transforms = [], at = new THREE.Object3D();
+  for (const { along, line, side, start, end } of gutterRuns(roof)) {
+    const length = end-start, mid = (start+end)/2;
+    const strip = (center, run, drop, height, offset, depth) => {
+      const across = line+side*offset;
+      at.position.set(along ? across : center, roof.eave-drop, along ? center : across);
+      at.scale.set(along ? depth : run, height, along ? run : depth);
+      at.updateMatrix();
+      transforms.push(at.matrix.clone());
+    };
+    strip(mid,length,.095,.076,.051,.104);
+    strip(mid,length,.048,.02,.062,.128);
+    strip(mid,length,.14,.015,.041,.084);
+    for (let p=start+.3; p<end-.1; p+=.86) strip(p,.029,.095,.08,.104,.009);
+  }
+  const material = decorate(new THREE.MeshStandardMaterial({ color: 0x555b5c, metalness:.36, roughness:.48 }),0,{outdoor:true});
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(),material,transforms.length);
+  transforms.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
+  return mesh;
+}
 
 // Three-tab asphalt shingles painted on a canvas: 1 m wide, 8 courses of 0.14 m.
 function shingleTexture() {
@@ -65,6 +85,6 @@ export function createRoofMesh(map, decorate) {
     // The soffit is level with the Main ceiling's underside; the depth offset lets
     // the ceiling win wherever the two overlap, instead of flickering.
     decorate(new THREE.MeshStandardMaterial({ color: 0xece8de, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }), 0, outdoor));
-  for (const mesh of [shingles, trim]) { mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
+  for (const mesh of [shingles, trim, rainGutters(map.roof, decorate)]) { mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
   return group;
 }

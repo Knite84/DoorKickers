@@ -40,3 +40,35 @@ test('the light worked out in the background is the light worked out in the page
     assert.ok(Buffer.from(next.field).equals(Buffer.from(here(map, state))), `${map.id} after changes`);
   }
 });
+
+const room = {
+  bounds: { minX: -.325, maxX: .325, minZ: -.325, maxZ: .325 },
+  rooms: [{ name: 'Room', center: [0,0], size: [8,8] }], walls: [],
+  windows: [{ position: [-4,0], size: [.1,2], sill: .6, height: 1.2 }],
+  fixtures: [{ id: 'lamp', position: [0,2.4,0], elevation: 0, strength: .8 }],
+};
+
+test('light bands retain the visibility sample and point toward a side window and overhead lamp', () => {
+  const field = here(room, {}), sample = createLightingModel(room).sample([0,0]);
+  const { bandBytes } = lightGrid(room);
+  const rgb = at => Array.from(field.slice(at, at+3));
+  // The middle height sample, 1.2 metres above the floor.
+  assert.deepEqual(rgb(4), [Math.round(sample.daylight*255), sample.solar*255, Math.round(sample.electric*255)]);
+  assert.deepEqual(rgb(bandBytes+4), [1,128,128]);
+  assert.deepEqual(rgb(2*bandBytes+4), [128,255,128]);
+});
+
+test('blocked windows and destroyed lamps leave no directional highlights', () => {
+  const map = { ...room, walls: [{ center: [-2,0], size: [.2,6] }] };
+  const field = here(map, { destroyedLights: [true] });
+  for (let at = lightGrid(map).bandBytes; at < field.length; at += 4) {
+    assert.deepEqual(Array.from(field.slice(at,at+4)), [128,128,128,0]);
+  }
+});
+
+test('equal lamps on opposite sides blend smoothly until one is broken', () => {
+  const fixtures = [-2,2].map(x => ({ ...room.fixtures[0], position: [x,1.2,0] }));
+  const map = { ...room, fixtures }, lamp = 2*lightGrid(map).bandBytes + 4;
+  assert.equal(here(map, {})[lamp], 128);
+  assert.equal(here(map, { destroyedLights: [true,false] })[lamp], 255);
+});

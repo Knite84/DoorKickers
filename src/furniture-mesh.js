@@ -1,15 +1,42 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { furnitureDetail } from './furniture-detail.js';
 import { furnitureBoxes } from './furniture.js';
 import { surfaceSwatchMaps } from './surface-textures.js';
 
 // Unit shapes scaled per box; cylinders lying along x or z are pre-rotated.
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
+const lampshade = new THREE.CylinderGeometry(.36, .5, 1, 32);
 const cylinders = {
   y: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
   z: new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateX(Math.PI / 2),
   x: new THREE.CylinderGeometry(0.5, 0.5, 1, 20).rotateZ(Math.PI / 2),
 };
+
+// A rounded, stuffed cushion with a pinched seam around the perimeter.
+// The two poles are the broad faces. Scale and lean each instance locally.
+function cushionGeometry() {
+  const geometry = new THREE.SphereGeometry(.5, 24, 16).rotateX(Math.PI/2);
+  const position = geometry.attributes.position;
+  const colors = new Float32Array(position.count*3);
+  const curve = t => Math.sign(t)*Math.pow(Math.abs(t), .42);
+  for (let i=0; i<position.count; i++) {
+    const x = 2*position.getX(i), y = 2*position.getY(i), z = 2*position.getZ(i);
+    const seam = Math.abs(z)<.01;
+    const radius = seam ? .49 : .5;
+    const pinch = Math.pow(Math.max(Math.abs(x),Math.abs(y)),4);
+    const folds = .045*pinch*Math.sin(19*x+4*y)*Math.cos(17*y-2*x);
+    position.setXYZ(i,curve(x)*radius,curve(y)*radius,Math.sign(z)*Math.pow(Math.abs(z),.72)*(.5+folds));
+    // Project the weave across each broad face, avoiding a pinwheel at
+    // the poles of the sphere's original UVs.
+    geometry.attributes.uv.setXY(i, .5+.5*curve(x), .5+.5*curve(y));
+    colors.fill(seam ? .58 : .96+folds, i*3, i*3+3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const pillow = cushionGeometry();
 
 // Softened edges. Each part is a unit box scaled to size, so a rounded unit box
 // would stretch its corners with the part. Instead the vertex shader rebuilds
@@ -38,7 +65,7 @@ const softFinishes = new Set(['wovenFabric', 'leatherGrain']);
 // Parts thinner than this (legs, slats, rods) keep plain boxes.
 const MIN_ROUNDED = 0.05;
 
-for (const geometry of [unitBox, softBox, bevelBox, ...Object.values(cylinders)]) {
+for (const geometry of [unitBox, softBox, bevelBox, lampshade, ...Object.values(cylinders)]) {
   const position = geometry.attributes.position, core = geometry.attributes.roundCore;
   const colors = new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i++) {
@@ -97,14 +124,16 @@ export function createFurnitureMaterials(decorate = material => material) {
 
 // Glass stays separate so the renderer can sort transparent surfaces.
 export function furnitureMeshes(prop, material, glass) {
-  return furnitureBoxes(prop).map(part => {
-    const rounded = part.shape !== 'cylinder' && !part.glass && Object.hasOwn(edgeRadius, part.finish)
+  return furnitureBoxes(prop, furnitureDetail).map(part => {
+    const rounded = !part.shape && !part.glass && Object.hasOwn(edgeRadius, part.finish)
       && Math.min(...part.size) >= MIN_ROUNDED;
-    const geometry = part.shape === 'cylinder' ? cylinders[part.axis ?? 'y']
+    const geometry = part.shape === 'pillow' ? pillow : part.fixture === 'lamp' ? lampshade
+      : part.shape === 'cylinder' ? cylinders[part.axis ?? 'y']
       : rounded ? (softFinishes.has(part.finish) ? softBox : bevelBox) : unitBox;
     const mesh = new THREE.Mesh(geometry, part.glass ? glass : material(part.color, part.finish, rounded));
     mesh.position.set(...part.center);
-    mesh.scale.set(...part.size);
+    mesh.scale.set(...(part.dimensions ?? part.size));
+    if (part.shape === 'pillow') mesh.rotation.set(part.lean, part.yaw, part.roll, 'YXZ');
     mesh.castShadow = !part.glass && part.size[1] > 0.02;
     mesh.receiveShadow = true;
     mesh.userData.overhead = !!part.overhead;

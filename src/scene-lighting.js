@@ -24,7 +24,7 @@ export function createSceneLighting(map, pieces = []) {
   let worker = startWorker(map);
   // Without a worker the page fills the first field itself, before the scene draws.
   if (!worker) for (const _ of bakeLight(map, model, grid, data)) { /* All at once. */ }
-  const texture=new THREE.DataTexture(data,width,depth*layers,THREE.RGBAFormat);texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
+  const texture=new THREE.DataTexture(data,width,depth*layers*3,THREE.RGBAFormat);texture.minFilter=texture.magFilter=THREE.LinearFilter;texture.needsUpdate=true;
   const uniforms={
     lightField:{value:texture},lightBounds:{value:new THREE.Vector4(map.bounds.minX,map.bounds.minZ,width*cell,depth*cell)},
     lightLevels:{value:levels.length},lightDay:{value:1},lightSunny:{value:1},lightPower:{value:1},lightVision:{value:0},lightTactical:{value:0},
@@ -76,6 +76,16 @@ export function createSceneLighting(map, pieces = []) {
         uniform float lightLevels,lightDay,lightSunny,lightPower,lightVision,lightTactical,bodyHeat,lightSlices,lightSliceDepth,lightSolar,lightWeather,indoorSpecular,forceOutdoor;
         uniform sampler2D contactField;uniform vec4 contactBounds,contactCeilings;uniform float contactLevels,contactDepth,contactRange,contactStrength;
         uniform vec4 dynamicLight[4];uniform vec3 dynamicColor[4];
+        vec4 lightBand(vec2 lower, vec2 upper, float t, float band) {
+          vec2 offset = vec2(0.0, band / 3.0);
+          return mix(texture2D(lightField, lower+offset), texture2D(lightField, upper+offset), t);
+        }
+        // A broad highlight for polished surfaces, softened when several
+        // directions contribute. The sky probe still supplies ambient reflections.
+        float sheen(vec3 reflection, vec3 incoming, float rough) {
+          float alignment = clamp(dot(reflection, incoming), 0.0, 1.0);
+          return pow(alignment, mix(42.0, 5.0, rough)) * (1.0-rough);
+        }
         float contactShade(vec3 world,vec3 worldNormal,float indoor){
           vec3 p=world+worldNormal*0.08;
           float level=clamp(floor((p.y+0.03)/3.2),0.0,contactLevels-1.0);
@@ -87,30 +97,52 @@ export function createSceneLighting(map, pieces = []) {
           vec2 distance=texture2D(contactField,uv).rg*contactRange;
           float nearFloor=(1.0-smoothstep(0.0,0.65,distance.r))*(1.0-smoothstep(0.05,0.7,height));
           float nearCeiling=(1.0-smoothstep(0.0,0.45,distance.g))*(1.0-smoothstep(0.05,0.5,ceiling-height))*indoor;
-          return 1.0-contactStrength*clamp(nearFloor+nearCeiling*0.8,0.0,1.0);
+          float seam=(1.0-smoothstep(0.0,0.25,distance.r))*(1.0-smoothstep(0.1,0.32,height));
+          return 1.0-min(0.85,contactStrength*(nearFloor*0.85+nearCeiling*0.7+seam*0.6));
         }
         `+shader.fragmentShader;
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         if(lightTactical<0.5){
-          vec2 fieldUV=clamp((vLightWorld.xz-lightBounds.xy)/lightBounds.zw,vec2(0.001),vec2(0.999));
+          vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+          vec2 fieldUV=clamp((vLightWorld.xz+worldNormal.xz*0.16-lightBounds.xy)/lightBounds.zw,vec2(0.001),vec2(0.999));
           float lightFloor=clamp(floor((vLightWorld.y+0.03)/3.2),0.0,lightLevels-1.0);
           float edge=0.5/lightSliceDepth;
           fieldUV.y=clamp(fieldUV.y,edge,1.0-edge);
           float slice=clamp(vLightWorld.y-lightFloor*3.2-0.2,0.0,lightSlices-1.0);
           float firstSlice=floor(slice);
           float layer=lightFloor*lightSlices+firstSlice;
-          float layerCount=lightLevels*lightSlices;
-          vec4 lower=texture2D(lightField,vec2(fieldUV.x,(fieldUV.y+layer)/layerCount));
+          float layerCount=lightLevels*lightSlices*3.0;
           float upperLayer=lightFloor*lightSlices+min(firstSlice+1.0,lightSlices-1.0);
-          vec4 upper=texture2D(lightField,vec2(fieldUV.x,(fieldUV.y+upperLayer)/layerCount));
-          vec4 field=mix(lower,upper,fract(slice));
+          vec2 lower=vec2(fieldUV.x,(fieldUV.y+layer)/layerCount);
+          vec2 upper=vec2(fieldUV.x,(fieldUV.y+upperLayer)/layerCount);
+          vec4 field=lightBand(lower,upper,fract(slice),0.0);
           float indoor=field.a*(1.0-forceOutdoor);
-          float contact=contactShade(vLightWorld,inverseTransformDirection(normal,viewMatrix),indoor);
-          float ambient=mix(1.0,0.012+field.r*0.65*lightDay*lightWeather,indoor)*contact;
+          float contact=contactShade(vLightWorld,worldNormal,indoor);
+          float daylight=lightDay*lightWeather;
+          float ambient=mix(1.0,0.016+field.r*0.42*daylight,indoor)*contact;
           float direct=mix(1.0,field.g*lightSunny*lightSolar,indoor);
           outgoingLight=reflectedLight.directDiffuse*direct+reflectedLight.indirectDiffuse*ambient+totalSpecular*mix(1.0,indoorSpecular,indoor)+totalEmissiveRadiance;
-          outgoingLight+=diffuseColor.rgb*field.b*lightPower*0.8*contact;
-          vec3 worldNormal=inverseTransformDirection(normal,viewMatrix);
+          vec3 reflection=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+          if (indoor>0.0 && field.r>0.0) {
+            vec4 windowLight=lightBand(lower,upper,fract(slice),1.0);
+            vec3 incoming=(windowLight.rgb*255.0-128.0)/127.0;
+            vec3 tint=mix(vec3(0.49,0.65,1.0),vec3(0.82,0.92,1.0),lightDay);
+            float facing=max(dot(worldNormal,incoming),0.0);
+            float fill=0.16+1.23*facing+0.34*windowLight.a;
+            float glint=sheen(reflection,incoming,roughnessFactor);
+            outgoingLight+=tint*field.r*daylight*indoor*contact*(diffuseColor.rgb*fill+glint*0.48);
+          }
+          if (lightPower*field.b>0.0) {
+            vec4 lamp=lightBand(lower,upper,fract(slice),2.0);
+            vec3 incoming=(lamp.rgb*255.0-128.0)/127.0;
+            float facing=max(dot(worldNormal,incoming),0.0);
+            float fill=0.16+0.24*lamp.a+facing*(0.58+1.15*lamp.a);
+            // A soft pool beneath downlights with weaker spill to the sides.
+            fill+=0.52*max(worldNormal.y,0.0)*pow(max(incoming.y,0.0),6.0);
+            float glint=sheen(reflection,incoming,roughnessFactor);
+            vec3 tint=vec3(1.0,0.76,0.51);
+            outgoingLight+=tint*field.b*lightPower*contact*(diffuseColor.rgb*fill+glint*0.56);
+          }
           for(int i=0;i<4;i++){
             if(dot(dynamicColor[i],vec3(1.0))<=0.0) continue;
             vec3 toLight=dynamicLight[i].xyz-vLightWorld;float lightDistance=length(toLight);
@@ -129,7 +161,7 @@ export function createSceneLighting(map, pieces = []) {
         }
         #include <opaque_fragment>`);
     };
-    material.customProgramCacheKey=()=>`architectural-light-${heat}${outdoor?'-outdoor':''}`;
+    material.customProgramCacheKey=()=>`directional-room-light-${heat}${outdoor?'-outdoor':''}`;
     return material;
   }
   let lightKey = worker ? null : 'day:intact';

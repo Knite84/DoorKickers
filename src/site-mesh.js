@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { trunkMaterial } from './foliage-mesh.js';
 import { siteFor, fenceFor, fenceKinds } from './site.js';
 
 // Three.js glue for src/site.js (lawn slopes, retaining walls, porch screens)
@@ -15,7 +16,7 @@ function geometryFor(triangles) {
 }
 
 // Returns { group, update(overview, level) } or null when the map has no site dressing.
-export function createSiteMesh(map, decorate, grass) {
+export function createSiteMesh(map, decorate, grass, foliage) {
   const triangles = siteFor(map), trees = map.trees ?? [], fences = fenceFor(map), shrubs = map.shrubs ?? [];
   if (!triangles.length && !trees.length && !fences.length && !shrubs.length) return null;
   const group = new THREE.Group();
@@ -45,10 +46,10 @@ export function createSiteMesh(map, decorate, grass) {
     list.forEach((box, i) => { at0.position.set(...box.center); at0.scale.set(...box.size); at0.rotation.set(0, 0, 0); at0.updateMatrix(); mesh.setMatrixAt(i, at0.matrix); });
     mesh.castShadow = kind !== 'picket'; mesh.receiveShadow = true; group.add(mesh);
   }
-  // Shrubs: two squashed green clumps each, drawn only.
+  // Two overlapping crowns per shrub.
   let bushes = null;
   if (shrubs.length) {
-    bushes = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), paint(0x4a6a3a, 0.95), shrubs.length * 2);
+    bushes = new THREE.InstancedMesh(foliage.geometry, foliage.material, shrubs.length * 2);
     shrubs.forEach((shrub, i) => {
       const [x, z] = shrub.position, r = shrub.radius;
       [[0, 0, 1], [0.55, 0.3, 0.7]].forEach(([dx, dz, size], j) => {
@@ -61,8 +62,8 @@ export function createSiteMesh(map, decorate, grass) {
   // Trees: a tapered trunk and three overlapping canopy clumps each.
   let trunks = null, canopy = null;
   if (trees.length) {
-    trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.5, 1, 9), paint(0x5b4636, 0.95), trees.length);
-    canopy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), paint(0x4d6b36, 0.9), trees.length * 3);
+    trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.5, 1, 14), trunkMaterial(decorate), trees.length);
+    canopy = new THREE.InstancedMesh(foliage.geometry, foliage.material, trees.length * 3);
     const at = new THREE.Object3D();
     trees.forEach((tree, i) => {
       const [x, z] = tree.position, height = tree.height - tree.canopy;
