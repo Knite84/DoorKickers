@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { trunkMaterial } from './foliage-mesh.js';
-import { siteFor, fenceFor, fenceKinds } from './site.js';
+import { createCanopy, trunkMaterial } from './foliage-mesh.js';
+import { siteFor, fenceFor, fenceKinds, treeBranches } from './site.js';
 
 // Three.js glue for src/site.js (lawn slopes, retaining walls, porch screens)
 // and the map's trees. Everything here is drawn only; collision lives in the
@@ -46,36 +46,36 @@ export function createSiteMesh(map, decorate, grass, foliage) {
     list.forEach((box, i) => { at0.position.set(...box.center); at0.scale.set(...box.size); at0.rotation.set(0, 0, 0); at0.updateMatrix(); mesh.setMatrixAt(i, at0.matrix); });
     mesh.castShadow = kind !== 'picket'; mesh.receiveShadow = true; group.add(mesh);
   }
-  // Two overlapping crowns per shrub.
+  // Vary the leaning side, height and foliage tint along the foundation.
   let bushes = null;
   if (shrubs.length) {
     bushes = new THREE.InstancedMesh(foliage.geometry, foliage.material, shrubs.length * 2);
     shrubs.forEach((shrub, i) => {
       const [x, z] = shrub.position, r = shrub.radius;
-      [[0, 0, 1], [0.55, 0.3, 0.7]].forEach(([dx, dz, size], j) => {
-        at0.position.set(x + dx * r, shrub.base + r * size * 0.55, z + dz * r); at0.scale.set(r * size, r * size * 0.75, r * size); at0.rotation.set(0, i * 2.3 + j, 0);
+      const a = i*2.4, tint = new THREE.Color(.75+.23*Math.sin(a),.84+.15*Math.cos(a),.86);
+      [[0,0,1],[.5*Math.cos(a),.5*Math.sin(a),.72]].forEach(([dx, dz, size], j) => {
+        at0.position.set(x + dx * r, shrub.base + r * size * 0.55, z + dz * r);
+        at0.scale.set(r * size, r * size * (.78+.15*Math.sin(a)), r * size);
+        at0.rotation.set(0, i * 2.3 + j, 0);
         at0.updateMatrix(); bushes.setMatrixAt(i * 2 + j, at0.matrix);
+        bushes.setColorAt(i*2+j,tint);
       });
     });
     bushes.castShadow = bushes.receiveShadow = true; group.add(bushes);
   }
-  // Trees: a tapered trunk and three overlapping canopy clumps each.
-  let trunks = null, canopy = null;
+  let canopy = null;
   if (trees.length) {
-    trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.38, 0.5, 1, 14), trunkMaterial(decorate), trees.length);
-    canopy = new THREE.InstancedMesh(foliage.geometry, foliage.material, trees.length * 3);
+    const bark = trunkMaterial(decorate);
+    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.5, 1, 14), bark, trees.length);
+    canopy = createCanopy(treeBranches(trees),bark,foliage);
     const at = new THREE.Object3D();
     trees.forEach((tree, i) => {
       const [x, z] = tree.position, height = tree.height - tree.canopy;
-      at.position.set(x, tree.base - 0.3 + height / 2, z); at.scale.set(tree.trunk * 2, height + 0.3, tree.trunk * 2); at.rotation.set(0, 0, 0);
+      at.position.set(x, tree.base + (height - .3) / 2, z); at.scale.set(tree.trunk * 2, height + 0.3, tree.trunk * 2);
       at.updateMatrix(); trunks.setMatrixAt(i, at.matrix);
-      [[0, 0, 0, 1], [0.45, -0.25, 0.3, 0.75], [-0.4, -0.15, -0.35, 0.8]].forEach(([dx, dy, dz, size], j) => {
-        at.position.set(x + dx * tree.canopy, tree.base + tree.height - tree.canopy + dy * tree.canopy, z + dz * tree.canopy);
-        at.scale.set(tree.canopy * size, tree.canopy * size * 0.85, tree.canopy * size); at.rotation.set(0, i * 1.7 + j, 0);
-        at.updateMatrix(); canopy.setMatrixAt(i * 3 + j, at.matrix);
-      });
     });
-    for (const mesh of [trunks, canopy]) { mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
+    trunks.castShadow = trunks.receiveShadow = true;
+    group.add(trunks,canopy);
   }
   return {
     group,

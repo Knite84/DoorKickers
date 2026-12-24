@@ -16,11 +16,11 @@ function leafSpray(random) {
     ctx.stroke();
     for (let i = 1; i <= 14; i++) {
       const t = i / 14;
-      const light = 0.48 + t * 0.4 + random() * 0.45;
-      ctx.fillStyle = `rgb(${112 * light},${143 * light},${67 * light})`;
+      const light = 0.41 + t * 0.49 + random() * 0.52;
+      ctx.fillStyle = `rgb(${(86+33*t)*light},${143*light},${(76-13*t)*light})`;
       ctx.beginPath();
       ctx.ellipse(64 + (x-64)*t + (i%2 ? 6 : -6), 123 + (y-123)*t,
-        4 + random()*3, 8 + random()*5, (i%2 ? 1 : -1) * (0.5 + random()), 0, Math.PI*2);
+        2.6 + random()*2.2, 6 + random()*5, (i%2 ? 1 : -1) * (0.5 + random()), 0, Math.PI*2);
       ctx.fill();
     }
   }
@@ -40,14 +40,14 @@ export function createFoliage(decorate) {
     const a = i * 2.39996, h = (i + 0.5) / 86 - 1;
     const r = Math.sqrt(1 - h*h);
     const normal = new THREE.Vector3(Math.cos(a)*r, h, Math.sin(a)*r);
-    const radius = 0.53 + random()*0.32;
+    const radius = 0.52 + random()*.31 + .085*Math.sin(4*a+5*h);
     const center = normal.clone().multiplyScalar(radius);
     const across = new THREE.Vector3().crossVectors(normal, up).normalize();
     const along = new THREE.Vector3().crossVectors(across, normal);
     // Tilt the tips outward, so an edge-on leaf card reads as part of
     // a branch, rather than a flat plate at the top of the crown.
     along.applyAxisAngle(across, -0.85 + random()*1.19);
-    const width = 0.17 + random()*0.09;
+    const width = 0.16 + random()*0.09;
     for (const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) {
       const vertex = center.clone().addScaledVector(across, (2*u-1)*width).addScaledVector(along, (2*v-1)*width);
       positions.push(...vertex.toArray());
@@ -115,4 +115,39 @@ export function boundaryCrowns(trees, foliage) {
   });
   crowns.castShadow = crowns.receiveShadow = true;
   return crowns;
+}
+
+// Forks and leaves are separate from the collidable trunk so both can be
+// hidden together in the overhead view. All trees share these two batches.
+export function createCanopy({limbs,crowns}, bark, foliage) {
+  const group = new THREE.Group();
+  const wood = new THREE.InstancedMesh(new THREE.CylinderGeometry(.44,1,1,8),bark,limbs.length);
+  // The overlapping clumps can use fewer sprays than a standalone bush.
+  // Drop complete quads evenly across the spiral, including the lower half.
+  const sprays = foliage.geometry.clone();
+  sprays.setIndex(Array.from(sprays.index.array).filter((_,i)=>Math.floor(i/6)%3!==1));
+  const leaves = new THREE.InstancedMesh(sprays,foliage.material,crowns.length);
+  const at = new THREE.Object3D(), up = new THREE.Vector3(0,1,0);
+  limbs.forEach(({from,to,radius},i) => {
+    const dir = new THREE.Vector3(...to).sub(new THREE.Vector3(...from));
+    at.position.set(...from).addScaledVector(dir,.5);
+    at.scale.set(radius,dir.length()+radius*.6,radius);
+    at.quaternion.setFromUnitVectors(up,dir.normalize());
+    at.updateMatrix();
+    wood.setMatrixAt(i,at.matrix);
+  });
+  crowns.forEach(({center,radius,angle},i) => {
+    at.position.set(...center);
+    at.rotation.set(.23*Math.sin(angle),angle,.19*Math.cos(angle));
+    at.scale.set(radius*1.18,radius*.94,radius*.94);
+    at.updateMatrix();
+    leaves.setMatrixAt(i,at.matrix);
+    const shade = .78+.15*Math.sin(angle*5);
+    leaves.setColorAt(i,new THREE.Color(shade*.79,shade,shade*1.02));
+  });
+  for (const mesh of [wood,leaves]) {
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
 }

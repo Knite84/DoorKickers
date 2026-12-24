@@ -126,3 +126,24 @@ export function siteFor(map) {
   }
   return out;
 }
+
+// Keep the existing trunk footprint. Forks climb out from its upper section
+// and end inside separate sprays, so light can pass between the lower limbs.
+export function treeBranches(trees) {
+  const limbs = [], crowns = [];
+  trees.forEach(({ position: [x,z], base, height, canopy: r, trunk }, i) => {
+    const y = base + height - r;
+    for (let j=0; j<9; j++) {
+      const a = i*1.73 + j*2.4;
+      const reach = r * (j<5 ? .47+.13*Math.cos(2*a) : j<8 ? .33 : .09);
+      const rise = r * (-.28 + .09*j + .105*Math.sin(3*a));
+      const start = [x, y + rise - .57*r, z];
+      const elbow = [x + .42*reach*Math.cos(a-.34), y + rise - .24*r, z + .42*reach*Math.sin(a-.34)];
+      const end = [x + reach*Math.cos(a), y + rise, z + reach*Math.sin(a)];
+      limbs.push({ from:start, to:elbow, radius:trunk*.41 },
+        { from:elbow, to:end, radius:trunk*.22 });
+      crowns.push({ center:end, radius:r*(.54+.09*Math.cos(a*4)), angle:a });
+    }
+  });
+  return { limbs, crowns };
+}

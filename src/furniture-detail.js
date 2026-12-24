@@ -263,10 +263,49 @@ function soakingTub(w,d) {
   return out;
 }
 
+// These arrangements sit on their owner's surface. Only the renderer requests
+// them, so they travel with the furniture without creating another obstacle.
+function tabletop(item,x,y,z,w,h,d,turn=0) {
+  const size = Math.abs(Math.sin(turn)) > .5 ? [d,w] : [w,d];
+  return box(x,y,z,size[0],h,size[1],0xffffff,{ shape:'tabletop', item, turn, finish:'ceramic' });
+}
+
+function dining(w,d,parts,upstairs) {
+  // Leave the small downstairs table clear and give the breakfast nook
+  // a serving tray. Only the full-size dining table is set for dinner.
+  if (w < 1.78 || d < .95) {
+    if (upstairs && w>=.6 && d>=.45) parts.push(tabletop('tray',0,.75,0,.41,.25,.25));
+    return;
+  }
+  const offset = w/2-.605;
+  parts.push(box(0,.75,0,w-.08,.004,.245,c.rugB),
+    tabletop('vase',0,.754,0,.35,.47,.35));
+  for (const side of [-1,1]) {
+    for (const x of [-offset,offset]) {
+      parts.push(tabletop('setting',x,.75,side*(d/2-.19),.425,.04,.32,side>0 ? 0 : Math.PI));
+    }
+    parts.push(tabletop('setting',side*(w/2-.195),.754,0,.425,.04,.32,side*Math.PI/2));
+  }
+}
+
 export function furnitureDetail(prop,w,d,v,parts,name) {
   switch (prop.kind) {
     case 'cabinets': return cabinets(w,d,v);
-    case 'island': return island(w,d);
+    case 'island': {
+      const out = island(w,d);
+      out.push(tabletop('fruit',-.18*w,.95,-.08,.36,.18,.36),
+        tabletop('tray',.31*w,.95,-.14,.41,.25,.25));
+      return out;
+    }
+    case 'nightstand': {
+      const [x,z] = prop.position;
+      if (w>=.49 && Math.sin(3*x+z)<0) parts.push(tabletop('books',w*.27,v.height,.035,.188,.064,.235,-.08));
+      break;
+    }
+    case 'coffeeTable':
+      if (!v.wicker) parts.push(tabletop('books',-.21,v.height,.035,.188,.064,.235,.18),
+        tabletop('vase',.23,v.height,0,.35,.47,.35));
+      break;
     case 'vanity': {
       const sinks = prop.options?.sinks ?? (v.double && w>=1.5 ? 2 : 1);
       // Retain the mirror and any authored light in its exact position.
@@ -303,6 +342,7 @@ export function furnitureDetail(prop,w,d,v,parts,name) {
     case 'chair': if (name==='dining') return chair(w,d,parts); break;
     case 'fireplace': return hearth(w,d,v,parts);
     case 'diningTable':
+      dining(w,d,parts,prop.elevation>0);
       for (const side of [-1,1]) parts.push(box(0,.617,side*(d/2-.12),w-.24,.093,.04,c.walnut),
         box(side*(w/2-.12),.617,0,.04,.093,d-.24,c.walnut));
       break;

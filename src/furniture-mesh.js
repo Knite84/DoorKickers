@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { furnitureDetail } from './furniture-detail.js';
+import { tabletopGeometry } from './tabletop-mesh.js';
 import { furnitureBoxes } from './furniture.js';
 import { surfaceSwatchMaps } from './surface-textures.js';
 
@@ -127,12 +128,16 @@ export function furnitureMeshes(prop, material, glass) {
   return furnitureBoxes(prop, furnitureDetail).map(part => {
     const rounded = !part.shape && !part.glass && Object.hasOwn(edgeRadius, part.finish)
       && Math.min(...part.size) >= MIN_ROUNDED;
-    const geometry = part.shape === 'pillow' ? pillow : part.fixture === 'lamp' ? lampshade
+    const geometry = part.shape === 'tabletop' ? tabletopGeometry(part.item)
+      : part.shape === 'pillow' ? pillow : part.fixture === 'lamp' ? lampshade
       : part.shape === 'cylinder' ? cylinders[part.axis ?? 'y']
       : rounded ? (softFinishes.has(part.finish) ? softBox : bevelBox) : unitBox;
     const mesh = new THREE.Mesh(geometry, part.glass ? glass : material(part.color, part.finish, rounded));
     mesh.position.set(...part.center);
-    mesh.scale.set(...(part.dimensions ?? part.size));
+    if (part.shape === 'tabletop') {
+      mesh.position.y -= part.size[1]/2;
+      mesh.rotation.y = part.yaw;
+    } else mesh.scale.set(...(part.dimensions ?? part.size));
     if (part.shape === 'pillow') mesh.rotation.set(part.lean, part.yaw, part.roll, 'YXZ');
     mesh.castShadow = !part.glass && part.size[1] > 0.02;
     mesh.receiveShadow = true;

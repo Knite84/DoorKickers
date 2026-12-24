@@ -598,7 +598,7 @@ export function furnitureBoxes(prop, detail) {
     const out = { ...local, finish, center: [prop.position[0] + x, base + local.center[1], prop.position[1] + z], size: [sx, local.size[1], sz] };
     if (local.axis === 'z' && q % 2) out.axis = 'x';
     if (local.axis === 'x' && q % 2) out.axis = 'z';
-    if (local.shape === 'pillow') out.yaw = q * Math.PI / 2 + (local.turn ?? 0);
+    if (local.shape === 'pillow' || local.shape === 'tabletop') out.yaw = q * Math.PI / 2 + (local.turn ?? 0);
     return out;
   });
 }

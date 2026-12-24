@@ -21,6 +21,7 @@ import { createSurfaceShading } from './surface-materials.js';
 import { exposureRange, graphicsPresets } from './graphics.js';
 import { boundaryCrowns, createFoliage } from './foliage-mesh.js';
 import { createSceneSky } from './scene-sky.js';
+import { rainField } from './rain.js';
 import { createPaneledDoor } from './door-visual.js';
 import { trimFor, trimKinds } from './trim.js';
 import { modelFor } from './weapon-models.js';
@@ -361,6 +362,23 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       box([x, base + 0.5, head + 0.04], [w, 1.0, 0.08], 0x4a3828);
     } else box([x, base + 0.45, z], [prop.size[0], 0.9, prop.size[1]], prop.kind === 'crate' ? 0x776347 : 0x394e46);
     if (prop.kind === 'planter') {
+      const [w,d] = prop.size;
+      // Cedar battens on a recessed dark liner, with a projecting top rim.
+      const boards = [];
+      for (const side of [-1,1]) {
+        boards.push({ position:[x,base+.901,z+side*(d/2-.014)], size:[w+.056,.043,.084] },
+          { position:[x+side*(w/2-.014),base+.901,z], size:[.084,.043,d-.112] });
+        for (let j=0;j<8;j++) {
+          const y = base+.094+j*.104;
+          boards.push({ position:[x,y,z+side*(d/2+.009)], size:[w+.036,.095,.018] },
+            { position:[x+side*(w/2+.009),y,z], size:[.018,.095,d] });
+        }
+      }
+      const wood = furnitureMaterial(0xa87b55,'woodGrain').clone();
+      wood.vertexColors = false;
+      const edging = createBoxBatch(boards,lighting.decorate(wood,0,{outdoor:true})).mesh;
+      scene.add(edging);
+      boards.forEach((_,j)=>edging.setColorAt(j,new THREE.Color().setScalar(.87+.12*Math.cos(j*1.7))));
       for (let i = -1; i <= 1; i++) {
         const bush = new THREE.Mesh(foliage.geometry, foliage.material);
         const alongX = prop.size[0] > prop.size[1];
@@ -543,15 +561,15 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   boxBatch(trees.map(([x, z]) => ({ position: [x, 0.9, z], size: [0.35, 1.8, 0.35] })), 0x5a5945);
   const crowns = boundaryCrowns(trees, foliage);
   scene.add(crowns);
-  const rainPositions = new Float32Array(600 * 3);
-  for (let i = 0; i < rainPositions.length; i += 3) {
-    rainPositions[i] = Math.random() * 30 - 15;
-    rainPositions[i + 1] = Math.random() * 15;
-    rainPositions[i + 2] = Math.random() * 26 - 13;
-  }
+  const drops = rainField(map);
   const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-  const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xc1d9dc, size: 0.045, transparent: true, opacity: 0.6 }));
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(drops.positions,3).setUsage(THREE.DynamicDrawUsage));
+  const fade = new Uint8Array(drops.positions.length/6*8);
+  for (let i=0; i<fade.length; i+=8) fade.set([255,255,255,255,255,255,255,0],i);
+  rainGeo.setAttribute('color',new THREE.BufferAttribute(fade,4,true));
+  const rain = new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({
+    color:0xc1d9dc, vertexColors:true, transparent:true, depthWrite:false,
+  }));
   scene.add(rain);
   let post;
   const usePost = () => preset.occlusion || preset.bloom || preset.smaa;
@@ -804,9 +822,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     ambient.intensity = mapOpen ? 2.5 : (time === 'day' && !filmic ? 1.8 : profile.ambient) * (clearWeather ? 1 : .75);
     renderer.setClearColor(vision==='nightvision'?0x031207:vision==='thermal'?0x040711:time==='day'?0x8eaba9:profile.haze);
     fog.color.setHex(vision==='nightvision'?0x123719:vision==='thermal'?0x070b1a:profile.haze);
-    rain.visible = rules.weather === 'rain';
+    rain.visible = rules.weather === 'rain' && !overview && vision!=='thermal';
     if (rain.visible) {
-      for (let i = 1; i < rainPositions.length; i += 3) rainPositions[i] = (rainPositions[i] - dt * 12 + 15) % 15;
+      rain.material.opacity = time==='day' ? .45 : .22;
+      drops.advance(dt);
       rainGeo.attributes.position.needsUpdate = true;
     }
     if (filmic && usePost()) post ??= createScenePost(renderer, scene, firstPerson);
