@@ -19,7 +19,7 @@ import { hearFootstep } from './combat.js';
 import { playerEye, doorCenter } from './world.js';
 import { createMotion, resetMotion, shapeInput, observeMotion } from './player-motion.js';
 import { weapons, items, ammoTypes, weaponKey, equippedWeapon, weaponSpec, defaultLoadout, validateLoadout, equip, toggleHolster, restockEquipment, slotOrder, cycleEquipped, equipSlot as equipKitSlot, equipmentCycle, assignSlot } from './kit.js';
-import { useEquipment, detonateCharges, weaponStrike } from './equipment.js';
+import { useEquipment, detonateCharges, weaponStrike, finishRifleStrike } from './equipment.js';
 import { createKitMenu } from './menus.js';
 import { bindCombatMouse, clickWaits } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
@@ -271,10 +271,16 @@ bindCombatMouse(canvas, window, {
   secondaryDown: () => { if (document.pointerLockElement === canvas) toggleAim(); },
   meleeDown: () => {
     if (state.status !== 'active' || mapOpen || menuVisible || !scene) return;
-    const aim = scene.aim(state), result = weaponStrike(state, map, rules, aim.origin, aim.direction);
-    if (result?.kind === 'guard') { hitUntil = performance.now() + 150; message(result.killed ? 'Guard down from weapon strike.' : 'Weapon strike hit.'); }
+    if (!weaponReady(state,rules)) return;
+    const aim = scene.aim(state);
+    reportStrike(weaponStrike(state,map,rules,aim.origin,aim.direction,{firstPerson:view==='first'}));
   },
 });
+function reportStrike(result) {
+  if (result?.kind !== 'guard') return;
+  hitUntil = performance.now() + 150;
+  message(result.killed ? 'Guard down from weapon strike.' : 'Weapon strike hit.');
+}
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== canvas) { firing = false; held.clear(); setPlayerPeek(state,map,false); if (state.status === 'active' && view === 'first' && !mapOpen && !menuVisible) pause(); }
 });
@@ -706,6 +712,9 @@ function frame(now) {
     const input = { ...localInput, x: shaped.x, z: shaped.z, pace: shaped.pace };
     const before = [...state.player], topSpeed = topMoveSpeed(state, rules, gait);   // before the step, which may change who holds you
     stepMission(state, map, rules, STEP, input);
+    if (state.rifleStrike?.pending && scene && state.elapsed>=state.rifleStrike.contact) {
+      reportStrike(finishRifleStrike(state,map,rules,scene.aim(state)));
+    }
     const feel = observeMotion(feelState, state, map, before, gait, topSpeed, STEP, { localX: localInput.x, bobScale: playerSettings.viewBob });
     feelView = feel.view;
     if (state.status === 'active') for (const step of feel.events) { state.events.push(step); }
@@ -781,7 +790,8 @@ function frame(now) {
     floor: map.levels?.reduce((nearest, floor) => Math.abs(floor.elevation - state.playerY) < Math.abs(nearest.elevation - state.playerY) ? floor : nearest).name,
   }, dt);
   // Aiming down the sights uses the gun's own sights, so the crosshair steps aside.
-  $('#crosshair').hidden = view !== 'first' || mapOpen || menuVisible || scoped || (aimed && exposed && !!weapons[equipped] && equipped !== 'minigun') || state.status !== 'active';
+  const striking = state.rifleStrike && state.elapsed < state.meleeUntil;
+  $('#crosshair').hidden = view !== 'first' || mapOpen || menuVisible || scoped || (aimed && !striking && exposed && !!weapons[equipped] && equipped !== 'minigun') || state.status !== 'active';
   $('#hit-marker').hidden = now > hitUntil;
   $('#cut-power').disabled=!mapOpen||state.powerOn===false;
   $('#cut-power').textContent=state.powerOn===false?'Building power cut':'Cut building power';

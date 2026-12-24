@@ -14,6 +14,7 @@
 import { weaponSpec, weaponKey, baseWeapon } from './kit.js';
 import { cyclePose, reloadPose } from './weapon-actions.js';
 import { modelFor } from './weapon-models.js';
+import { applyRifleStrike } from './rifle-melee.js';
 
 export const handling = {
   rifle: {
@@ -325,7 +326,7 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
   position[1] += kick * Math.sin(h.rise);
   position[2] += h.back + kick * (1 - Math.cos(h.rise));
   rotation[0] += h.rise; rotation[2] += h.roll;
-  // Melee strike swings the weapon across.
+  // Other firearms keep the short lateral swing.
   position[0] += strike * 0.12; rotation[2] -= strike * 0.55;
 
   const parts = { magazine: { offset: [0, 0, 0], visible: true }, support: [0, 0, 0], release: 0, bolt: [0, 0, 0], pump: [0, 0, 0], shell: null };
@@ -348,6 +349,7 @@ export function weaponPose(h, state, rules, id, { time = h.time, bob = 0, cover 
     const u = cycleProgress(state, id);
     if (u !== null) cyclePose(pose, model, spec.cycle, u);
   }
+  if (kind==='rifle' && state.rifleStrike) applyRifleStrike(pose,state.rifleStrike,now,model);
   // Switching: the item drops below the view and tips down.
   const drop = drawDrop(state, rules);
   const sweep = 4 * drop * (1 - drop);

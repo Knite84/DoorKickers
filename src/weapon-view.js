@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { modelFor, suppressorFor } from './weapon-models.js';
 import { rod, lathe, tint, mats, BORE } from './weapon-parts.js';
 import { buildParts, createWeaponMaterial } from './weapon-mesh.js';
-import { heldMesh, poseGrip } from './hand-rig.js';
+import { heldMesh, poseGrip, poseSleeve } from './hand-rig.js';
 import { handlingFor } from './weapon-handling.js';
 
 // First-person items are drawn in front of everything else, so a barrel never
@@ -105,7 +105,7 @@ export function createWeaponView({ decorate, parent }) {
     entry.contact = model.seat?.map((p, i) => p - model.carry[i]) ?? [0, 0, -0.3];
     for (const [name, parts] of Object.entries(weaponGroups(model))) {
       const movingWrist = name === 'still' && !!model.knob;
-      const mesh = entry.meshes[name] = heldMesh(parts, material, movingWrist);
+      const mesh = entry.meshes[name] = heldMesh(parts, material, movingWrist, key.split(':')[0]==='rifle');
       if (movingWrist) {
         entry.wrist = mesh.skeleton.bones[0];
         entry.rest = entry.wrist.position.clone();
@@ -131,7 +131,7 @@ export function createWeaponView({ decorate, parent }) {
     // built-in one; `spin`: how far a rotary barrel turns this frame.
     show(key, pose, { fitted = false, quiet = fitted, spin = 0, visible = true } = {}) {
       group.visible = visible;
-      group.position.set(...pose.position); group.rotation.set(...pose.rotation);
+      group.position.set(...pose.position); group.rotation.set(...pose.rotation,pose.order ?? 'XYZ');
       if (key !== shownKey && built.has(shownKey)) built.get(shownKey).group.visible = false;
       shownKey = key;
       const shown = key && build(key); if (!shown) return;
@@ -148,6 +148,8 @@ export function createWeaponView({ decorate, parent }) {
       if (meshes.slide) meshes.slide.position.z = pose.parts.slide;
       poseGrip(meshes.support, pose.parts.release);
       poseGrip(meshes.still, pose.parts.firingRelease ?? 0, pose.parts.trigger, pose.parts.hook);
+      poseSleeve(meshes.still,group,1,pose.armBlend);
+      poseSleeve(meshes.support,group,-1,pose.armBlend);
       if (meshes.support) place(meshes.support, support, pose.parts.supportTurn, shown.contact);
       if (meshes.bolt) {
         place(meshes.bolt, bolt, [0, 0, pose.parts.boltRoll ?? 0], [0, BORE, 0]);

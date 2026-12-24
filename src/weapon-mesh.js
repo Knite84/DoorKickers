@@ -161,7 +161,7 @@ const shapeOf = (part, rough) => {
 
 // Joins parts into one geometry in the weapon's frame. `rough` leaves out bevels and small
 // facets, for guns seen in other people's hands. `paint: false` leaves out colour and finish.
-export function buildParts(parts, { rough = false, paint = true, skin = false, fixedBone = 0 } = {}) {
+export function buildParts(parts, { rough = false, paint = true, skin = false, fixedBone = 0, arm } = {}) {
   const positions = [], normals = [], colors = [], finish = [], tailoring = [];
   const indices = [], weights = [];
   let emptyCount;
@@ -189,6 +189,16 @@ export function buildParts(parts, { rough = false, paint = true, skin = false, f
     if (skin) {
       if (shape.indices) {
         indices.push(...shape.indices); weights.push(...shape.weights);
+      } else if (arm && ['strap','cuff','sleeve'].includes(part.panel)) {
+        // Keep the cuff rigid. Only the cloth beyond it stretches toward the
+        // elbow, along the axis of the sleeve in its original pose.
+        const start = positions.length-shape.positions.length;
+        for (let i=start;i<positions.length;i+=3) {
+          const along = v.fromArray(positions,i).sub(arm.start).dot(arm.axis);
+          const t = part.panel==='sleeve' ? THREE.MathUtils.clamp(along/arm.length,0,1) : 0;
+          indices.push(arm.index,arm.index+1,0,0);
+          weights.push(1-t,t,0,0);
+        }
       } else {
         // A moving wrist can share a draw with a fixed receiver.
         const bone = part.firearm ? fixedBone : 0;

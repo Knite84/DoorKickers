@@ -47,7 +47,8 @@ Player health is the large bordered panel at the bottom left, with a thick bar a
 - Right and left mouse buttons are handled independently: keep right held while clicking left to fire a pistol or another single-shot weapon. Releasing right does not cancel held left-button rifle fire.
 - B: detonate placed charges while the mission is running.
 - Return to the green ring to extract.
-- Mouse button 4: strike at close range with the equipped firearm. Space: jump. P: pause/resume. Changing browser focus automatically pauses.
+- **Mouse 4** strikes with the equipped firearm. In first person a rifle swings stock-first at close range or in empty space. The player jabs with the muzzle when the nearest surface under the crosshair is more than 1.12 m away and within the 1.6 m reach. Keep the target under the crosshair until contact. Both moves take 0.65 seconds and use no ammunition.
+- Space jumps. P pauses or resumes. Changing browser focus automatically pauses.
 - Scroll over the overhead scene: zoom.
 - Intel pulse: open the map with **M**, then spend $250 from its controls to reveal every guard for ten mission seconds across all floors. Its timer pauses while the map is open; an active pulse cannot be purchased again until it expires.
 - Sandbox rules: change the simulation live. Entry point, guard count, budget, and door durability require **New deployment**.

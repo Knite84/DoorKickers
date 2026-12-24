@@ -230,7 +230,10 @@ export function equip(state, id) {
   if (weapons[inventory.equipped]) inventory.magazines[inventory.equipped] = state.ammo;
   if (weapons[inventory.equipped]) inventory.lastWeapon = inventory.equipped;
   // A switch starts the lower-and-raise; weapon-handling.js decides when the new item is ready.
-  if (id !== inventory.equipped) { state.drawFrom = inventory.equipped; state.drawStart = state.elapsed ?? 0; }
+  if (id !== inventory.equipped) {
+    state.drawFrom = inventory.equipped; state.drawStart = state.elapsed ?? 0;
+    state.rifleStrike = null;
+  }
   inventory.equipped = id; state.reloadUntil = 0;
   state.ammo = inventory.magazines[id] ?? 0;
   if (items[id]?.group === 'equipment') inventory.lastEquipment = id;

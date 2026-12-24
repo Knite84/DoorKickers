@@ -3,15 +3,23 @@ import { buildParts } from './weapon-mesh.js';
 
 const names = ['index', 'middle', 'ring', 'little', 'thumb'];
 const rigs = new WeakMap();
+const arms = new WeakMap();
 
 // The closed grip is the bind pose. Each joint starts with identity rotation
 // in item space. Factor the parent's rotation out of the target direction so
 // that rotating a parent carries its children without bending them twice.
-export function heldMesh(parts, material, independent = false) {
+export function heldMesh(parts, material, independent = false, steerSleeve = false) {
   const palm = parts.find(p => p.panel === 'palm');
   if (!palm) return new Mesh(buildParts(parts), material);
   const fixedBone = independent ? 1 + palm.digits.length * 3 : 0;
-  const mesh = new SkinnedMesh(buildParts(parts, { skin: true, fixedBone }), material);
+  const sleeve = steerSleeve && parts.find(p=>p.panel==='sleeve');
+  let arm;
+  if (sleeve) {
+    const start = new Vector3(...sleeve.path[0].p);
+    const axis = new Vector3(...sleeve.path.at(-1).p).sub(start);
+    arm = { start, length:axis.length(), axis:axis.normalize(), index:1+palm.digits.length*3+Number(independent) };
+  }
+  const mesh = new SkinnedMesh(buildParts(parts, { skin: true, fixedBone, arm }), material);
   const wrist = new Bone();
   wrist.name = 'wrist';
   wrist.position.set(...palm.path.at(-1).p);
@@ -55,12 +63,37 @@ export function heldMesh(parts, material, independent = false) {
     mesh.add(fixed);
     bones.push(fixed);
   }
+  if (arm) {
+    const cuff = new Bone(), elbow = new Bone();
+    cuff.name = 'cuff'; elbow.name = 'elbow';
+    wrist.add(cuff); cuff.add(elbow);
+    bones.push(cuff,elbow);
+    arms.set(mesh,{...arm,wrist,cuff,elbow,reach:arm.start.distanceTo(wrist.position)+arm.length});
+  }
   mesh.bind(new Skeleton(bones));
   // The support hand may extend beyond the curled pose's bounding sphere.
   mesh.frustumCulled = false;
   rigs.set(mesh, channels);
   return mesh;
 }
+
+// The rifle rotates around the hands, but the sleeves still lead toward the
+// player's shoulders. Work in gun space so neither grip leaves its contact.
+const direction = new Vector3(), inverse = new Quaternion();
+export function poseSleeve(mesh, gun, side, blend = 0) {
+  const arm = arms.get(mesh);
+  if (!arm) return;
+  const {wrist,cuff,elbow,axis,reach} = arm;
+  cuff.quaternion.identity();
+  elbow.position.set(0,0,0);
+  if (!blend) return;
+  direction.set(side*.26,-.44,-.24).sub(gun.position)
+    .applyQuaternion(inverse.copy(gun.quaternion).invert()).sub(wrist.position);
+  const travel = direction.length()-reach;
+  cuff.quaternion.setFromUnitVectors(axis,direction.normalize()).slerp(identity,1-blend);
+  elbow.position.copy(axis).multiplyScalar(travel*blend);
+}
+const identity = new Quaternion();
 
 // Let the thumb lead a release, the little finger trail, and the end joints
 // relax last. An indexed firing finger has its own independent action.

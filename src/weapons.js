@@ -17,6 +17,7 @@ export const MAGAZINE = 30;
 // through at the masonry cost in materials.js. Floors and stairs still stop it; other rounds still stop at masonry.
 export const masonryBreak = 3.5;
 export function reload(state) {
+  if (state.rifleStrike && state.elapsed < state.meleeUntil) return false;
   const weapon = equippedWeapon(state);
   if (!weapon || state.status !== 'active' || state.reloadUntil > state.elapsed || state.ammo === weapon.magazine) return false;
   state.reloadUntil = state.elapsed + weapon.reload;

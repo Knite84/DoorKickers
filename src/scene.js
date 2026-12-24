@@ -22,6 +22,7 @@ import { exposureRange, graphicsPresets } from './graphics.js';
 import { boundaryCrowns, createFoliage } from './foliage-mesh.js';
 import { createSceneSky } from './scene-sky.js';
 import { rainField } from './rain.js';
+import { strikeDuration } from './rifle-melee.js';
 import { createPaneledDoor } from './door-visual.js';
 import { trimFor, trimKinds } from './trim.js';
 import { modelFor } from './weapon-models.js';
@@ -635,7 +636,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     // The exact gun shown: 'pistol:mk23' for the chosen pistol model.
     const shownKey = weaponKey(state.inventory, shownId);
     const steadyHands = state.status === 'active' && weaponReady(state, rules) && !(state.reloadUntil > state.elapsed) && shownId === equipped;
-    const aimedNow = !!controls.aimed && firstView && !!spec && steadyHands;
+    const rifleAttack = state.rifleStrike && state.elapsed<state.meleeUntil;
+    const aimedNow = !!controls.aimed && firstView && !!spec && steadyHands && !rifleAttack;
     const recovery = stepHandling(hand, dt, shownKey, { aimed: aimedNow, look: firstView ? { yaw: yaw - lastYaw, pitch: pitch - lastPitch } : { yaw: 0, pitch: 0 } });
     if (firstView) { yaw += recovery.yaw; pitch = THREE.MathUtils.clamp(pitch + recovery.pitch, -1.35, 1.35); }
     lastYaw = yaw; lastPitch = pitch;
@@ -643,7 +645,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     scopedNow = aimedNow && !!weaponSpec(shownKey)?.scope && scopeUp(hand);
     const fov = fieldOfView(hand, spec ? shownKey : null, { scoped: scopedNow, zoom: controls.scopeZoom ?? 4 });
     if (Math.abs(firstPerson.fov - fov) > 1e-4) { firstPerson.fov = fov; firstPerson.updateProjectionMatrix(); }
-    const strike = state.status === 'active' ? Math.sin(Math.PI * Math.max(0, Math.min(1, ((state.meleeUntil ?? 0) - state.elapsed) / .65))) : 0;
+    const strike = shownId===state.meleeWeapon && shownId!=='rifle' && state.status==='active'
+      ? Math.sin(Math.PI * Math.max(0, Math.min(1, ((state.meleeUntil ?? 0) - state.elapsed) / strikeDuration))) : 0;
     const bob = controls.feel ? controls.feel.weapon : Math.sin(state.elapsed * (controls.running ? 14 : 9)) * (controls.moving ? 0.008 : 0);
     const inCover = !!(state.playerCover && !state.playerCover.peeking);
     const pose = weaponPose(hand, state, rules, shownKey, { bob, cover: inCover, strike });

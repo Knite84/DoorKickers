@@ -13,6 +13,7 @@ import { crossing } from './furniture-makeup.js';
 import { keptDamage } from './materials.js';
 import { gatherSolids, stepBit } from './loose-bits.js';
 import { boxFaces } from './impacts.js';
+import { rifleStrike, strikeDuration, strikeReach } from './rifle-melee.js';
 
 // How thrown things fly and bounce, and what a blast does to furniture and bodies.
 export const thrown = {
@@ -159,14 +160,39 @@ export function detonateCharges(state, map, rules) {
   return charges.length;
 }
 // A close-range blunt strike with the equipped firearm. It does not consume ammo.
-export function weaponStrike(state, map, rules, origin, rawDirection) {
+export function weaponStrike(state, map, rules, origin, rawDirection, { firstPerson = false } = {}) {
   if (state.status !== 'active' || !weapons[state.inventory.equipped] || state.reloadUntil > state.elapsed || state.elapsed < (state.meleeUntil ?? 0) || (state.playerCover && !state.playerCover.peeking)) return null;
   const length = Math.hypot(...rawDirection);
   if (length < 0.001) return null;
   const direction = rawDirection.map(value => value / length);
-  state.meleeUntil = state.elapsed + 0.65;
+  state.meleeUntil = state.elapsed + strikeDuration;
+  state.meleeWeapon = state.inventory.equipped;
   state.nextShot = Math.max(state.nextShot, state.meleeUntil);
-  const hit = nearbyHit(state, map, origin, direction, 1.6, true);
+  const hit = nearbyHit(state, map, origin, direction, strikeReach, true);
+  state.rifleStrike = null;
+  if (firstPerson && state.inventory.equipped === 'rifle') {
+    const distance = hit && Math.hypot(...hit.position.map((v,i)=>v-origin[i]));
+    state.rifleStrike = rifleStrike(state.elapsed,distance);
+    return { kind:'windup' };
+  }
+  return applyStrike(state,map,rules,hit,direction);
+}
+
+// Re-test on contact. The player may have turned or a guard may have moved
+// behind cover during the wind-up. Never cache an object as the victim.
+export function finishRifleStrike(state,map,rules,{origin,direction}) {
+  const action = state.rifleStrike;
+  if (!action?.pending || state.status !== 'active' || state.elapsed<action.contact) return null;
+  action.pending = false;
+  if (state.inventory.equipped!=='rifle' || state.reloadUntil>state.elapsed ||
+      (state.playerCover && !state.playerCover.peeking) || state.elapsed>=state.meleeUntil) return null;
+  const length = Math.hypot(...direction);
+  if (length<.001) return null;
+  const ray = direction.map(v=>v/length);
+  return applyStrike(state,map,rules,nearbyHit(state,map,origin,ray,strikeReach,true),ray);
+}
+
+function applyStrike(state,map,rules,hit,direction) {
   if (hit) {
     if (hit.kind === 'guard') damageGuard(state, hit.object, 25);
     if (hit.kind === 'glass') shatterWindow(state, map, hit.object);
