@@ -11,7 +11,13 @@ import { perfServerPlugin } from '../scripts/perf-server-plugin.mjs';
 test('benchmark transform checks source anchors and leaves production source untouched', () => {
   const original = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const transformed = instrumentMain(original);
+  assert.ok(instrumentMain(original.replace(/\r?\n/g, '\r\n'), { gpu: false }).includes('const gpuEnabled = false'));
+  const nonGpu = instrumentMain(original, { gpu: false });
+  assert.ok(nonGpu.includes('performanceFrameId: collecting ? ++performanceFrameId : undefined'));
   assert.ok(transformed.includes('window.perfCapture'));
+  assert.ok(transformed.includes('__perf.nextGpuId()'));
+  assert.ok(transformed.includes('scene?.setPerformanceEnabled?.(true)'));
+  assert.ok(transformed.includes('start = now; firstFrame = false'));
   assert.ok(!original.includes('window.perfCapture'));
   assert.equal((transformed.match(/worthDrawing\(now\)/g) ?? []).length, (original.match(/worthDrawing\(now\)/g) ?? []).length);
   const dir = mkdtempSync(join(tmpdir(), 'perf-transform-test-'));
@@ -24,7 +30,7 @@ test('benchmark transform checks source anchors and leaves production source unt
 });
 
 test('Vite can transform the benchmark-instrumented main module', async () => {
-  const server = await createServer({ configFile: false, logLevel: 'silent', server: { middlewareMode: true }, plugins: [perfServerPlugin()] });
+  const server = await createServer({ configFile: false, logLevel: 'silent', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null }, plugins: [perfServerPlugin()] });
   try {
     const result = await server.transformRequest('/src/main.js');
     assert.ok(result?.code.includes('window.perfCapture'));

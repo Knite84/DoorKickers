@@ -41,11 +41,15 @@ import { createRoofMesh } from './roof-mesh.js';
 import { createSiteMesh } from './site-mesh.js';
 import { createRouteVisual } from './route-visual.js';
 import { fitSunShadow, tuneSunShadow } from './scene-shadows.js';
+import { createGpuTimer, renderWithInfo } from './performance-stats.js';
 
 // Asset boundary: replace these factories with GLB-backed factories later.
 // The simulation only knows positions and collision boxes, never meshes.
 export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias });
+  let gpuTimer = null, performanceEnabled = false;
+  const restoreGpuTimer = () => gpuTimer?.restore();
+  canvas.addEventListener('webglcontextrestored', restoreGpuTimer);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -572,7 +576,12 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     color:0xc1d9dc, vertexColors:true, transparent:true, depthWrite:false,
   }));
   scene.add(rain);
-  let post;
+  let post, finalDt = 0, finalPost = false;
+  const frameInfo = { calls: 0, triangles: 0 };
+  const renderFinal = () => {
+    if (finalPost) post.draw(finalDt, preset);
+    else renderer.render(scene, currentCamera);
+  };
   const usePost = () => preset.occlusion || preset.bloom || preset.smaa;
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
@@ -839,11 +848,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       renderer.setRenderTarget(null);
       return ready;
     }
-    if (filmic && usePost()) {
-      post.draw(dt, preset);
-    } else {
-      renderer.render(scene, currentCamera);
-    }
+    finalDt = dt; finalPost = Boolean(filmic && usePost());
+    const timing = performanceEnabled && controls.performanceFrameId !== undefined && gpuTimer?.begin(controls.performanceFrameId);
+    try { renderWithInfo(renderer.info, renderFinal, frameInfo); }
+    finally { if (timing) gpuTimer.end(); }
   }
   return {
     draw, shotEffect, eventEffect, setGraphics,
@@ -873,13 +881,23 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     setTrim: on => trimBatches.forEach(({ mesh }) => { mesh.visible = !!on; }),
     setRoof: on => { roofShown = !!on; },
     capturingLight: lighting.capturing,
+    setPerformanceEnabled: enabled => {
+      performanceEnabled = Boolean(enabled);
+      if (performanceEnabled && !gpuTimer) gpuTimer = createGpuTimer(renderer.getContext());
+      if (!performanceEnabled) gpuTimer?.reset();
+    },
+    resetPerformance: () => gpuTimer?.reset(),
+    pollGpu: () => gpuTimer?.poll() ?? [],
+    gpuDisjoint: () => gpuTimer?.disjoint() ?? true,
     renderStats: () => ({
-      calls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
+      calls: frameInfo.calls,
+      triangles: frameInfo.triangles,
+      shadows: { enabled: renderer.shadowMap.enabled, sunCasts: sun.castShadow },
       width: canvas.width,
       height: canvas.height,
     }),
     dispose: () => {
+      gpuTimer?.dispose(); canvas.removeEventListener('webglcontextrestored', restoreGpuTimer);
       post?.dispose(); sky.dispose(); lighting.dispose(); surfaceShading?.dispose(); impactEffects.dispose();
       resizeObserver.disconnect(); canvas.removeEventListener('pointermove', pointerMove); canvas.removeEventListener('wheel', zoomWheel);
       const geometries = new Set(), sceneMaterials = new Set(Object.values(materials)), textures = new Set();

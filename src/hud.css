@@ -68,7 +68,7 @@
 #crosshair[data-style='none'] { display: none; }
 
 /* Drawing speed, when the setting asks for it. */
-.stats { position: absolute; z-index: 3; top: 6px; right: 8px; padding: 2px 8px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, Consolas, monospace; pointer-events: none; } .stats:not(:has(> :not([hidden]))) { display: none; }
+.stats { position: absolute; z-index: 3; top: 6px; right: 8px; max-width: min(560px, 45vw); padding: 2px 8px; background: #000a; color: #fff; font: 12px/1.5 ui-monospace, Consolas, monospace; pointer-events: none; overflow-wrap: anywhere; } .stats:not(:has(> :not([hidden]))) { display: none; }
 
 /* The tactical map's panel. */
 #map-banner { position: absolute; z-index: 5; top: 18px; right: 18px; width: 290px; max-width: calc(100% - 36px); max-height: calc(100% - 36px); overflow-y: auto; padding: 16px 18px; background: #1d1814f2; border-radius: 2px; color: var(--cream); font: 13px/1.5 'Segoe UI', system-ui, sans-serif; scrollbar-width: thin; }

@@ -44,14 +44,7 @@ export function createScenePost(renderer, scene, camera) {
       occlusion.enabled = Boolean(preset.occlusion);
       bloom.enabled = Boolean(preset.bloom);
       antialias.enabled = Boolean(preset.smaa);
-      const autoReset = renderer.info.autoReset;
-      renderer.info.reset();
-      renderer.info.autoReset = false;
-      try {
-        composer.render(dt);
-      } finally {
-        renderer.info.autoReset = autoReset;
-      }
+      composer.render(dt);
     },
     dispose() {
       for (const pass of passes) pass.dispose();

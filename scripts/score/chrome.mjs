@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { closeChrome } from './close-chrome.mjs';
 
 const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(path => path && existsSync(path));
@@ -41,6 +42,6 @@ export async function openChrome(profile, { headless = true } = {}) {
       return result.value;
     },
     async until(expression, what) { for (let tries = 0; !await this.run(expression); tries++) { if (tries > 300) throw new Error(`Timed out waiting for ${what}. ${errors.join(' ')}`); await sleep(100); } },
-    close: async () => { await send('Browser.close').catch(() => {}); await sleep(500); chrome.kill(); },
+    close: () => closeChrome({ send, socket, chrome }),
   };
 }

@@ -24,6 +24,12 @@ npm run build
 
 The production build is in `dist/`. No backend, accounts, paid services, API keys, or AI connection are needed. The game makes no external network requests once served.
 
+### Graphics and performance
+
+Open **Settings → Graphics** to choose Low, Medium or High; Medium is the default. The presets render the 3D view at 65%, 85% and 100% of the device pixel ratio respectively, with the device ratio capped at 2. They also select shadow and post-processing quality. Exposure and the selected preset are saved locally. A notice appears when a preset requests a different WebGL context anti-aliasing setting; reload the page to apply that context change.
+
+Turn on **Show performance** to see recent drawn FPS, frame-time percentiles and hitches, CPU simulation and render-submission time, GPU time when supported, draw calls, submitted triangles and actual buffer size. CPU and GPU timings overlap; do not add them together. The readout clears while gameplay is paused or not visible. Automatic resolution and a Performance preset are not yet available.
+
 ## Play
 
 **Floorplan map:** choose **Start a mission → Martelli House → Custom mission**, to play the layout traced from the images in `references/`. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. The photos guide the front approach and lakeside orientation; dimensions and furnishings are approximate. See [reference notes](references/README.md).

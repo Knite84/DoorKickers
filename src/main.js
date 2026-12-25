@@ -25,6 +25,7 @@ import { bindCombatMouse, clickWaits } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
 import { cutPower } from './lighting.js';
 import { exposureRange, graphicsPresets, loadGraphics, saveGraphics } from './graphics.js';
+import { createPerformanceStats } from './performance-stats.js';
 import { formatClock } from './hud-model.js';
 import { createHud, hudMarkup } from './hud.js';
 import { loadSettings, saveSettings, loadBindings, saveBindings, actionLookup, keyLabel } from './settings.js';
@@ -133,10 +134,13 @@ captureStatus.setAttribute('role', 'status');
 captureStatus.textContent = 'Capturing light…';
 captureStatus.hidden = true;
 renderStats.before(captureStatus);
-let statsSince = null, statsFrames = 0;
+const performanceStats = createPerformanceStats();
+let statsActive = false, statsUpdatedAt = 0, performanceFrameId = 0;
 const resetStats = () => {
-  statsSince = null;
-  statsFrames = 0;
+  performanceStats.reset();
+  statsActive = false;
+  statsUpdatedAt = 0;
+  scene?.resetPerformance();
   renderStats.textContent = '';
 };
 $('#graphics-preset').value = graphics.preset;
@@ -153,11 +157,12 @@ $('#graphics-preset').addEventListener('change', event => {
 $('#graphics-stats').addEventListener('change', event => {
   graphics.showStats = event.target.checked;
   renderStats.hidden = !graphics.showStats;
+  scene?.setPerformanceEnabled(graphics.showStats);
   resetStats();
   saveGraphics(graphics);
 });
 let scene, webglFailed = false;
-try { scene = createScene($('#world'), map, scenePreset()); }
+try { scene = createScene($('#world'), map, scenePreset()); scene.setPerformanceEnabled(graphics.showStats); }
 catch (error) {
   webglFailed = true;
   console.error(error);
@@ -463,6 +468,7 @@ async function deploy({ again = false } = {}) {
     const nextMap = played.map, setup = { ...rules, ...Object.fromEntries(setupRules.map(key => [key, played.rules[key]])), captiveSeed: played.rules.captiveSeed };
     if (map !== nextMap) {
       releaseMouse(); scene.dispose(); map = nextMap; scene = createScene(canvas, map, scenePreset()); scene.setView(view);
+      scene.setPerformanceEnabled(graphics.showStats);
       scene.setLook({ sensitivity: playerSettings.sensitivity, invertY: playerSettings.invertY });
       updateMapLabels();
     }
@@ -693,7 +699,12 @@ function worthDrawing(now) {
   lastDrawn = now; return true;
 }
 function frame(now) {
+  const collecting = Boolean(graphics.showStats && scene && state.status === 'active' && view === 'first' && !mapOpen && !menuVisible && !preparing && !scene.capturingLight() && !screens.current() && !document.hidden && document.hasFocus());
+  if (!collecting && statsActive) resetStats();
+  if (collecting) statsActive = true;
+  const jsStart = collecting ? performance.now() : 0;
   const frameTime = now - previous;
+  if (collecting) performanceStats.callback(frameTime);
   const dt = Math.min(frameTime / 1000, 0.05); previous = now;
   const down = (action, ...extra) => held.has(bindings[action]) || extra.some(code => held.has(code));
   const localInput = {
@@ -708,7 +719,10 @@ function frame(now) {
   // Acceleration and deceleration: shape the held direction into a direction plus a fraction of full speed.
   const frozen = state.status !== 'active' || !!state.playerCover;
   // The mission moves in steps of one length (src/steady.js); a frame runs however many are due.
+  const simulationStart = collecting ? performance.now() : 0;
+  let simulationSteps = 0;
   for (let due = clock.steps(dt); due > 0; due--) {
+    if (collecting) simulationSteps++;
     stepBefore = remember(state); feelBefore = feelView;
     const shaped = shapeInput(feelState, { x: movement[0], z: movement[1] }, STEP, { smoothing: playerSettings.moveSmoothing, frozen });
     const input = { ...localInput, x: shaped.x, z: shaped.z, pace: shaped.pace };
@@ -724,6 +738,7 @@ function frame(now) {
     if (waitingClick && (state.status !== 'active' || waitingClick !== state.inventory.equipped)) waitingClick = null;
     if (waitingClick && state.elapsed >= state.nextShot) { waitingClick = null; shoot(now); }
   }
+  const simulationMs = collecting ? performance.now() - simulationStart : 0;
   const part = clock.part, bob = feelBefore && feelView ? Object.fromEntries(Object.keys(feelView).map(key => [key, feelBefore[key] + (feelView[key] - feelBefore[key]) * part])) : feelView;
   // Sound (src/audio.js, src/sound-plan.js): the player's ears follow the camera, the room sets the echo.
   const ears = playerEye(state), earsFacing = scene?.aim(state).direction ?? [0, 0, -1];
@@ -753,21 +768,13 @@ function frame(now) {
   // Keep the zoom inside the scope in hand (a DMR's LPVO stops at 4x).
   const scopeRange = equippedWeapon(state)?.scope;
   if (scopeRange) scopeZoom = Math.max(scopeRange[0], Math.min(scopeRange[1], scopeZoom));
-  if (worthDrawing(now)) drawBetween(stepBefore, state, part, () => scene?.draw(state, rules, dt, { moving: feelState.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? bob : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun }));
+  const submissionStart = collecting ? performance.now() : 0;
+  if (worthDrawing(now)) drawBetween(stepBefore, state, part, () => scene?.draw(state, rules, dt, { moving: feelState.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? bob : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun, performanceFrameId: collecting ? ++performanceFrameId : undefined }));
+  const submitted = collecting && lastDrawn === now;
+  const submissionMs = submitted ? performance.now() - submissionStart : 0;
   // The scope overlay waits until the scope has come up to the eye (src/weapon-handling.js).
   const scoped = exposed && !menuVisible && !!scene?.scoped();
   captureStatus.hidden = !scene?.capturingLight();
-  if (scene && graphics.showStats) {
-    if (statsSince === null) statsSince = now;
-    else statsFrames++;
-    const elapsed = now - statsSince;
-    if (elapsed >= 500) {
-      const { calls, triangles, width, height } = scene.renderStats();
-      renderStats.textContent = `${(elapsed / statsFrames).toFixed(1)} ms/frame · ${calls} draws · ${triangles.toLocaleString()} tris · ${width}×${height}`;
-      statsSince = now;
-      statsFrames = 0;
-    }
-  }
   if (scene) $('#map-floor').value = String(scene.getFloor());
   if (mapOpen) {
     $('#map-kills').textContent = `${state.kills} of ${state.guards.length}${state.surrenders ? `, ${state.surrenders} surrendered` : ''}`;
@@ -816,6 +823,19 @@ function frame(now) {
   }
   const nearDoor = map.doors.some(d => distance(state.player, d.position) < 1.8);
   $('#world').setAttribute('data-interaction', nearDoor ? 'door' : '');
+  if (submitted) {
+    const jsMs = performance.now() - jsStart;
+    const current = scene.renderStats();
+    performanceStats.drawn(now, { id: performanceFrameId, simMs: simulationMs, submitMs: submissionMs, otherMs: Math.max(0, jsMs - simulationMs - submissionMs), jsMs, steps: simulationSteps });
+    for (const result of scene.pollGpu()) performanceStats.gpu(result.id, result.ms);
+    if (scene.gpuDisjoint()) performanceStats.clearGpu();
+    if (now - statsUpdatedAt >= 500) {
+      const stats = performanceStats.snapshot(2000), ms = value => value === null ? '—' : value.toFixed(1);
+      const ratio = current.width / Math.max(1, canvas.getBoundingClientRect().width);
+      renderStats.textContent = `${stats.fps === null ? '—' : stats.fps.toFixed(1)} FPS · frame p50 ${ms(stats.p50)} / p95 ${ms(stats.p95)} ms · hitches >50 ${stats.over50} / >100 ${stats.over100} · clamp lost ${ms(stats.lostMs)} ms · CPU sim ${ms(stats.simMs)} / submit ${ms(stats.submitMs)} / other ${ms(stats.otherMs)} / JS ${ms(stats.jsMs)} ms · GPU ${ms(stats.gpuMs)} ms (overlaps CPU) · ${current.calls} draws / ${current.triangles.toLocaleString()} submitted tris · ${current.width}×${current.height} (${ratio.toFixed(2)}×) · target off · sun shadow ${graphicsPresets[graphics.preset].shadowSize}`;
+      statsUpdatedAt = now;
+    }
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

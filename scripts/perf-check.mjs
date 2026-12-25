@@ -13,33 +13,45 @@ import { createPerfOutput, writePerfFile } from './perf-output.mjs';
 import { perfServerPlugin } from './perf-server-plugin.mjs';
 import { summarizeDraws, medianRuns } from './perf-summary.mjs';
 import { validateCapture, validateSweep, warmupDamageChanged, isSoftwareOrUnknownRenderer } from './perf-validation.mjs';
+import { baselineDependencyAliases, baselineRevision, createBaselineSource } from './perf-baseline-source.mjs';
 
 const options = parsePerfOptions(process.argv.slice(2));
+const experiment = process.env.DOOR_KICKERS_PERF_EXPERIMENT ?? 'off';
+if (!['off', 'scale70', 'shadows-off'].includes(experiment)) throw new Error('Invalid performance experiment');
+const source = process.env.DOOR_KICKERS_PERF_SOURCE ?? 'current';
+const gpu = process.env.DOOR_KICKERS_PERF_GPU ?? 'on';
+if (!['current', 'baseline'].includes(source) || !['on', 'off'].includes(gpu)) throw new Error('Invalid source or GPU timing choice');
+if (source === 'baseline' && gpu !== 'off') throw new Error('The saved baseline requires GPU timing off for matched instrumentation.');
 // A short, explicitly marked diagnostic can exercise the workflow before the
 // fixtures are approved. It is always invalid as a benchmark result.
 const diagnostic = process.env.DOOR_KICKERS_PERF_DIAGNOSTIC === '1';
 if (diagnostic && (options.runs !== 1 || options.seconds > 10 || options.scenario === 'all')) throw new Error('Diagnostic mode requires one scenario, one run and at most 10 seconds.');
 const root = join(import.meta.dirname, '..');
 if (!diagnostic) {
-  const measurementFiles = ['package.json', 'scripts/score/chrome.mjs', 'scripts/perf-check.mjs', 'scripts/perf-driver.mjs', 'scripts/perf-fixtures.mjs', 'scripts/perf-options.mjs', 'scripts/perf-output.mjs', 'scripts/perf-schedule.mjs', 'scripts/perf-server-plugin.mjs', 'scripts/perf-summary.mjs', 'scripts/perf-transform.mjs', 'scripts/perf-validation.mjs'];
+  const measurementFiles = ['package.json', 'scripts/score/chrome.mjs', 'scripts/score/close-chrome.mjs', 'scripts/perf-ab-check.mjs', 'scripts/perf-baseline-source.mjs', 'scripts/perf-check.mjs', 'scripts/perf-classify.mjs', 'scripts/perf-comparison.mjs', 'scripts/perf-driver.mjs', 'scripts/perf-experiment.mjs', 'scripts/perf-fixtures.mjs', 'scripts/perf-options.mjs', 'scripts/perf-output.mjs', 'scripts/perf-schedule.mjs', 'scripts/perf-server-plugin.mjs', 'scripts/perf-summary.mjs', 'scripts/perf-transform.mjs', 'scripts/perf-validation.mjs'];
   try {
     execFileSync('git', ['ls-files', '--error-unmatch', '--', ...measurementFiles], { cwd: root, stdio: 'ignore' });
     const changed = execFileSync('git', ['status', '--porcelain', '--', ...measurementFiles], { cwd: root, encoding: 'utf8' }).trim();
     if (changed) throw new Error('Measurement files have uncommitted changes.');
-  } catch { throw new Error('Commit the fixture and measurement harness before collecting baseline runs.'); }
+    if (execFileSync('git', ['status', '--porcelain', '--', 'src'], { cwd: root, encoding: 'utf8' }).trim()) throw new Error('Application files have uncommitted changes.');
+  } catch { throw new Error('Commit the measurement harness and application changes before collecting matched runs.'); }
 }
 const out = createPerfOutput(join(root, 'perf-results'), options.label);
 const profile = mkdtempSync(join(tmpdir(), 'game-perf-check-'));
 const scenarios = options.scenario === 'all' ? Object.keys(fixtures) : [options.scenario];
 const revision = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch { return 'unknown'; } })();
 const dirty = (() => { try { return Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim()); } catch { return null; } })();
-const metadata = { harness: 'perf-check-v0', fixtureVersion, revision, dirty, diagnostic, options, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model ?? 'unknown',
+const metadata = { harness: 'perf-check-v0', fixtureVersion, revision, applicationRevision: source === 'baseline' ? baselineRevision : revision, source, gpu, dirty, diagnostic, experiment, options, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model ?? 'unknown',
   memoryBytes: totalmem(), freeMemoryBytes: freemem(), driver: 'unknown', power: 'unknown', displayRefresh: 'unknown', started: new Date().toISOString() };
 const summary = [];
 const placements = new Map();
-let server, chrome;
+let server, chrome, baselineSource;
 try {
-  server = await createServer({ root, logLevel: 'error', plugins: [perfServerPlugin()], server: { host: '127.0.0.1', port: 5193, strictPort: true } });
+  if (source === 'baseline') baselineSource = createBaselineSource(root);
+  const sourceRoot = baselineSource?.source ?? root;
+  server = await createServer({ root: sourceRoot, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] },
+    resolve: { alias: baselineDependencyAliases(root) }, plugins: [perfServerPlugin({ experiment, gpu: gpu === 'on', baseline: source === 'baseline', sharedScriptRoot: root })],
+    server: { host: '127.0.0.1', port: 5193, strictPort: true, watch: null, fs: { allow: [sourceRoot, root] } } });
   await server.listen();
   chrome = await openChrome(profile, { headless: false });
   await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
@@ -83,7 +95,10 @@ try {
       if (!record.initial || record.initial.guards.length !== 8 || record.initial.rules.missionSeed !== 12345) record.reasons.push('Missing initial deployment snapshot');
       if (actual.inventory.equipped !== 'rifle' || actual.inventory.weapons?.rifle?.model !== 'm4urgi') record.reasons.push('Unexpected loadout');
       const preset = { Low: { scale: 0.65, antialias: false }, Medium: { scale: 0.85, antialias: true }, High: { scale: 1, antialias: true } }[options.preset];
-      if (actual.graphics.preset !== options.preset || actual.context?.antialias !== preset.antialias || view.bufferWidth !== Math.floor(view.canvasWidth * preset.scale) || view.bufferHeight !== Math.floor(view.canvasHeight * preset.scale)) record.reasons.push('Applied graphics settings or buffer differ from the requested preset');
+      const effectiveScale = preset.scale * (experiment === 'scale70' ? 0.7 : 1);
+      if (actual.graphics.preset !== options.preset || actual.context?.antialias !== preset.antialias || view.bufferWidth !== Math.floor(view.canvasWidth * effectiveScale) || view.bufferHeight !== Math.floor(view.canvasHeight * effectiveScale)) record.reasons.push('Applied graphics settings or buffer differ from the requested preset');
+      const shadowOn = experiment !== 'shadows-off';
+      if (actual.shadows?.enabled !== shadowOn || actual.shadows?.sunCasts !== shadowOn) record.reasons.push('Sun shadow mode did not match the experiment');
       if (!record.initial?.damage || warmupDamageChanged(record.initial.damage, record.beforeWarmup.damage)) record.reasons.push('Damage occurred before warmup or the initial damage snapshot is missing');
       if (warmupDamageChanged(record.beforeWarmup.damage, actual.damage)) record.reasons.push('Damage occurred during warmup');
       if (actual.blocked || Math.abs(actual.support - actual.y) > 0.15 || Math.hypot(actual.player[0] - fixture.player[0], actual.player[1] - fixture.player[1], actual.y - fixture.y) > 0.05) record.reasons.push('Fixture is blocked, unsupported or moved');
@@ -108,13 +123,13 @@ try {
       const draws = record.frames.filter(frame => frame.drawn);
       record.statistics = summarizeDraws(draws.map(frame => frame.elapsed));
       record.cpu = { simMs: medianRuns(draws.map(frame => frame.sim)), submitMs: medianRuns(draws.map(frame => frame.submit)),
-        jsMs: medianRuns(draws.map(frame => frame.js)), lostMs: record.frames.reduce((sum, frame) => sum + frame.lostMs, 0) };
+        otherMs: medianRuns(draws.map(frame => frame.other)), jsMs: medianRuns(draws.map(frame => frame.js)), lostMs: record.frames.reduce((sum, frame) => sum + frame.lostMs, 0) };
       record.render = { width: view.bufferWidth, height: view.bufferHeight, calls: medianRuns(draws.map(frame => frame.render.calls)), triangles: medianRuns(draws.map(frame => frame.render.triangles)) };
       record.valid = record.reasons.length === 0;
       // Short diagnostic runs and isolated runs cannot satisfy the full acceptance gate.
       record.pass = record.valid && options.seconds >= 60 && options.runs >= 3 && record.statistics.thresholdPass;
-      record.gpuMs = null;
-      record.notes = ['GPU timing unavailable', 'Renderer counters are provisional and differ between direct and composer paths', 'First-playable time includes automated menu navigation'];
+      record.gpuMs = medianRuns(draws.map(frame => frame.gpuMs).filter(Number.isFinite));
+      record.notes = [...(record.gpuMs === null ? ['GPU timing unavailable'] : []), 'First-playable time includes automated menu navigation'];
     } catch (error) {
       record.reasons.push(error.stack ?? String(error));
       try {
@@ -127,7 +142,7 @@ try {
       writePerfFile(out, `${id}.json`, JSON.stringify(record, null, 2) + '\n');
       summary.push({ id, valid: record.valid, pass: record.pass ?? false, buffer: record.render ? `${record.render.width}x${record.render.height}` : '', fps: record.statistics?.fps ?? null,
         p50: record.statistics?.p50 ?? null, p95: record.statistics?.p95 ?? null, p99: record.statistics?.p99 ?? null, over100: record.statistics?.over100 ?? null,
-        simMs: record.cpu?.simMs ?? null, submitMs: record.cpu?.submitMs ?? null, jsMs: record.cpu?.jsMs ?? null, gpuMs: null,
+        simMs: record.cpu?.simMs ?? null, submitMs: record.cpu?.submitMs ?? null, otherMs: record.cpu?.otherMs ?? null, jsMs: record.cpu?.jsMs ?? null, gpuMs: record.gpuMs ?? null,
         calls: record.render?.calls ?? null, triangles: record.render?.triangles ?? null, lostMs: record.cpu?.lostMs ?? null, reasons: record.reasons.join('; ') });
       console.log(`${record.valid ? 'CAPTURED' : 'INVALID'} ${id}${record.reasons.length ? ': ' + record.reasons.join('; ') : ''}`);
     }
@@ -135,7 +150,7 @@ try {
 } finally {
   try {
     const csvValue = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
-    const columns = ['id', 'valid', 'pass', 'buffer', 'fps', 'p50', 'p95', 'p99', 'over100', 'simMs', 'submitMs', 'jsMs', 'gpuMs', 'calls', 'triangles', 'lostMs', 'reasons'];
+    const columns = ['id', 'valid', 'pass', 'buffer', 'fps', 'p50', 'p95', 'p99', 'over100', 'simMs', 'submitMs', 'otherMs', 'jsMs', 'gpuMs', 'calls', 'triangles', 'lostMs', 'reasons'];
     writePerfFile(out, 'summary.csv', columns.join(',') + '\n' + summary.map(row => columns.map(column => csvValue(row[column])).join(',')).join('\n') + '\n');
     const medians = Object.fromEntries(scenarios.map(scenario => {
       const allRuns = summary.filter(row => row.id.startsWith(`${scenario}-`)), runs = allRuns.filter(row => row.valid), p95 = medianRuns(runs.map(run => run.p95));
@@ -146,7 +161,9 @@ try {
     writePerfFile(out, 'metadata.json', JSON.stringify({ ...metadata, medians }, null, 2) + '\n');
   } finally {
     try { await chrome?.close(); } finally {
-      try { await server?.close(); } finally { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+      try { await server?.close(); } finally {
+        try { baselineSource?.dispose(); } finally { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+      }
     }
   }
 }

@@ -5,6 +5,7 @@ Updated 2026-12-24. This is an incomplete Phase 0 checkpoint, not a performance 
 ## Revision and environment
 
 - Inspected revision: `d32d67881dc4afe1f93f5934e6301416c91ccc2c`. The supplied plan was already untracked and has not been changed.
+- Measurement-only checkpoint: `d4e4861b424aef27b51f75f54bb612bc1a2a19ac`. The owner committed the fixture and harness without pushing.
 - Node: v24.21.0. The existing installation was used.
 - Scout GPU metadata: ANGLE reported NVIDIA GeForce RTX 4070 SUPER via Direct3D 11. This is a discrete GPU, not integrated-graphics acceptance. CPU, driver, RAM, power, refresh rate and OS version remain unknown; Windows CIM queries were denied to the agent.
 - Fixture version: `v1`, based on the scout and action diagnostics below. Diagnostic screenshots exist locally; no baseline or candidate frame timings, matched before/after images, or hardware acceptance results exist yet.
@@ -17,11 +18,12 @@ Updated 2026-12-24. This is an incomplete Phase 0 checkpoint, not a performance 
 | `npm run build` | Pass; Vite reported the existing large-chunk warning. |
 | `npm run play-check` | Failed before opening the game: `Chrome did not start` in `scripts/score/chrome.mjs` while waiting for `DevToolsActivePort`. No gameplay conclusion can be drawn. |
 | `npm run play-check` in the owner's normal PowerShell | Owner reported a pass for all five buildings and all three designed missions. This is separate from the restricted agent environment. |
+| `npm run play-check` after the Chrome helper change, in the owner's normal PowerShell | Owner reported a pass for all five buildings and all three designed missions. |
 | `node --test test/perf-options.test.js` | Pass: 3 tests. |
 | `node --test test/perf-options.test.js test/perf-output.test.js` | Pass: 4 tests, including refusal to replace a run or file. |
 | `npm test` after adding Phase 0 helpers | Pass: 665 tests. |
 | `npm test` after adding scenario and instrumentation prototypes | Pass: 672 tests. Later capture-validation tests were run separately. |
-| Latest `npm test` | Pass: 681 tests. |
+| Latest full `npm test` | Pass: 696 tests, including Phase 1, cleanup and diagnostic-transform tests. |
 | `npm run build` after adding the scout | Pass; existing large-chunk warning. |
 | `node --check scripts/perf-scout.mjs` | Pass; syntax check only, not browser execution. |
 
@@ -53,10 +55,88 @@ An offline candidate probe used `fireWeapon` against New Haven wall 123 with the
 
 ## Decisions and next steps
 
-1. Run `npm run play-check` in the owner's normal PowerShell after the Chrome helper change. Chrome cannot start in the restricted agent environment; it exits with decimal status `2147483651` before producing a debugging port.
-2. Commit the fixture and measurement-only harness so the baseline revision is reproducible. Keep the supplied, previously untracked plan and any unrelated work separate unless the owner chooses to include them. No push or deployment.
-3. Run `npm run perf-check -- --preset Medium --target off --label before-medium`, then the same command for Low using `--label before-low`. Each command runs five scenarios three times with 60-second measurements and ten-second warmups. Leave the temporary Chrome window focused. Preserve invalid runs and repeat any comparison with a p95 spread above 10%; report persistent instability as inconclusive.
-4. Review all raw outputs, action validation, initial placements, viewport and hardware metadata. The three-run and full-duration workflows have not yet been exercised; fix defects and repeat as required. Hardware acceptance on integrated graphics remains pending.
-5. Proceed through Phases 1-4 in order after the applicable evidence is available; Phase 5 is conditional on the specified geometry measurements. Follow the plan's measurement, visual and regression gates throughout.
+1. Run `npm run perf-check -- --preset Medium --target off --label before-medium`, then the same command for Low using `--label before-low`. Each command runs five scenarios three times with 60-second measurements and ten-second warmups. Leave the temporary Chrome window focused. Preserve invalid runs and repeat any comparison with a p95 spread above 10%; report persistent instability as inconclusive.
+2. Review all raw outputs, action validation, initial placements, viewport and hardware metadata. The three-run and full-duration workflows have not yet been exercised; fix defects and repeat as required. Hardware acceptance on integrated graphics remains pending.
+3. Proceed through Phases 1-4 in order after the applicable evidence is available; Phase 5 is conditional on the specified geometry measurements. Follow the plan's measurement, visual and regression gates throughout.
 
-All performance targets, visual comparisons, gameplay checks, adaptive-resolution checks, resource-leak checks and integrated-graphics acceptance remain outstanding. No optimization or gameplay change has been made, and no phase has been completed.
+Visual comparisons, gameplay checks, adaptive-resolution checks, resource-leak checks and integrated-graphics acceptance remain outstanding. No performance optimization has been accepted, and no phase has been completed.
+
+## Medium baseline: `before-medium`
+
+Captured on the owner’s Windows PC at revision `d4e4861b424aef27b51f75f54bb612bc1a2a19ac`, fixture v1. GPU reported NVIDIA GeForce RTX 4070 SUPER via ANGLE/Direct3D 11; CPU Intel(R) Core(TM) i9-14900F; RAM 31.8 GiB. Driver, display refresh and power state were not recorded. CSS viewport 1920 x 1080, DPR 1, Medium fixed, target off, drawing buffer 1632 x 918. GPU timing unavailable; renderer counters are provisional. The measurements appear refresh-limited near 160 FPS; they do not establish integrated-graphics performance.
+
+| Run | Valid | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms | Draws / triangles | Lost clamp time ms |
+|---|---|---:|---|---:|---|---|---:|
+| exterior-01 | yes | 159.81 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.10 / 3.40 | 691 / 759805 | 0.00 |
+| exterior-02 | yes | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.10 / 3.30 | 691 / 759721 | 0.00 |
+| exterior-03 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.30 | 691 / 759793 | 0.00 |
+| interior-01 | yes | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 3.00 | 582 / 688909 | 0.00 |
+| interior-02 | no | 85.52 | 6.30 / 6.40 / 250.10 | 114 | 0.00 / 2.70 / 2.90 | 571 / 685569 | 6.30 |
+| interior-03 | yes | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 3.00 | 581 / 688745 | 0.00 |
+| breach-01 | yes | 159.50 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 | 565 / 702733 | 31.20 |
+| breach-02 | yes | 159.43 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 3.00 | 565 / 702733 | 24.90 |
+| breach-03 | yes | 159.53 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.80 | 565 / 702625 | 31.20 |
+| rain-01 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.30 | 692 / 759803 | 0.00 |
+| rain-02 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 | 692 / 759803 | 0.00 |
+| rain-03 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.10 / 3.30 | 692 / 759793 | 0.00 |
+| control-01 | yes | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 | 291 / 188917 | 0.00 |
+| control-02 | yes | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.50 / 1.60 | 291 / 188917 | 0.00 |
+| control-03 | yes | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.30 / 1.50 | 291 / 188917 | 0.00 |
+
+Interior-02 is invalid: the page lost focus or visibility, the mission paused and callbacks skipped draws. Retain its raw file; do not use it in comparisons. Two interior runs remain valid, so a third valid run is required. All other scenarios have three valid captures. Per-scenario median FPS / p95 ms among currently valid runs: exterior 159.84 / 6.40 (3 runs); interior 159.94 / 6.40 (2 runs); breach 159.50 / 6.40 (3 runs); rain 159.84 / 6.40 (3 runs); control 159.96 / 6.40 (3 runs). This table is evidence on this desktop only, not a lower-spec acceptance result.
+
+All raw JSON, CSV and metadata files were written before the harness stalled at shutdown; exact shutdown cause remains unverified. Complete Low and the replacement interior run with the same measurement-only revision.
+
+## Low baseline: `before-low`
+
+Same desktop and measurement revision as Medium, 1920 x 1080 CSS pixels, DPR 1; Low fixed, target off, 1248 x 702 drawing buffer. GPU timing unavailable. Renderer counters are provisional. All 15 runs were recorded as valid.
+
+| Run | Valid | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms | Draws / triangles | Lost clamp time ms |
+|---|---|---:|---|---:|---|---|---:|
+| exterior-01 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 | 674 / 759704 | 0.00 |
+| exterior-02 | yes | 159.83 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.20 / 3.40 | 674 / 759784 | 0.00 |
+| exterior-03 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.20 | 674 / 759786 | 0.00 |
+| interior-01 | yes | 159.88 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.80 / 3.10 | 563 / 688052 | 0.00 |
+| interior-02 | yes | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 2.90 | 563 / 688056 | 0.00 |
+| interior-03 | yes | 159.94 | 6.30 / 6.30 / 6.40 | 0 | 0.00 / 2.70 / 3.00 | 563 / 688056 | 0.00 |
+| breach-01 | yes | 159.46 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 | 548 / 702620 | 31.30 |
+| breach-02 | yes | 159.44 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.80 | 548 / 702716 | 31.30 |
+| breach-03 | yes | 159.48 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.80 | 548 / 702608 | 31.20 |
+| rain-01 | yes | 159.83 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 | 675 / 759788 | 0.00 |
+| rain-02 | yes | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.30 | 675 / 759788 | 0.00 |
+| rain-03 | yes | 159.88 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 | 675 / 759788 | 0.00 |
+| control-01 | yes | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 | 274 / 188900 | 0.00 |
+| control-02 | yes | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 | 274 / 188900 | 0.00 |
+| control-03 | yes | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 | 274 / 188900 | 0.00 |
+
+## Medium interior replacement
+
+`before-medium-interior-retry/interior-01` is valid with 159.94 FPS, p50 / p95 / p99 6.30 / 6.40 / 6.40 ms, 0 intervals over 100 ms, and 0.00 / 3.40 / 3.80 ms median simulation / submission / JS. Its individual pass flag is false because the command requested one run. Together with `before-medium/interior-01` and `interior-03`, it supplies three valid runs; the invalid `interior-02` remains in the raw data.
+
+Both presets were approximately 160 FPS with a 6.4 ms p95 on this desktop. The result appears refresh-limited, and without GPU timings it does not establish which preset is faster or predict integrated-GPU performance. The display refresh was not captured. The benchmark stalled during shutdown after both full runs, but each run’s JSON and summary were already written. A bounded shutdown change is being checked separately.
+
+The displayed CPU segment values are per-drawn-frame medians. At roughly 160 drawn frames per second with a 60 Hz fixed simulation step, more than half of frames can contain no simulation step, so a 0.00 ms median simulation value does not mean the simulation is free. CPU submission and GPU execution overlap and must not be added together.
+
+## Current checkpoint
+
+The fixture v1 Medium and Low baselines are recorded above. The shutdown change in `scripts/score/close-chrome.mjs` bounds the wait for a Chrome debugging response, then closes the socket and process. Unit tests cover a missing response and a rejected request; a live `npm run play-check` is needed to verify shutdown in the owner's environment. This change affects cleanup after capture, not the render loop; any future comparison must record the revision and use identical measurement instrumentation.
+
+Phase 1 has started: `src/performance-stats.js` supplies the draw-interval accumulator, shared render-counter wrapper and optional nonblocking WebGL timer-query adapter. The main loop and HUD use them while Show performance is on; the direct and composer paths share counter bookkeeping. Focused synthetic tests and the build pass. This integration has not yet been exercised in a browser, and Phase 1 is not complete. Run `npm run play-check` and `npm run stats-check` in the owner's environment, then complete lifecycle and transition verification and perform the plan's overhead, classification and regression checks before Phase 2. Hardware acceptance on integrated graphics, visual inspection and the remaining phases are outstanding.
+
+The performance readout records consecutive drawn-frame intervals and shows CPU and optional GPU timings separately; an unsupported or disjoint timer displays an unavailable value. The owner ran `play-check` successfully for all five buildings and three missions, and `stats-check` successfully exercised Low, Medium, pause and resume in Chrome. Its GPU readouts were 3.3 ms and 3.4 ms in those short checks, not baseline or regression results. One Low readout showed 28.8 FPS alongside a 6.3 ms p95; the original diagnostic did not retain intervals, so the cause cannot be established. A synthetic test confirms that an isolated long interval can produce such a difference, and the readout now shows hitch counts; the updated diagnostic reports its longest captured interval.
+
+The owner ran the revised readout check. Its Low diagnostic recorded one 3,088.5 ms interval among 96 intervals, explaining how its 22 FPS average coexisted with a 6.4 ms p95; the cause of that long interval has not been established. The Medium diagnostic recorded no interval over 100 ms. These short diagnostics are not benchmarks.
+
+The owner also ran `play-check` and `stats-check` after the bounded Chrome shutdown change; both completed and PowerShell accepted the next command. This supports that the original shutdown hang was addressed, although a complete 15-run benchmark has not yet been repeated with the change.
+
+The benchmark exporter has been extended to associate asynchronous GPU query results with submitted frames. Live diagnostic `gpu-export-probe-01` returned 821 GPU samples, but it was correctly marked invalid because its first animation-frame timestamp preceded the capture request by 4.9 ms and did not match the sweep check. The clock was then aligned to the first frame and repeated as described below. The original Medium and Low baseline runs at `d4e4861` did not collect GPU samples and used different instrumentation; they must not be treated as matched GPU A/B results. A matched measurement-only comparison and the Phase 1 overhead gate remain outstanding.
+
+The owner ran the subsequent `experiment-probe-off`, `experiment-probe-scale70`, and `experiment-probe-shadows-off` diagnostics. Each began at elapsed time zero, captured GPU samples and had only the expected short-diagnostic invalidity. Normal and shadow-off buffers were 1632 x 918; the 70% linear-scale buffer was 1142 x 642, or approximately 48.9% of the pixels. Both shadow flags remained on for the scale test and were off for the shadow test. These were five-second functional checks, not matched performance runs; the agent's test suite was running during the normal-path probe, so their timings must not be compared.
+
+To support the required alternating comparison, `perf-ab-check` now prepares a temporary source snapshot of the saved `d4e4861` baseline without changing the working tree. Both baseline and candidate use the same current capture instrumentation with GPU queries off, for the stats-off CPU-overhead and fixed-preset checks. The comparison verifies run order and matching fixture, settings, initial placements and available hardware metadata before reporting median values. Source extraction and Vite transforms have passed local tests; the baseline and candidate paths have not yet been exercised in Chrome. Power state and display refresh cannot be verified automatically and must be kept consistent by the operator. No matched A/B performance result exists yet.
+
+Next, validate both source paths in visible Chrome with `DOOR_KICKERS_PERF_DIAGNOSTIC=1`, `DOOR_KICKERS_PERF_GPU=off` and `DOOR_KICKERS_PERF_SOURCE` set in turn to `baseline` and `current`: run `npm run perf-check -- --preset Medium --target off --scenario exterior --runs 1 --seconds 5 --label source-probe-baseline` for the first and the same command with label `source-probe-current` for the second. Both should be invalid solely because they are short diagnostics. Remove the environment variables afterward. Then run the integrated tests and browser checks, commit the candidate measurement revision, and run the alternating comparisons with unique labels, for example `npm run perf-ab-check -- --preset Medium --target off --scenario exterior --label phase1-medium-exterior`. Repeat the required comparisons and classification experiments before making an acceptance decision. Phase 1 remains incomplete; Phases 2–4, the conditional Phase 5 decision, visual and gameplay checks, and integrated-GPU acceptance are outstanding.
+
+Both source diagnostics subsequently completed in the owner's Chrome with only the expected short-diagnostic invalidity. Their fixture, viewport, graphics settings, mission rules and initial guard placements match; each used a 1632 x 918 buffer. These runs establish that the two source paths load, not that their performance matches. The current source was uncommitted, so both metadata records show the same HEAD; the actual candidate comparison requires a separate committed revision. The current local test suite reported 700 passing tests and `npm run build` succeeded, with Vite's large-chunk warning. Updated browser smoke checks and the matched comparisons remain to be run.
+
+The owner then ran the updated browser smoke checks: `play-check` passed all five buildings and three missions, and `stats-check` passed both render paths and pause/resume/hidden handling. The short Low check included one 1912.9 ms interval (1900.4 ms clamp time lost); the Medium check recorded no interval over 100 ms. The cause of the Low interval is unknown. These checks are not benchmark comparisons. The matched measurements and lifecycle, visual and gameplay validation remain outstanding.
