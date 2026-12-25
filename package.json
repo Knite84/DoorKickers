@@ -11,6 +11,8 @@
     "score": "node scripts/score.mjs",
     "views": "node scripts/views.mjs",
     "play-check": "node scripts/play-check.mjs",
+    "perf-scout": "node scripts/perf-scout.mjs",
+    "perf-check": "node scripts/perf-check.mjs",
     "map-check": "node scripts/map-check.mjs",
     "licenses": "node scripts/licenses.mjs"
   },

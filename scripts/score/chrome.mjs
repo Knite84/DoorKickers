@@ -10,8 +10,8 @@ if (!chromePath) { console.error('Chrome was not found. Set CHROME_PATH to its p
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export async function openChrome(profile) {
-  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1600,900',
+export async function openChrome(profile, { headless = true } = {}) {
+  const chrome = spawn(chromePath, [...(headless ? ['--headless=new'] : []), '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1600,900',
     '--enable-gpu', '--mute-audio', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--force-device-scale-factor=1', 'about:blank'], { stdio: 'ignore' });
   // Chrome writes the port it chose into its profile folder.
   const portFile = join(profile, 'DevToolsActivePort');
