@@ -34,12 +34,16 @@ export function rainField(map) {
     positions.set([x,y,z,x,y+speeds[i]*.016,z],i*6);
   }
   // Recycle both ends together so no line ever spans the whole sky.
+  let active = count;
+  // Each column is independently distributed over the entire map. Paused
+  // columns retain both endpoints and resume from a valid sheltered height.
+  function setDensity(mode) { active = mode === 'half' ? Math.ceil(count / 2) : count; }
   function advance(dt) {
-    for (let i=0; i<count; i++) {
+    for (let i=0; i<active; i++) {
       const j = i*6+1, next = positions[j]-dt*speeds[i];
       positions[j] = next < floors[i] ? 16 : next;
       positions[j+3] = positions[j]+speeds[i]*.016;
     }
   }
-  return { positions, advance };
+  return { positions, advance, setDensity, get count() { return active; } };
 }

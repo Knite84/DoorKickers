@@ -16,7 +16,7 @@ test('scale experiment changes only the temporary scene preset', () => {
 test('local benchmark server applies scale and shadow experiments separately', async () => {
   for (const [experiment, path, expected] of [
     ['scale70', '/src/main.js', 'resolution: graphicsPresets[graphics.preset].resolution * 0.7'],
-    ['shadows-off', '/src/scene.js', 'renderer.shadowMap.enabled = false'],
+    ['shadows-off', '/src/scene.js', 'const shadows = false'],
   ]) {
     const server = await createServer({ configFile: false, logLevel: 'silent', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null }, plugins: [perfServerPlugin({ experiment })] });
     try { assert.ok((await server.transformRequest(path)).code.includes(expected)); }
@@ -27,7 +27,7 @@ test('local benchmark server applies scale and shadow experiments separately', a
 test('shadow experiment disables the sun map in a diagnostic transform only', () => {
   const source = readFileSync(new URL('../src/scene.js', import.meta.url), 'utf8');
   const transformed = applyPerfExperiment(source, 'scene', 'shadows-off');
-  assert.ok(transformed.includes('renderer.shadowMap.enabled = false;'));
-  assert.ok(transformed.includes('sun.castShadow = false;'));
-  assert.ok(source.includes('renderer.shadowMap.enabled = true;'));
+  assert.ok(transformed.includes('const shadows = false;'));
+  assert.ok(transformed.includes('sun.castShadow = shadows;'));
+  assert.ok(source.includes('const shadows = preset.shadowSize > 0;') && transformed.includes('renderer.shadowMap.enabled = shadows;'));
 });

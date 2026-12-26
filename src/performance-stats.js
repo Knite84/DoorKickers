@@ -22,9 +22,16 @@ export function renderWithInfo(info, draw, output) {
 }
 
 export function createPerformanceStats({ now = () => performance.now(), keepFull = false } = {}) {
-  let frames = [], previousDraw = null, lostMs = 0, hasGpu = false;
+  let frames = [], previousDraw = null, losses = [], hasGpu = false;
   return {
-    callback(rawDeltaMs) { if (Number.isFinite(rawDeltaMs)) lostMs += Math.max(0, rawDeltaMs - 50); },
+    callback(rawDeltaMs) {
+      // Skipped draws can still lose simulation time. Keep these events independent of draws.
+      if (Number.isFinite(rawDeltaMs) && rawDeltaMs > 50) {
+        const timestamp = now();
+        if (!keepFull) losses = losses.filter(loss => loss.timestamp >= timestamp - 2500);
+        losses.push({ timestamp, ms: rawDeltaMs - 50 });
+      }
+    },
     drawn(timestamp, values = {}) {
       if (!Number.isFinite(timestamp) || previousDraw !== null && timestamp <= previousDraw) throw new RangeError('Draw timestamps must increase');
       const interval = previousDraw === null ? null : timestamp - previousDraw;
@@ -37,13 +44,14 @@ export function createPerformanceStats({ now = () => performance.now(), keepFull
       }
     },
     gpu(id, ms) {
-      if (!Number.isFinite(ms) || ms < 0) return;
+      if (!Number.isFinite(ms) || ms <= 0) return;
       for (let i = frames.length - 1; i >= 0; i--) if (frames[i].id === id) { frames[i].gpuMs = ms; hasGpu = true; break; }
     },
     clearGpu() { if (hasGpu) { for (const frame of frames) delete frame.gpuMs; hasGpu = false; } },
     snapshot(windowMs = Infinity) {
       const cutoff = now() - windowMs;
       const selected = frames.filter(frame => frame.timestamp >= cutoff);
+      const lostMs = losses.reduce((total, loss) => loss.timestamp >= cutoff ? total + loss.ms : total, 0);
       const intervals = selected.map(frame => frame.interval).filter(value => value !== null);
       const sum = intervals.reduce((total, value) => total + value, 0);
       const median = key => nearestRank(selected.map(frame => frame[key]).filter(Number.isFinite), 0.5);
@@ -52,25 +60,27 @@ export function createPerformanceStats({ now = () => performance.now(), keepFull
         over50: intervals.filter(value => value > 50).length, over100: intervals.filter(value => value > 100).length, lostMs };
     },
     records: () => frames.map(frame => ({ ...frame })),
-    reset() { frames = []; previousDraw = null; lostMs = 0; hasGpu = false; },
+    reset() { frames = []; previousDraw = null; losses = []; hasGpu = false; },
   };
 }
 
 // Queries are polled only on subsequent frames; never wait for the GPU.
 export function createGpuTimer(gl) {
   const getExtension = () => { try { return gl.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { return null; } };
-  let extension = getExtension(), active = null, pending = [], disjoint = false;
+  let extension = getExtension(), active = null, pending = [], justEnded = null, disjoint = false;
   const valid = () => { try { return !gl.isContextLost(); } catch { return false; } };
   function remove(query) { if (valid()) { try { gl.deleteQuery(query); } catch { /* The context may have just been lost. */ } } }
+  function forget() { active = null; pending = []; justEnded = null; }
   function clear() {
     if (active && valid()) { try { gl.endQuery(extension.TIME_ELAPSED_EXT); } catch { /* Context or another query changed. */ } }
     if (active) remove(active.query);
     for (const item of pending) remove(item.query);
-    active = null; pending = [];
+    forget();
   }
   return {
     available: () => !!extension && valid(),
     begin(id) {
+      justEnded = null;
       if (!extension || !valid() || active || pending.length >= 4) return false;
       let query;
       try {
@@ -84,25 +94,28 @@ export function createGpuTimer(gl) {
     end() {
       if (!active) return;
       const item = active; active = null;
-      try { gl.endQuery(extension.TIME_ELAPSED_EXT); pending.push(item); }
+      try { gl.endQuery(extension.TIME_ELAPSED_EXT); pending.push(item); justEnded = item; }
       catch { remove(item.query); }
     },
     poll() {
-      if (!extension || !valid()) { disjoint = true; return []; }
+      if (!extension || !valid()) { disjoint = true; forget(); return []; }
       try {
         disjoint = Boolean(gl.getParameter(extension.GPU_DISJOINT_EXT));
         if (disjoint) { clear(); return []; }
         const completed = [], remaining = [];
         for (const item of pending) {
-          if (gl.getQueryParameter(item.query, gl.QUERY_RESULT_AVAILABLE)) {
-            completed.push({ id: item.id, ms: gl.getQueryParameter(item.query, gl.QUERY_RESULT) / 1e6 }); remove(item.query);
+          if (item !== justEnded && gl.getQueryParameter(item.query, gl.QUERY_RESULT_AVAILABLE)) {
+            const ns = gl.getQueryParameter(item.query, gl.QUERY_RESULT);
+            if (Number.isFinite(ns) && ns > 0) completed.push({ id: item.id, ms: ns / 1e6 });
           } else remaining.push(item);
         }
-        pending = remaining; return completed;
+        for (const item of pending) if (!remaining.includes(item)) remove(item.query);
+        justEnded = null; pending = remaining; return completed;
       } catch { disjoint = true; clear(); return []; }
     },
     reset: clear,
-    restore() { clear(); extension = getExtension(); disjoint = false; },
+    // A restored context must never receive query handles from the lost context.
+    restore() { forget(); extension = getExtension(); disjoint = false; },
     dispose: clear,
     pending: () => pending.length,
     disjoint: () => disjoint,

@@ -21,6 +21,7 @@ import { createSurfaceShading } from './surface-materials.js';
 import { exposureRange, graphicsPresets } from './graphics.js';
 import { boundaryCrowns, createFoliage } from './foliage-mesh.js';
 import { createSceneSky } from './scene-sky.js';
+import { scaleBounds, bufferSize, createScaleController, requiresScaleReset } from './render-scale.js';
 import { rainField } from './rain.js';
 import { strikeDuration } from './rifle-melee.js';
 import { createPaneledDoor } from './door-visual.js';
@@ -42,6 +43,7 @@ import { createSiteMesh } from './site-mesh.js';
 import { createRouteVisual } from './route-visual.js';
 import { fitSunShadow, tuneSunShadow } from './scene-shadows.js';
 import { createGpuTimer, renderWithInfo } from './performance-stats.js';
+import { wallVisible, trimVisible } from './structure-visibility.js';
 
 // Asset boundary: replace these factories with GLB-backed factories later.
 // The simulation only knows positions and collision boxes, never meshes.
@@ -50,7 +52,6 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   let gpuTimer = null, performanceEnabled = false;
   const restoreGpuTimer = () => gpuTimer?.restore();
   canvas.addEventListener('webglcontextrestored', restoreGpuTimer);
-  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x142421);
@@ -91,7 +92,6 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const ambient=new THREE.HemisphereLight(0xd9ecdf,0x344438,2.5);scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffebc4, 3.2);
   sun.position.set(...lighting.sunDirection.map(v=>v*35));
-  sun.castShadow = true;
   scene.add(sun);
   const materials = {};
   const material = (color, roughness = 0.85) => materials[color] ??= lighting.decorate(new THREE.MeshStandardMaterial({ color, roughness }));
@@ -122,7 +122,6 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   // Thousands of damageable pieces share a handful of draw calls.
   const hiddenRails = railWalls(map); // drawn as railings instead (src/stair-dress.js)
   const wallBatches = [], wallDisplay = new Uint8Array(structure.length).fill(2);
-  fitSunShadow(sun, structure);
   let currentSunDirection = lighting.sunDirection;
   const unitBox = new THREE.BoxGeometry(1, 1, 1), instanceTransform = new THREE.Object3D();
   for (const kind of new Set(structure.map(piece => piece.material))) {
@@ -579,17 +578,44 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   let post, finalDt = 0, finalPost = false;
   const frameInfo = { calls: 0, triangles: 0 };
   const renderFinal = () => {
-    if (finalPost) post.draw(finalDt, preset);
+    if (finalPost) post.draw(finalDt);
     else renderer.render(scene, currentCamera);
   };
   const usePost = () => preset.occlusion || preset.bloom || preset.smaa;
-  function resize() {
-    const { width, height } = canvas.getBoundingClientRect();
-    if (!width || !height) return;
-    const pixelRatio = Math.min(window.devicePixelRatio, 2) * preset.resolution;
-    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
-    renderer.setSize(width, height, false);
+  const scale = createScaleController();
+  const currentDpr = () => Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
+  let bounds, cssWidth, cssHeight, displayDpr, appliedRatio, sizeVersion = 0;
+  let adjustment = null, pendingAdjustment = null;
+  function applyScale() {
+    if (!bounds || appliedRatio === scale.ratio) return;
+    const before = { width: canvas.width, height: canvas.height };
+    const next = bufferSize(cssWidth, cssHeight, scale.ratio);
+    appliedRatio = scale.ratio;
+    if (before.width === next.width && before.height === next.height) return;
+    // Three floors the products without a minimum. Use a one-pixel buffer for
+    // subpixel rectangles rather than allocating an invalid zero-size target.
+    if (cssWidth * appliedRatio < 1 || cssHeight * appliedRatio < 1) renderer.setDrawingBufferSize(next.width, next.height, 1);
+    else renderer.setDrawingBufferSize(cssWidth, cssHeight, appliedRatio);
     post?.resize(canvas.width, canvas.height);
+    pendingAdjustment = { reason: scale.reason, before, after: { width: canvas.width, height: canvas.height } };
+  }
+  function resetScale() {
+    if (!bounds) return;
+    scale.reset(bounds, preset.targetFps ?? 0);
+    applyScale();
+  }
+  function resize(force = false, previousPreset = preset) {
+    const { width, height } = canvas.getBoundingClientRect();
+    const dpr = currentDpr(), displayChanged = width !== cssWidth || height !== cssHeight || displayDpr !== dpr;
+    if (force !== true && !displayChanged) return;
+    const nextBounds = scaleBounds(width, height, dpr, preset);
+    if (!displayChanged && !requiresScaleReset(previousPreset, preset, bounds, nextBounds)) return;
+    cssWidth = width; cssHeight = height; displayDpr = dpr;
+    bounds = nextBounds;
+    sizeVersion++;
+    if (!bounds) { scale.suspend(); return; }
+    appliedRatio = null;
+    resetScale();
     const aspect = width / height;
     firstPerson.aspect = aspect; firstPerson.updateProjectionMatrix();
     const halfHeight = Math.max(14, (map.bounds.maxZ - map.bounds.minZ) / 2 + 1, (map.bounds.maxX - map.bounds.minX) / 2 / aspect + 1);
@@ -600,17 +626,40 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     mapCamera.top = halfHeight; mapCamera.bottom = -halfHeight; mapCamera.updateProjectionMatrix();
   }
   function setGraphics(nextPreset) {
-    preset = nextPreset;
-    if (sun.shadow.mapSize.x !== preset.shadowSize) {
-      sun.shadow.mapSize.setScalar(preset.shadowSize);
-      sun.shadow.map?.dispose();
-      sun.shadow.map = null;
-      sun.shadow.needsUpdate = true;
+    const previousPreset = preset;
+    if (post && ['bloom', 'smaa', 'occlusion'].some(key => !!preset[key] !== !!nextPreset[key])) {
+      post.dispose();
+      post = null;
     }
-    tuneSunShadow(sun.shadow);
+    preset = nextPreset;
+    const shadows = preset.shadowSize > 0;
+    const changed = sun.castShadow !== shadows;
+    renderer.shadowMap.enabled = shadows;
+    sun.castShadow = shadows;
+    if (changed || (shadows && sun.shadow.mapSize.x !== preset.shadowSize)) {
+      sun.shadow.dispose();
+      sun.shadow.map = sun.shadow.mapPass = null;
+      if (shadows) {
+        sun.shadow.mapSize.setScalar(preset.shadowSize);
+        fitSunShadow(sun, structure);
+        tuneSunShadow(sun.shadow);
+        sun.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true;
+      }
+      if (changed) {
+        const affected = new Set();
+        scene.traverse(({ material }) => {
+          if (Array.isArray(material)) material.forEach(m => affected.add(m));
+          else if (material) affected.add(material);
+        });
+        for (const material of affected) material.needsUpdate = true;
+      }
+    }
+    drops.setDensity(preset.rain);
+    rainGeo.setDrawRange(0, drops.count * 2);
+    impactEffects.setParticleDensity(preset.particles ?? 'full');
     // Screen-space occlusion on High covers part of what the baked contact shading does.
     lighting.setContactStrength(preset.occlusion ? 0.45 : 0.75);
-    resize();
+    resize(true, previousPreset);
   }
   setGraphics(preset);
   const resizeObserver = new ResizeObserver(resize); resizeObserver.observe(canvas);
@@ -689,10 +738,11 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       if (effect.velocity) { effect.velocity.y -= dt * 8; effect.mesh.position.addScaledVector(effect.velocity, dt); effect.mesh.position.y = Math.max(0.1, effect.mesh.position.y); effect.mesh.rotation.x += dt * 3; }
       if (effect.life <= 0) { scene.remove(effect.mesh); if (effect.disposable) { effect.mesh.geometry.dispose(); effect.mesh.material.dispose(); } effects.splice(i, 1); }
     }
+    // Structural display sync.
     for (const { mesh, indices } of wallBatches) {
       let changed = false;
       indices.forEach((index, instance) => {
-        const piece = state.wallPieces[index], visible = Number(piece.hp > 0 && !hiddenRails.has(piece.wall) && !piece.slope && !piece.tree && !piece.open && (!overview || !piece.ceiling&&(piece.stair || (piece.level ?? 0) === selectedLevel)));
+        const piece = state.wallPieces[index], visible = wallVisible(piece, hiddenRails, overview, selectedLevel);
         if (wallDisplay[index] === visible) return;
         wallDisplay[index] = visible; instanceTransform.position.set(...piece.center); instanceTransform.scale.set(...(visible ? piece.size : [0, 0, 0]));
         instanceTransform.updateMatrix(); mesh.setMatrixAt(instance, instanceTransform.matrix); changed = true;
@@ -702,7 +752,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     for (const { mesh, items } of trimBatches) {
       const shown = trimDisplay.get(mesh); let changed = false;
       items.forEach((item, instance) => {
-        const piece = state.wallPieces[item.piece], visible = Number(piece.hp > 0 && (!overview || !piece.ceiling && (piece.stair || (piece.level ?? 0) === selectedLevel)));
+        const piece = state.wallPieces[item.piece], visible = trimVisible(piece, overview, selectedLevel);
         if (shown[instance] === visible) return;
         shown[instance] = visible; instanceTransform.position.set(...item.center); instanceTransform.scale.set(...(visible ? item.size : [0, 0, 0]));
         // Sloped stair rails carry a rotation (src/stair-dress.js); everything else is axis-aligned.
@@ -821,8 +871,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     if (currentSunDirection !== profile.direction) {
       currentSunDirection = profile.direction;
       sun.position.set(...currentSunDirection.map(value => value * 35));
-      fitSunShadow(sun, structure);
-      tuneSunShadow(sun.shadow);
+      if (sun.castShadow) { fitSunShadow(sun, structure); tuneSunShadow(sun.shadow); }
     }
     const vision=mapOpen?'off':state.inventory.vision??'off';
     const filmic = currentCamera === firstPerson && vision === 'off';
@@ -838,9 +887,12 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     if (rain.visible) {
       rain.material.opacity = time==='day' ? .45 : .22;
       drops.advance(dt);
-      rainGeo.attributes.position.needsUpdate = true;
+      const attribute = rainGeo.attributes.position;
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, drops.count * 6);
+      attribute.needsUpdate = true;
     }
-    if (filmic && usePost()) post ??= createScenePost(renderer, scene, firstPerson);
+    if (filmic && usePost()) post ??= createScenePost(renderer, scene, firstPerson, preset);
     if (controls.prepareOnly) {
       // compileAsync starts every shader at once and lets the card work on them side by side.
       if (filmic && usePost()) renderer.setRenderTarget(post.target);
@@ -848,13 +900,21 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       renderer.setRenderTarget(null);
       return ready;
     }
+    adjustment = pendingAdjustment;
+    pendingAdjustment = null;
     finalDt = dt; finalPost = Boolean(filmic && usePost());
     const timing = performanceEnabled && controls.performanceFrameId !== undefined && gpuTimer?.begin(controls.performanceFrameId);
     try { renderWithInfo(renderer.info, renderFinal, frameInfo); }
     finally { if (timing) gpuTimer.end(); }
   }
   return {
-    draw, shotEffect, eventEffect, setGraphics,
+    draw, shotEffect, eventEffect, setGraphics, resetScale, applyScale,
+    sampleScale: now => { if (bounds) scale.sample(now); },
+    suspendScale: () => scale.suspend(),
+    checkDisplay: () => {
+      if (displayDpr !== currentDpr()) resize();
+      return sizeVersion;
+    },
     // Get everything the first picture needs ready without drawing it, so it does not freeze the page.
     prepare: (state, rules, controls = {}) => draw(state, rules, 0, { ...controls, prepareOnly: true }),
     // A shot left the gun (once per trigger pull, not per pellet). With climb on,
@@ -892,7 +952,11 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     renderStats: () => ({
       calls: frameInfo.calls,
       triangles: frameInfo.triangles,
-      shadows: { enabled: renderer.shadowMap.enabled, sunCasts: sun.castShadow },
+      shadows: { enabled: renderer.shadowMap.enabled, sunCasts: sun.castShadow, size: sun.castShadow ? sun.shadow.mapSize.x : 0 },
+      limited: scale.limited, adjustment, textures: renderer.info.memory.textures,
+      rainCount: drops.count, geometries: renderer.info.memory.geometries,
+      programs: renderer.info.programs.length, pendingQueries: gpuTimer?.pending() ?? 0,
+      post: post?.effects ?? null,
       width: canvas.width,
       height: canvas.height,
     }),

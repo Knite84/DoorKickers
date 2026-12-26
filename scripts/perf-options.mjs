@@ -1,6 +1,6 @@
 // Phase 0 options. New presets and targets must be enabled only when implemented.
 const defaults = Object.freeze({ preset: 'Medium', target: 'off', scenario: 'all', runs: 3, seconds: 60, label: 'baseline' });
-const choices = { preset: ['Low', 'Medium', 'High'], target: ['off'], scenario: ['all', 'exterior', 'interior', 'breach', 'rain', 'control'] };
+const choices = { preset: ['Performance', 'Low', 'Medium', 'High'], target: ['off', '30', '60'], scenario: ['all', 'exterior', 'interior', 'breach', 'rain', 'control'] };
 
 export function parsePerfOptions(args) {
   const result = { ...defaults };
@@ -24,4 +24,14 @@ export function parsePerfOptions(args) {
     }
   }
   return result;
+}
+
+// Validation checks can exercise all three scheduled breach events, but their
+// extra visibility work makes the capture ineligible for performance evidence.
+export function perfDiagnosticReason(options, { diagnostic = false, structure = 'off' } = {}) {
+  if (structure === 'validate' && !diagnostic) throw new Error('Use diagnostic mode for structural cache visibility validation.');
+  if (!diagnostic) return null;
+  const seconds = structure === 'validate' ? 60 : 10;
+  if (options.runs !== 1 || options.seconds > seconds || options.scenario === 'all') throw new Error(`Diagnostic mode requires one scenario, one run and at most ${seconds} seconds.`);
+  return structure === 'validate' ? 'Structural cache visibility validation; not a benchmark result' : 'Short diagnostic; not a benchmark result';
 }

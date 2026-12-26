@@ -36,6 +36,17 @@ test('a single long frame can lower FPS without changing p95', () => {
   assert.equal(values.over100, 1);
 });
 
+test('HUD clamp loss ages out even when the callback skipped its draw', () => {
+  let time = 0;
+  const stats = createPerformanceStats({ now: () => time, keepFull: true });
+  stats.callback(100); stats.callback(50);
+  time = 2001; stats.callback(80);
+  assert.equal(stats.snapshot(2000).lostMs, 30);
+  assert.equal(stats.snapshot().lostMs, 80);
+  stats.reset();
+  assert.equal(stats.snapshot().lostMs, 0);
+});
+
 test('GPU samples attach to the submitted frame and HUD history stays bounded', () => {
   let time = 0;
   const stats = createPerformanceStats({ now: () => time });
@@ -84,4 +95,20 @@ test('GPU reset ends active queries and restoration reacquires the extension', (
   assert.equal(timer.begin(1), true);
   timer.reset(); assert.equal(ended, 1); assert.equal(deleted, 1);
   timer.restore(); assert.equal(acquisitions, 2);
+});
+
+test('GPU polling defers a new query, ignores missing samples and drops lost handles', () => {
+  let reads = 0, deleted = 0, lost = false;
+  const timer = createGpuTimer({ getExtension: () => ({ TIME_ELAPSED_EXT: 1 }), isContextLost: () => lost,
+    getQuery: () => null, createQuery: () => ({}), beginQuery() {}, endQuery() {}, deleteQuery: () => { deleted++; },
+    QUERY_RESULT_AVAILABLE: 4, QUERY_RESULT: 5, getParameter: () => false,
+    getQueryParameter: (_, what) => { reads++; return what === 4 ? true : null; } });
+  timer.begin(1); timer.end();
+  assert.deepEqual(timer.poll(), []); assert.equal(reads, 0);
+  assert.deepEqual(timer.poll(), []); assert.equal(reads, 2); assert.equal(deleted, 1);
+  timer.begin(2); timer.end(); lost = true;
+  assert.deepEqual(timer.poll(), []); assert.equal(timer.pending(), 0);
+  lost = false; timer.restore();
+  timer.begin(3); timer.end(); timer.restore();
+  assert.equal(timer.pending(), 0); assert.equal(deleted, 1);
 });

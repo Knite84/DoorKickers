@@ -36,3 +36,17 @@ export function medianRuns(values) {
   const sorted = [...values].sort((a, b) => a - b), mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
+
+// Only a structurally instrumented draw supplies this sample. Missing or
+// malformed samples are not silently treated as zero work (a real cache hit).
+export function summarizeStructure(samples) {
+  if (!Array.isArray(samples) || !samples.length || [...samples].some(sample => !sample || !Number.isFinite(sample.ms) || sample.ms < 0 ||
+      !Number.isSafeInteger(sample.wallVisits) || sample.wallVisits < 0 || !Number.isSafeInteger(sample.trimVisits) || sample.trimVisits < 0))
+    throw new Error('Missing or invalid structural display samples');
+  const visits = samples.map(sample => sample.wallVisits + sample.trimVisits);
+  return {
+    draws: samples.length, medianMs: medianRuns(samples.map(sample => sample.ms)), p95Ms: percentile(samples.map(sample => sample.ms), 0.95),
+    medianVisits: medianRuns(visits), totalWallVisits: samples.reduce((sum, sample) => sum + sample.wallVisits, 0),
+    totalTrimVisits: samples.reduce((sum, sample) => sum + sample.trimVisits, 0), noVisitsDraws: visits.filter(value => value === 0).length,
+  };
+}

@@ -24,7 +24,7 @@ import { createKitMenu } from './menus.js';
 import { bindCombatMouse, clickWaits } from './combat-input.js';
 import { togglePlayerCover, setPlayerPeek } from './player-cover.js';
 import { cutPower } from './lighting.js';
-import { exposureRange, graphicsPresets, loadGraphics, saveGraphics } from './graphics.js';
+import { exposureRange, graphicsPresets, bindGraphicsControls, resolveGraphics, loadGraphics, saveGraphics } from './graphics.js';
 import { createPerformanceStats } from './performance-stats.js';
 import { formatClock } from './hud-model.js';
 import { createHud, hudMarkup } from './hud.js';
@@ -65,8 +65,13 @@ app.innerHTML = `
   <div id="panel-sources" hidden>
     <div id="graphics-panel">
       <div class="setting"><label for="graphics-preset">Quality preset</label><select id="graphics-preset">${Object.keys(graphicsPresets).map(name => `<option>${name}</option>`).join('')}</select></div>
+      <p class="settings-note">Changing quality presets clears advanced overrides.</p>
+      <div class="setting"><label for="graphics-target">Automatic resolution</label><select id="graphics-target"><option value="0">Off</option><option value="30">Target 30 FPS</option><option value="60">Target 60 FPS</option></select></div>
+      <p class="settings-note">Automatic resolution can soften the 3D image to improve frame rate. Text stays sharp.</p>
       <div class="setting"><label for="graphics-stats">Show performance</label><input id="graphics-stats" type="checkbox" role="switch"></div>
       <div class="setting"><label for="graphics-exposure">First-person exposure</label><output id="graphics-exposure-value" for="graphics-exposure" aria-live="off"></output><input id="graphics-exposure" type="range" min="${exposureRange.min}" max="${exposureRange.max}" step="0.05"></div>
+      <details><summary>Advanced graphics</summary></details>
+      <div class="settings-actions"><button type="button" id="graphics-reset">Reset graphics overrides</button></div>
       <p id="graphics-notice" class="muted" role="status" hidden>Reload the page to apply the anti-aliasing change.</p>
     </div>
     <div id="game-panel">
@@ -126,7 +131,7 @@ exposureControl.addEventListener('input', () => {
   saveGraphics(graphics);
 });
 const initialAntialias = graphicsPresets[graphics.preset].antialias;
-const scenePreset = () => ({ ...graphicsPresets[graphics.preset], antialias: initialAntialias });
+const scenePreset = () => ({ ...resolveGraphics(graphics), antialias: initialAntialias });
 const renderStats = $('#render-stats');
 const captureStatus = document.createElement('div');
 captureStatus.id = 'capture-light-status';
@@ -143,14 +148,12 @@ const resetStats = () => {
   scene?.resetPerformance();
   renderStats.textContent = '';
 };
-$('#graphics-preset').value = graphics.preset;
+
 $('#graphics-stats').checked = graphics.showStats;
 renderStats.hidden = !graphics.showStats;
-$('#graphics-preset').addEventListener('change', event => {
-  graphics.preset = event.target.value;
-  const preset = graphicsPresets[graphics.preset];
-  scene?.setGraphics(preset);
-  $('#graphics-notice').hidden = preset.antialias === initialAntialias;
+bindGraphicsControls($('#graphics-panel'), graphics, () => {
+  scene?.setGraphics(scenePreset());
+  $('#graphics-notice').hidden = graphicsPresets[graphics.preset].antialias === initialAntialias;
   resetStats();
   saveGraphics(graphics);
 });
@@ -474,7 +477,7 @@ async function deploy({ again = false } = {}) {
     }
     // No pause between a new building and its mission: a frame drawn in between would show the
     // last mission's walls in the new scene, and stop the game if the new building has more of them.
-    held.clear(); state = createMission(map, setup, loadout); resetStats();
+    held.clear(); state = createMission(map, setup, loadout); resetStats(); scene?.resetScale();
     timelineHolder.current = createTimeline(); run = startRun(state, map, routeFor(map));
     giveRoute(state, routeFor(map, 'mate')); if (state.mate && !state.mate.points.length) orderMate(state, 'follow'); mateRun = state.mate ? startRun(state, map, state.mate.points, 'mate') : null; mateSaid = null; renderHints();
     mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
@@ -672,8 +675,9 @@ window.addEventListener('keydown', event => {
   }
 });
 window.addEventListener('keyup', event => { held.delete(event.code); if (lookup.get(event.code) === 'peek') setPlayerPeek(state, map, false); });
-window.addEventListener('blur', () => { held.clear(); firing = false; if (state.status === 'active') pause(); });
+window.addEventListener('blur', () => { scene?.suspendScale(); held.clear(); firing = false; if (state.status === 'active') pause(); });
 document.addEventListener('visibilitychange', () => {
+  scene?.suspendScale();
   resetStats();
   if (document.hidden && state.status === 'active') pause();
 });
@@ -698,13 +702,21 @@ function worthDrawing(now) {
   if (screens.current() && screens.current() !== 'loading' && (screens.covers() || now - lastDrawn < 250)) return false;
   lastDrawn = now; return true;
 }
+let displayVersion;
 function frame(now) {
-  const collecting = Boolean(graphics.showStats && scene && state.status === 'active' && view === 'first' && !mapOpen && !menuVisible && !preparing && !scene.capturingLight() && !screens.current() && !document.hidden && document.hasFocus());
+  const version = scene?.checkDisplay();
+  if (version !== displayVersion) {
+    displayVersion = version;
+    if (statsActive) resetStats();
+  }
+  const eligible = Boolean((graphics.showStats || graphics.targetFps) && !kitMenu.isOpen() && scene && state.status === 'active' && view === 'first' && !mapOpen && !menuVisible && !preparing && !scene.capturingLight() && !screens.current() && !document.hidden && document.hasFocus());
+  const collecting = graphics.showStats && eligible;
+  if (graphics.targetFps && !eligible) scene?.suspendScale();
   if (!collecting && statsActive) resetStats();
-  if (collecting) statsActive = true;
   const jsStart = collecting ? performance.now() : 0;
   const frameTime = now - previous;
-  if (collecting) performanceStats.callback(frameTime);
+  if (collecting && statsActive) performanceStats.callback(frameTime);
+  if (collecting) statsActive = true;
   const dt = Math.min(frameTime / 1000, 0.05); previous = now;
   const down = (action, ...extra) => held.has(bindings[action]) || extra.some(code => held.has(code));
   const localInput = {
@@ -768,10 +780,15 @@ function frame(now) {
   // Keep the zoom inside the scope in hand (a DMR's LPVO stops at 4x).
   const scopeRange = equippedWeapon(state)?.scope;
   if (scopeRange) scopeZoom = Math.max(scopeRange[0], Math.min(scopeRange[1], scopeZoom));
+  if (graphics.targetFps && eligible) scene.applyScale();
   const submissionStart = collecting ? performance.now() : 0;
   if (worthDrawing(now)) drawBetween(stepBefore, state, part, () => scene?.draw(state, rules, dt, { moving: feelState.pace > 0.05 && state.status === 'active', feel: state.status === 'active' ? bob : null, running: gait === 'run', firing: firing && state.status === 'active' && exposed, aimed:aimed&&exposed, scopeZoom, menuVisible, exposure: graphics.exposure, run, mateRun, performanceFrameId: collecting ? ++performanceFrameId : undefined }));
   const submitted = collecting && lastDrawn === now;
   const submissionMs = submitted ? performance.now() - submissionStart : 0;
+  if (graphics.targetFps && eligible) {
+    if (lastDrawn === now && state.status === 'active') scene.sampleScale(now);
+    else scene.suspendScale();
+  }
   // The scope overlay waits until the scope has come up to the eye (src/weapon-handling.js).
   const scoped = exposed && !menuVisible && !!scene?.scoped();
   captureStatus.hidden = !scene?.capturingLight();
@@ -832,7 +849,7 @@ function frame(now) {
     if (now - statsUpdatedAt >= 500) {
       const stats = performanceStats.snapshot(2000), ms = value => value === null ? '—' : value.toFixed(1);
       const ratio = current.width / Math.max(1, canvas.getBoundingClientRect().width);
-      renderStats.textContent = `${stats.fps === null ? '—' : stats.fps.toFixed(1)} FPS · frame p50 ${ms(stats.p50)} / p95 ${ms(stats.p95)} ms · hitches >50 ${stats.over50} / >100 ${stats.over100} · clamp lost ${ms(stats.lostMs)} ms · CPU sim ${ms(stats.simMs)} / submit ${ms(stats.submitMs)} / other ${ms(stats.otherMs)} / JS ${ms(stats.jsMs)} ms · GPU ${ms(stats.gpuMs)} ms (overlaps CPU) · ${current.calls} draws / ${current.triangles.toLocaleString()} submitted tris · ${current.width}×${current.height} (${ratio.toFixed(2)}×) · target off · sun shadow ${graphicsPresets[graphics.preset].shadowSize}`;
+      renderStats.textContent = `${stats.fps === null ? '—' : stats.fps.toFixed(1)} FPS · frame p50 ${ms(stats.p50)} / p95 ${ms(stats.p95)} ms · hitches >50 ${stats.over50} / >100 ${stats.over100} · clamp lost ${ms(stats.lostMs)} ms · CPU sim ${ms(stats.simMs)} / submit ${ms(stats.submitMs)} / other ${ms(stats.otherMs)} / JS ${ms(stats.jsMs)} ms · GPU ${ms(stats.gpuMs)} ms (overlaps CPU) · ${current.calls} draws / ${current.triangles.toLocaleString()} submitted tris · ${current.width}×${current.height} (${ratio.toFixed(2)}×) · target ${graphics.targetFps || 'off'}${current.limited ? ' (Limited benefit)' : ''} · sun shadow ${current.shadows.size || 'off'}`;
       statsUpdatedAt = now;
     }
   }

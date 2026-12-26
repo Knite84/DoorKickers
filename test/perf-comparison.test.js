@@ -38,6 +38,19 @@ test('raw comparisons require matching setup and a saved baseline in alternating
     before: { viewport: { width: 1920 }, context: { renderer: 'GPU' }, userAgent: 'browser', graphics: { preset: 'Medium' } },
     initial: { rules: {}, guards: [] }, cpu: { jsMs: source === 'baseline' ? 3 : 3.05 }, statistics: { p95: 10 } }));
   assert.equal(compareCapturedRuns(records).instrumentationOverheadPass, true);
+  for (const r of records.filter(r => r.metadata.source === 'current')) {
+    Object.assign(r.before.graphics, { targetFps: 0, overrides: {} });
+  }
+  assert.equal(compareCapturedRuns(records).instrumentationOverheadPass, true);
+  records[1].before.graphics.targetFps = 30;
+  assert.throws(() => compareCapturedRuns(records), /does not match/);
+  records[1].before.graphics.targetFps = 0;
+  records[1].before.graphics.overrides = { shadowSize: 0 };
+  assert.throws(() => compareCapturedRuns(records), /does not match/);
+  records[1].before.graphics.overrides = {};
+  records[1].metadata.structure = 'cache';
+  assert.throws(() => compareCapturedRuns(records), /does not match/);
+  records[1].metadata.structure = 'off';
   records[1].before.viewport.width = 1280;
   assert.throws(() => compareCapturedRuns(records), /does not match/);
 });

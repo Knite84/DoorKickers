@@ -20,7 +20,18 @@ export function isSoftwareOrUnknownRenderer(renderer) {
   return typeof renderer !== 'string' || !renderer.trim() || /swiftshader|software|llvmpipe|softpipe|lavapipe|basic render|\bwarp\b/i.test(renderer);
 }
 
-export function validateCapture(frames, { durationMs, width, height }) {
+// The fixture is 1080p DPR 1. Allow only the prescribed scale grid and its exact floor.
+export function adaptiveSizes(w, h, upper) {
+  const floor = Math.min(upper, Math.max(upper * 0.6, Math.min(960 / w, 540 / h)));
+  const sizes = new Set();
+  for (let step = 20; step >= 12; step--) {
+    const ratio = Math.max(floor, upper * (step / 20));
+    sizes.add(Math.floor(w * ratio) + 'x' + Math.floor(h * ratio));
+  }
+  return sizes;
+}
+
+export function validateCapture(frames, { durationMs, width, height, sizes = null }) {
   if (!Number.isFinite(durationMs) || durationMs <= 0 || !Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) throw new RangeError('Invalid capture requirements');
   const reasons = new Set();
   if (!Array.isArray(frames) || frames.length < 2) return ['Insufficient callbacks'];
@@ -33,7 +44,19 @@ export function validateCapture(frames, { durationMs, width, height }) {
     if (frame.preparing || frame.capturingLight) reasons.add('Scene preparation or light capture interrupted the run');
     if (frame.view !== 'first' || frame.mapOpen || frame.menuVisible) reasons.add('View or menu interrupted the run');
     if (!frame.drawn) reasons.add('A callback did not draw');
-    if (frame.drawn && (frame.render?.width !== width || frame.render?.height !== height)) reasons.add('Drawing buffer changed');
+    if (frame.drawn) {
+      const w = frame.render?.width, h = frame.render?.height;
+      const event = frame.render?.adjustment;
+      if (sizes && !sizes.has(w + 'x' + h)) reasons.add('Outside adaptive scale bounds');
+      if (w !== width || h !== height) {
+        const decrease = event?.reason === 'slow' || event?.reason === 'probe reverted';
+        const increase = event?.reason === 'fast' || event?.reason === 'probe' || event?.reason === 'Limited benefit';
+        const direction = decrease && w <= width && h <= height || increase && w >= width && h >= height;
+        if (!sizes || !direction || event.before?.width !== width || event.before?.height !== height ||
+            event.after?.width !== w || event.after?.height !== h) reasons.add('Drawing buffer changed');
+        width = w; height = h;
+      } else if (event) reasons.add('Adaptive adjustment reported without a buffer change');
+    }
   }
   if (frames.at(-1).elapsed - frames[0].elapsed < durationMs) reasons.add('Capture was too short');
   return [...reasons];

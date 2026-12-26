@@ -32,6 +32,49 @@ try {
     const intervals = result.samples.map(sample => sample.interval).filter(Number.isFinite);
     if (intervals.length) console.log(`        ${intervals.length} intervals; longest ${Math.max(...intervals).toFixed(1)} ms; ${intervals.filter(value => value > 100).length} over 100 ms`);
   }
+  // Exercise live switches on one context. Wait for real draws after every change.
+  const change = async (key, value) => {
+    const info = await chrome.run(`(async () => {
+      const input = document.querySelector('#graphics-${key}');
+      if ('${key}' === 'reset') input.click();
+      else {
+        input.value = ${JSON.stringify(String(value))};
+        if (!input.value) throw Error('Missing graphics option');
+        input.dispatchEvent(new Event('change'));
+      }
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      return { ...window.statsCheck.scene.renderStats(), saved: JSON.parse(localStorage.getItem('stealth-graphics-v1')) };
+    })()`);
+    if (!(info.calls > 0) || info.pendingQueries > 4) throw Error('Invalid draw or query count');
+    return info;
+  };
+  const low = await change('preset', 'Low');
+  const bloom = await change('bloom', true);
+  if (bloom.post?.join() !== 'RenderPass,UnrealBloomPass,OutputPass') throw Error('Bloom only failed');
+  const perf = await change('preset', 'Performance');
+  if (perf.post || perf.shadows.enabled || perf.shadows.sunCasts || perf.rainCount !== Math.ceil(low.rainCount / 2) ||
+      Object.keys(perf.saved.overrides).length) throw Error('Performance settings failed');
+  await change('target', 30);
+  const high = await change('preset', 'High');
+  if (high.saved.targetFps !== 30 || high.shadows.size !== 2048 || high.post?.length !== 5) throw Error('High restoration failed');
+  const noSun = await change('shadowSize', 0);
+  if (noSun.shadows.enabled || noSun.shadows.sunCasts || noSun.post?.length !== 5) throw Error('Independent shadow toggle failed');
+  const capped = await change('maxBuffer', '720p');
+  if (capped.width > 1280 || capped.height > 720) throw Error('Render ceiling exceeded');
+  const reset = await change('reset');
+  if (reset.saved.targetFps || reset.saved.preset !== 'High' || reset.shadows.size !== 2048 || Object.keys(reset.saved.overrides).length) throw Error('Graphics reset failed');
+  const counts = [];
+  for (let i = 0; i < 10; i++) {
+    await change('preset', 'Performance');
+    const { textures, geometries, programs, pendingQueries } = await change('preset', 'High');
+    counts.push({ textures, geometries, programs, pendingQueries });
+  }
+  console.table(counts);
+  for (const key of ['textures', 'geometries', 'programs']) {
+    if (counts.slice(3).every((row, i) => row[key] > counts[i + 2][key])) throw Error('Persistent growth in ' + key);
+  }
+  await change('preset', 'Medium');
+  console.log('ok      independent effects, shadow restoration, reset, density and repeated switches');
   await chrome.run(`window.statsCheck.state.status = 'paused'`);
   await chrome.until(`document.querySelector('#render-stats').textContent === ''`, 'paused readout to clear');
   await chrome.run(`window.statsCheck.state.status = 'active'`);

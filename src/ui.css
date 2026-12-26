@@ -40,3 +40,7 @@ html { font-size: clamp(14px, 0.35vw + 11px, 20px); }
 #settings-menu :focus-visible { outline-color: var(--ui-accent); outline-offset: 2px; } #settings-menu input[type=range] { accent-color: var(--ui-accent); } #settings-menu .setup-mark { color: var(--ui-accent); }
 @media (max-width: 700px) { .bind-grid { grid-template-columns: 1fr; } }
 @keyframes hud-pulse { 50% { background: #5a3f14; } }
+
+#graphics-panel summary { cursor: pointer; padding: var(--sp-3) 0; color: var(--ui-accent); }
+#graphics-panel details { border-block: 1px solid var(--ui-line); margin-top: var(--sp-3); }
+#graphics-panel .setting select { max-width: 55%; }

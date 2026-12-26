@@ -8,12 +8,11 @@ function replaceOnce(code, from, to) {
 export function applyPerfExperiment(code, module, mode) {
   if (!['off', 'scale70', 'shadows-off'].includes(mode)) throw new Error('Invalid performance experiment');
   if (mode === 'scale70' && module === 'main') {
-    return replaceOnce(code, 'const scenePreset = () => ({ ...graphicsPresets[graphics.preset], antialias: initialAntialias });',
-      'const scenePreset = () => ({ ...graphicsPresets[graphics.preset], resolution: graphicsPresets[graphics.preset].resolution * 0.7, antialias: initialAntialias });');
+    return replaceOnce(code, 'const scenePreset = () => ({ ...resolveGraphics(graphics), antialias: initialAntialias });',
+      'const scenePreset = () => ({ ...resolveGraphics(graphics), resolution: graphicsPresets[graphics.preset].resolution * 0.7, antialias: initialAntialias });');
   }
   if (mode === 'shadows-off' && module === 'scene') {
-    code = replaceOnce(code, 'renderer.shadowMap.enabled = true;', 'renderer.shadowMap.enabled = false;');
-    return replaceOnce(code, 'sun.castShadow = true;', 'sun.castShadow = false;');
+    return replaceOnce(code, 'const shadows = preset.shadowSize > 0;', 'const shadows = false;');
   }
   return code;
 }

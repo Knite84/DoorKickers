@@ -22,6 +22,7 @@ const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 export function createSceneEffects({ scene, renderer, lighting, map }) {
+  let halfParticles = false;
   const color = new THREE.Color(), dummy = new THREE.Object3D(), zero = new THREE.Matrix4().makeScale(0, 0, 0), moved = new THREE.Matrix4();
   const disposables = [];
 
@@ -33,13 +34,14 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
     mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true;
     for (let i = 0; i < count; i++) { mesh.setMatrixAt(i, zero); mesh.setColorAt(i, color.set(0xffffff)); }
     scene.add(mesh); disposables.push(material, geometry);
-    const items = Array.from({ length: count }, () => ({ bit: { position: [0, 0, 0], velocity: [0, 0, 0], radius: 0.01, life: 0, kind: 'debris', resting: false }, max: 1, rotation: new THREE.Euler(), spin: new THREE.Vector3(), scale: new THREE.Vector3(), laid: false, cleared: true }));
+    const items = Array.from({ length: count }, () => ({ bit: { position: [0, 0, 0], velocity: [0, 0, 0], radius: 0.01, life: 0, kind: 'debris', resting: false }, max: 1, rotation: new THREE.Euler(), spin: new THREE.Vector3(), scale: new THREE.Vector3(), laid: false, visible: false, tint: 0, drawIndex: -1 }));
+    mesh.count = 0;
     return { mesh, items, next: 0 };
   }
   const chipPool = bitPool(new THREE.BoxGeometry(1, 1, 1), effectLimits.chips, 0.8);
   // Casings: a unit cylinder along z, scaled to radius and length per casing.
   const casingPool = bitPool(new THREE.CylinderGeometry(1, 1, 1, 8).rotateX(Math.PI / 2), effectLimits.casings, 0.35, 0.7);
-  function spawnBit(pool, position, velocity, scale, tint, life, kind, radius) {
+  function spawnBit(pool, position, velocity, scale, tint, life, kind, radius, visible = true) {
     const index = pool.next, item = pool.items[index]; pool.next = (pool.next + 1) % pool.items.length;
     const bit = item.bit;
     bit.position[0] = position.x; bit.position[1] = position.y; bit.position[2] = position.z;
@@ -47,16 +49,16 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
     bit.radius = radius; bit.life = item.max = life; bit.kind = kind; bit.resting = false; bit.still = 0;
     item.rotation.set(rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)); item.spin.set(rand(-14, 14), rand(-14, 14), rand(-14, 14));
     item.scale.copy(scale); item.laid = false;
-    pool.mesh.setColorAt(index, color.set(tint)); pool.mesh.instanceColor.needsUpdate = true;
+    item.visible = visible; item.tint = tint; item.drawIndex = -1;
   }
   const chipScale = new THREE.Vector3();
   // `life` is how long the bit lasts in all; most debris lies a while before fading (looseBits.life).
-  function spawnChip(position, velocity, size, tint, life, shape) {
+  function spawnChip(position, velocity, size, tint, life, shape, visible = true) {
     const s = size * rand(0.6, 1.4);
     if (shape === 'splinter') chipScale.set(s * 0.45, s * 0.45, s * 3.2);
     else if (shape === 'flat') chipScale.set(s * 1.6, s * 0.15, s * 1.2);
     else chipScale.set(s, s * rand(0.6, 1), s * rand(0.7, 1.2));
-    spawnBit(chipPool, position, velocity, chipScale, tint, life, 'debris', Math.max(0.005, Math.min(chipScale.x, chipScale.y, chipScale.z) / 2));
+    spawnBit(chipPool, position, velocity, chipScale, tint, life, 'debris', Math.max(0.005, Math.min(chipScale.x, chipScale.y, chipScale.z) / 2), visible);
   }
   // A spent casing in world space: position and velocity as Vector3, radius and length in metres.
   function casing(position, velocity, radius, length, tint) {
@@ -148,6 +150,9 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
   function burst(effect, at, normal, state, amount = 1) {
     const recipe = recipes[effect];
     if (!recipe) return;
+    // Every chip can trigger an audible landing. Preserve its physics and every random
+    // draw, but compact the visible chips before submitting them to the renderer.
+    const half = halfParticles && effect !== 'glass' && effect !== 'flesh';
     const floor = floorUnder(state, at);
     const n = normal && Math.hypot(...normal) > 0 ? normalSpray.set(...normal) : null;
     const outward = () => n ? velocity.copy(n).multiplyScalar(rand(0.4, 1)) : velocity.set(rand(-1, 1), rand(0, 1), rand(-1, 1));
@@ -157,7 +162,7 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
         outward().add(normalSpray.set(rand(-0.6, 0.6), rand(-0.2, 0.8), rand(-0.6, 0.6))).multiplyScalar(speed * rand(0.5, 1));
         if (n) normalSpray.set(...normal);
         point.set(...at);
-        spawnChip(point, velocity, size, pick(colors), effect === 'flesh' ? life * rand(0.7, 1.2) : looseBits.life.debris * rand(0.5, 1), splinter ? 'splinter' : flat ? 'flat' : 'chunk');
+        spawnChip(point, velocity, size, pick(colors), effect === 'flesh' ? life * rand(0.7, 1.2) : looseBits.life.debris * rand(0.5, 1), splinter ? 'splinter' : flat ? 'flat' : 'chunk', !half || i % 2 === 0);
       }
     }
     if (recipe.puff) {
@@ -166,7 +171,12 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
         point.set(...at); if (n) point.addScaledVector(n, 0.04);
         outward().multiplyScalar(0.5).add(normalSpray.set(rand(-0.15, 0.15), rand(-0.05, 0.15), rand(-0.15, 0.15)));
         if (n) normalSpray.set(...normal);
-        spawnPoint(puffs, point, velocity, size * 0.35, size * rand(1.6, 2.4), effect === 'flesh' ? 0.7 : 0.38, tint, life * rand(0.8, 1.2), { rise, drag: 2.5 });
+        const endSize = size * rand(1.6, 2.4), duration = life * rand(0.8, 1.2);
+        if (half && i % 2) {
+          // Advance the same ring slot so smoke and hit feedback expire in the same order.
+          puffs.items[puffs.next].life = 0;
+          puffs.next = (puffs.next + 1) % puffs.items.length;
+        } else spawnPoint(puffs, point, velocity, size * 0.35, endSize, effect === 'flesh' ? 0.7 : 0.38, tint, duration, { rise, drag: 2.5 });
       }
     }
     if (recipe.sparks) {
@@ -275,15 +285,19 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
       const bits = [];
       for (const item of pool.items) if (item.bit.life > 0) { item.bit.life -= dt; if (item.bit.life > 0) bits.push(item.bit); }
       landings.push(...stepBits(bits, state, map, dt));
-      let moved = false;
-      pool.items.forEach((item, i) => {
+      let moved = false, count = 0;
+      pool.items.forEach(item => {
         const bit = item.bit;
-        if (bit.life <= 0) { if (!item.cleared) { pool.mesh.setMatrixAt(i, zero); item.cleared = true; moved = true; } return; }
-        item.cleared = false;
+        if (bit.life <= 0 || !item.visible) return;
+        const i = count++, changedSlot = item.drawIndex !== i;
+        if (changedSlot) {
+          item.drawIndex = i;
+          pool.mesh.setColorAt(i, color.set(item.tint)); pool.mesh.instanceColor.needsUpdate = true;
+        }
         if (bit.resting) {
           // Lie flat: casings on their side, chips on a broad face, both at a random turn.
           if (!item.laid) { item.laid = true; item.rotation.set(0, item.rotation.y, 0); }
-          else if (bit.life > looseBits.fade) return;   // nothing changes until it starts to fade
+          else if (!changedSlot && bit.life > looseBits.fade) return;
         } else { item.rotation.x += item.spin.x * dt; item.rotation.y += item.spin.y * dt; item.rotation.z += item.spin.z * dt; }
         const fade = Math.min(1, bit.life / Math.min(looseBits.fade, item.max * 0.3));
         // At rest the bit sits on its lowest face; in flight its centre is the bit's centre.
@@ -292,6 +306,7 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
         dummy.rotation.copy(item.rotation); dummy.scale.copy(item.scale).multiplyScalar(fade); dummy.updateMatrix();
         pool.mesh.setMatrixAt(i, dummy.matrix); moved = true;
       });
+      pool.mesh.count = count;
       if (moved) pool.mesh.instanceMatrix.needsUpdate = true;
     }
     if (landings.length > 64) landings.splice(0, landings.length - 64);
@@ -338,8 +353,8 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
   }
   function reset() {
     for (const pool of [chipPool, casingPool]) {
-      pool.items.forEach((item, i) => { item.bit.life = 0; item.cleared = true; pool.mesh.setMatrixAt(i, zero); });
-      pool.mesh.instanceMatrix.needsUpdate = true; pool.next = 0;
+      for (const item of pool.items) item.bit.life = 0;
+      pool.mesh.count = 0; pool.next = 0;
     }
     landings.length = 0;
     for (const cloud of [puffs, glows]) { for (const item of cloud.items) item.life = 0; cloud.attrs.size.fill(0); cloud.geometry.attributes.size.needsUpdate = true; }
@@ -351,11 +366,12 @@ export function createSceneEffects({ scene, renderer, lighting, map }) {
   function dispose() { for (const item of disposables) item.dispose(); }
   return {
     shot, breach, event, update, lights, reset, dispose, casing,
+    setParticleDensity: density => { halfParticles = density === 'half'; },
     // Bits that hit a floor hard enough to hear since the last call: [{ position, speed, kind }] (for step 6.4).
     takeLandings: () => landings.splice(0),
     // Bullet impacts since the last call: [{ effect, position }] (the 6.1 effect class, for sound).
     takeImpacts: () => impacts.splice(0),
-    count: () => ({ marks: marks.filter(m => m.used).length, chips: chipPool.items.filter(i => i.bit.life > 0).length, casings: casingPool.items.filter(i => i.bit.life > 0).length, resting: [...chipPool.items, ...casingPool.items].filter(i => i.bit.life > 0 && i.bit.resting).length,
+    count: () => ({ marks: marks.filter(m => m.used).length, chips: chipPool.items.filter(i => i.visible && i.bit.life > 0).length, casings: casingPool.items.filter(i => i.bit.life > 0).length, resting: [...chipPool.items, ...casingPool.items].filter(i => i.visible && i.bit.life > 0 && i.bit.resting).length,
       casingSpots: casingPool.items.filter(i => i.bit.life > 0).slice(0, 8).map(i => i.bit.position.map(v => +v.toFixed(2))) }),
   };
 }

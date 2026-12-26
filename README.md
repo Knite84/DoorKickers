@@ -26,9 +26,13 @@ The production build is in `dist/`. No backend, accounts, paid services, API key
 
 ### Graphics and performance
 
-Open **Settings → Graphics** to choose Low, Medium or High; Medium is the default. The presets render the 3D view at 65%, 85% and 100% of the device pixel ratio respectively, with the device ratio capped at 2. They also select shadow and post-processing quality. Exposure and the selected preset are saved locally. A notice appears when a preset requests a different WebGL context anti-aliasing setting; reload the page to apply that context change.
+Open **Settings → Graphics**. Medium remains the default. Low, Medium and High render at 65%, 85% and 100% of the device pixel ratio, capped at DPR 2. **Performance** starts at 65%, caps the 3D buffer at 1280 × 720, turns off sun shadows and post-processing, and reduces rain and decorative impacts. At 1080p DPR 1 it starts at 1248 × 702, the same size as Low.
 
-Turn on **Show performance** to see recent drawn FPS, frame-time percentiles and hitches, CPU simulation and render-submission time, GPU time when supported, draw calls, submitted triangles and actual buffer size. CPU and GPU timings overlap; do not add them together. The readout clears while gameplay is paused or not visible. Automatic resolution and a Performance preset are not yet available.
+**Automatic resolution** defaults to Off. Target 30 or 60 FPS adjusts the 3D image during active first-person play. The target never caps FPS. The HUD stays at native size. If lowering resolution repeatedly has little effect, the controller restores detail and temporarily holds further reductions.
+
+**Advanced graphics** controls render size, shadows, bloom, SMAA, ambient occlusion, rain and particles independently. Switching presets clears overrides. Reset graphics overrides also turns automatic resolution off. The browser saves these preferences, exposure and the stats switch locally. Only a change to WebGL context anti-aliasing requires a reload, as indicated by the settings notice. SMAA changes immediately.
+
+Turn on **Show performance** to see recent drawn FPS, frame-time percentiles and hitches, CPU simulation and render-submission time, GPU time when supported, draw calls, submitted triangles and actual buffer size. CPU and GPU timings overlap; do not add them together. The readout clears while gameplay is paused or not visible. See [performance results and benchmark commands](docs/PERFORMANCE_RESULTS.md) for the validation workflow.
 
 ## Play
 

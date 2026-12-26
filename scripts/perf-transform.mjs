@@ -6,6 +6,27 @@ function replaceOnce(source, from, to) {
   return source.slice(0, first) + to + source.slice(first + from.length);
 }
 
+// Opt-in structural display profile. Count whole batches at their actual loop
+// entry rather than adding a counter increment for every instance. This also
+// records zero visits on cache hits, and keeps instrumentation out of shipping code.
+export function instrumentStructure(source) {
+  source = source.replace(/\r\n/g, '\n');
+  const wallLoop = '    for (const { mesh, indices } of wallBatches) {';
+  const trimLoop = '    for (const { mesh, items } of trimBatches) {';
+  const marker = '    // Structural display sync.';
+  const start = source.includes(marker) ? marker : wallLoop;
+  const endMarker = '    // Structural display validation.';
+  const end = source.includes(endMarker) ? endMarker : '    windowMeshes.forEach((mesh, i) =>';
+  const declaration = '  const wallBatches = [], wallDisplay =';
+  source = replaceOnce(source, declaration, '  let __perfStructure = null;\n' + declaration);
+  source = replaceOnce(source, start, '    const __perfStructureStart = performance.now();\n    let __perfWallVisits = 0, __perfTrimVisits = 0;\n' + start);
+  source = replaceOnce(source, wallLoop, wallLoop + '\n      __perfWallVisits += indices.length;');
+  source = replaceOnce(source, trimLoop, trimLoop + '\n      __perfTrimVisits += items.length;');
+  source = replaceOnce(source, end, '    __perfStructure = { ms: performance.now() - __perfStructureStart, wallVisits: __perfWallVisits, trimVisits: __perfTrimVisits };\n' + end);
+  source = replaceOnce(source, 'renderStats: () => ({', 'renderStats: () => ({\n      structure: __perfStructure,');
+  return source;
+}
+
 export function instrumentMain(source, { gpu = true } = {}) {
   if (typeof gpu !== 'boolean') throw new TypeError('GPU timing choice must be boolean');
   // Git archives and Windows checkouts can use different line endings. Normalize
