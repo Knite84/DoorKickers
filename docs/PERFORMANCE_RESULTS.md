@@ -140,3 +140,174 @@ Next, validate both source paths in visible Chrome with `DOOR_KICKERS_PERF_DIAGN
 Both source diagnostics subsequently completed in the owner's Chrome with only the expected short-diagnostic invalidity. Their fixture, viewport, graphics settings, mission rules and initial guard placements match; each used a 1632 x 918 buffer. These runs establish that the two source paths load, not that their performance matches. The current source was uncommitted, so both metadata records show the same HEAD; the actual candidate comparison requires a separate committed revision. The current local test suite reported 700 passing tests and `npm run build` succeeded, with Vite's large-chunk warning. Updated browser smoke checks and the matched comparisons remain to be run.
 
 The owner then ran the updated browser smoke checks: `play-check` passed all five buildings and three missions, and `stats-check` passed both render paths and pause/resume/hidden handling. The short Low check included one 1912.9 ms interval (1900.4 ms clamp time lost); the Medium check recorded no interval over 100 ms. The cause of the Low interval is unknown. These checks are not benchmark comparisons. The matched measurements and lifecycle, visual and gameplay validation remain outstanding.
+
+### Phase 1 Medium exterior matched comparison
+
+The owner committed the instrumentation candidate as `462170bb9af749d82e32f09350aecc600ee9a711` and ran `npm run perf-ab-check -- --preset Medium --target off --scenario exterior --label phase1-medium-exterior`, alternating the saved `d4e4861b424aef27b51f75f54bb612bc1a2a19ac` baseline and candidate. All six 60-second captures were valid on the same desktop and fixture v1, with a 1632 x 918 buffer and GPU timing disabled for both paths. No run had an interval over 100 ms.
+
+| Order | Revision | FPS | p50 / p95 / p99 ms | Sim / submit / JS ms | >100 ms |
+|---|---|---:|---|---|---:|
+| 01 | baseline | 159.93 | 6.30 / 6.40 / 6.40 | 0.00 / 2.90 / 3.20 | 0 |
+| 02 | candidate | 159.88 | 6.30 / 6.40 / 6.40 | 0.00 / 2.90 / 3.20 | 0 |
+| 03 | candidate | 159.86 | 6.30 / 6.40 / 6.40 | 0.00 / 3.00 / 3.20 | 0 |
+| 04 | baseline | 159.86 | 6.30 / 6.40 / 6.40 | 0.00 / 3.00 / 3.20 | 0 |
+| 05 | baseline | 159.88 | 6.30 / 6.40 / 6.40 | 0.00 / 2.90 / 3.20 | 0 |
+| 06 | candidate | 159.81 | 6.30 / 6.40 / 6.40 | 0.00 / 2.90 / 3.20 | 0 |
+
+The median per-run p95 was 6.40 ms for both versions and median JS was 3.20 ms for both, passing the instrumentation overhead and fixed-preset regression gates for this scene. The apparent refresh limit and approximately 0.1 ms timing precision limit the conclusion: this does not establish equal GPU performance or prove the other scenes pass. Remaining Low and Medium scenes, High after the render-path changes, classification experiments and hardware validation still require measurement.
+
+### Additional Medium comparisons and Low interruption
+
+All four Medium comparisons used revisions `d4e4861` and `462170b`, fixture v1, a 1632 x 918 buffer and GPU timing off. The values below are per-run; each comparison passed the automated overhead and fixed-preset checks. Refresh-limited timing restricts interpretation.
+
+| Scenario / order | Source | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms |
+|---|---|---:|---|---:|---|
+| interior / 01 | baseline | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| interior / 02 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 2.90 |
+| interior / 03 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 3.00 |
+| interior / 04 | baseline | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 2.90 |
+| interior / 05 | baseline | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 2.90 |
+| interior / 06 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 2.90 |
+| breach / 01 | baseline | 159.43 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.80 |
+| breach / 02 | current | 159.40 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| breach / 03 | current | 159.45 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| breach / 04 | baseline | 159.45 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.80 |
+| breach / 05 | baseline | 159.50 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.80 |
+| breach / 06 | current | 159.45 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.80 |
+| rain / 01 | baseline | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.30 |
+| rain / 02 | current | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 |
+| rain / 03 | current | 159.83 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 |
+| rain / 04 | baseline | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 |
+| rain / 05 | baseline | 159.91 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 |
+| rain / 06 | current | 159.83 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 |
+| control / 01 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 |
+| control / 02 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 |
+| control / 03 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 |
+| control / 04 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 |
+| control / 05 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 |
+| control / 06 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 |
+
+Median p95 was 6.40 ms for both revisions in every scenario. Median JS baseline / candidate: interior 2.90 / 2.90 ms, breach 2.80 / 2.90 ms, rain 3.20 / 3.20 ms, control 1.50 / 1.60 ms. Differences of 0.10 ms are at the observed timing precision.
+
+`phase1-low-exterior` is inconclusive: the sixth capture lost focus or visibility and was invalid. Its raw records remain available locally. Repeat the entire alternating comparison using a fresh label. Low and High comparisons and all other Phase 1 gates remain outstanding.
+
+The repeated `phase1-low-exterior-retry1` was also inconclusive: its first capture lost focus approximately 50.75 seconds into measurement, after which the mission paused. The earlier invalid capture lost focus approximately 0.35 seconds into measurement. The remaining five captures in each comparison were valid. Both interruptions occurred within the measured interval and cannot be excluded; their cause is not known. Investigate recurring focus loss before asking for another full comparison.
+
+### Low exterior retry
+
+`phase1-low-exterior-retry2` supplied six valid alternating 60-second runs at 1248 x 702; GPU timing was off.
+
+| Order | Source | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms |
+|---|---|---:|---|---:|---|
+| 01 | baseline | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.80 / 3.10 |
+| 02 | current | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 |
+| 03 | current | 159.89 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 |
+| 04 | baseline | 159.89 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 |
+| 05 | baseline | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 |
+| 06 | current | 159.88 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 |
+
+Median p95 was 6.40 / 6.40 ms and median JS was 3.10 / 3.10 ms (baseline / candidate). Both comparison gates passed for this scene. Refresh-limited timing cannot establish GPU equivalence.
+
+### Low interior and breach interruption
+
+`phase1-low-interior-run2` passed with six valid captures, 1248 x 702, GPU timing off.
+
+| Order | Source | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms |
+|---|---|---:|---|---:|---|
+| 01 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| 02 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| 03 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| 04 | baseline | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+| 05 | baseline | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.70 / 2.90 |
+| 06 | current | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.60 / 2.90 |
+
+Median p95 was 6.40 / 6.40 ms and median JS 2.90 / 2.90 ms (baseline / candidate). `phase1-low-breach-run2` was inconclusive because its fifth run lost focus and paused, interrupting the scripted breach. Raw captures are retained.
+
+`phase1-low-breach-retry3` was also inconclusive: the third run lost focus 47.37 seconds into capture, after the three breach actions had completed. The other five captures were valid. The reason for the focus loss remains unknown; neither interrupted six-run comparison is accepted as a complete paired result.
+
+### Low breach retry
+
+The owner reported clicking away during retry3. The subsequent `phase1-low-breach-retry4` completed six valid alternating captures at 1248 x 702, GPU timing off.
+
+| Order | Source | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms |
+|---|---|---:|---|---:|---|
+| 01 | baseline | 159.43 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.80 |
+| 02 | current | 159.46 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.80 |
+| 03 | current | 159.45 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.70 |
+| 04 | baseline | 159.48 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.40 / 2.70 |
+| 05 | baseline | 159.38 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.80 |
+| 06 | current | 159.48 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.50 / 2.70 |
+
+Median p95 was 6.40 / 6.40 ms and median JS was 2.80 / 2.70 ms (baseline / candidate); both checks passed for this scene. The observed timing precision and refresh limit restrict interpretation.
+
+### Remaining Low and High fixed-preset comparisons
+
+The existing `run3` directories contain seven complete alternating comparisons. Each comparison reports six valid captures and passed its automated gates. GPU timing was off; results are refresh-limited.
+
+| Preset / scene / order | Source | FPS | p50 / p95 / p99 ms | >100 ms | Sim / submit / JS ms | Buffer |
+|---|---|---:|---|---:|---|---|
+| low / rain / 01 | baseline | 159.88 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.30 | 1248 x 702 |
+| low / rain / 02 | current | 159.84 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.20 | 1248 x 702 |
+| low / rain / 03 | current | 159.91 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 | 1248 x 702 |
+| low / rain / 04 | baseline | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 | 1248 x 702 |
+| low / rain / 05 | baseline | 159.88 | 6.30 / 6.40 / 6.50 | 0 | 0.00 / 2.90 / 3.10 | 1248 x 702 |
+| low / rain / 06 | current | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 2.90 / 3.10 | 1248 x 702 |
+| low / control / 01 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 | 1248 x 702 |
+| low / control / 02 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 | 1248 x 702 |
+| low / control / 03 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 | 1248 x 702 |
+| low / control / 04 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.50 / 1.60 | 1248 x 702 |
+| low / control / 05 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.50 | 1248 x 702 |
+| low / control / 06 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.40 / 1.60 | 1248 x 702 |
+| high / exterior / 01 | baseline | 159.73 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 4.00 / 4.20 | 1920 x 1080 |
+| high / exterior / 02 | current | 159.66 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.20 | 1920 x 1080 |
+| high / exterior / 03 | current | 159.74 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.20 | 1920 x 1080 |
+| high / exterior / 04 | baseline | 159.76 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 4.00 / 4.20 | 1920 x 1080 |
+| high / exterior / 05 | baseline | 159.78 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.20 | 1920 x 1080 |
+| high / exterior / 06 | current | 159.74 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.10 | 1920 x 1080 |
+| high / interior / 01 | baseline | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / interior / 02 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / interior / 03 | current | 159.94 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.80 | 1920 x 1080 |
+| high / interior / 04 | baseline | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / interior / 05 | baseline | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / interior / 06 | current | 159.93 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / breach / 01 | baseline | 159.33 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.50 / 3.70 | 1920 x 1080 |
+| high / breach / 02 | current | 159.01 | 6.30 / 6.40 / 6.40 | 1 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / breach / 03 | current | 159.36 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / breach / 04 | baseline | 159.38 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.60 | 1920 x 1080 |
+| high / breach / 05 | baseline | 159.40 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / breach / 06 | current | 159.36 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.40 / 3.70 | 1920 x 1080 |
+| high / rain / 01 | baseline | 159.79 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.20 | 1920 x 1080 |
+| high / rain / 02 | current | 159.71 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.20 | 1920 x 1080 |
+| high / rain / 03 | current | 159.71 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 4.00 / 4.20 | 1920 x 1080 |
+| high / rain / 04 | baseline | 159.64 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 4.00 / 4.30 | 1920 x 1080 |
+| high / rain / 05 | baseline | 159.64 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 4.00 / 4.30 | 1920 x 1080 |
+| high / rain / 06 | current | 159.74 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.90 / 4.20 | 1920 x 1080 |
+| high / control / 01 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.70 / 1.90 | 1920 x 1080 |
+| high / control / 02 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.70 / 1.80 | 1920 x 1080 |
+| high / control / 03 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.70 / 1.90 | 1920 x 1080 |
+| high / control / 04 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.70 / 1.90 | 1920 x 1080 |
+| high / control / 05 | baseline | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.70 / 1.90 | 1920 x 1080 |
+| high / control / 06 | current | 159.96 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 1.70 / 1.90 | 1920 x 1080 |
+
+Median p95 was 6.40 ms on both revisions for all seven comparisons. Median JS baseline / candidate (ms): Low rain 3.10 / 3.10, control 1.50 / 1.60; High exterior 4.20 / 4.20, interior 3.70 / 3.70, breach 3.70 / 3.70, rain 4.30 / 4.20, control 1.90 / 1.90. Differences of 0.10 ms are at observed timing precision. These desktop measurements do not establish integrated-GPU performance. Classification and remaining Phase 1 checks are still outstanding.
+
+### Medium exterior classification experiments
+
+All twelve 60-second captures were valid on `462170b`, RTX 4070 SUPER, fixture v1, in A/B B/A A/B order. GPU timing is per-run median; CPU and GPU overlap.
+
+| Experiment / order | Mode | Buffer | FPS | p95 ms | GPU ms | Submit / JS ms |
+|---|---|---|---:|---:|---:|---|
+| scale70 / 01 | off | 1632 x 918 | 159.79 | 6.40 | 6.09 | 3.00 / 3.30 |
+| scale70 / 02 | scale70 | 1142 x 642 | 159.91 | 6.40 | 4.76 | 3.00 / 3.20 |
+| scale70 / 03 | scale70 | 1142 x 642 | 159.84 | 6.40 | 6.06 | 3.00 / 3.20 |
+| scale70 / 04 | off | 1632 x 918 | 159.86 | 6.40 | 6.09 | 3.00 / 3.20 |
+| scale70 / 05 | off | 1632 x 918 | 159.88 | 6.40 | 6.10 | 3.00 / 3.20 |
+| scale70 / 06 | scale70 | 1142 x 642 | 159.86 | 6.40 | 6.08 | 2.90 / 3.20 |
+| shadows-off / 01 | off | 1632 x 918 | 159.86 | 6.40 | 4.89 | 3.00 / 3.20 |
+| shadows-off / 02 | shadows-off | 1632 x 918 | 159.94 | 6.40 | 6.05 | 2.20 / 2.40 |
+| shadows-off / 03 | shadows-off | 1632 x 918 | 159.93 | 6.40 | 4.47 | 2.20 / 2.40 |
+| shadows-off / 04 | off | 1632 x 918 | 159.88 | 6.40 | 6.10 | 3.00 / 3.20 |
+| shadows-off / 05 | off | 1632 x 918 | 159.86 | 6.40 | 6.10 | 2.90 / 3.20 |
+| shadows-off / 06 | shadows-off | 1632 x 918 | 159.94 | 6.40 | 6.05 | 2.20 / 2.40 |
+
+At the apparent refresh limit, p95 remained 6.40 ms. GPU medians varied substantially between runs (scale70: 4.76–6.08 ms; shadows-off: 4.47–6.05 ms; matching normal runs also varied), so GPU attribution is inconclusive and should be repeated or investigated. The shadow-off submission median was 2.20 ms versus 3.00 ms with shadows, a measured CPU submission difference for this scene only. The 70% linear scale used 1142 x 642 versus 1632 x 918, approximately 48.9% of pixels. These observations do not establish integrated-GPU performance or justify a general optimization claim.
