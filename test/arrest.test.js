@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
-import { defaults, presets, validateRules } from '../src/rules.js';
+import { defaults, difficulties, validateRules } from '../src/rules.js';
 import { createMission, jump, movementGait, stepMission, topMoveSpeed } from '../src/simulation.js';
 import { createMotion, observeMotion, shapeInput } from '../src/player-motion.js';
 import { equip } from '../src/kit.js';
@@ -86,9 +86,9 @@ test('guards sprint after an unarmed player but never as fast as a run, and stay
   assert.equal(chaseSpeed({ ...base, patrolSpeed: 0 }), 0);
 });
 
-test('the rule is on by default, reaches older saved rules, and is off in Free play', () => {
+test('the rule is on by default, reaches older saved rules, and stays on at every difficulty', () => {
   assert.equal(defaults.arrests, true); assert.equal(validateRules({ guardCount: 5 }).arrests, true);
-  assert.equal(arrestsOn(presets['Free play']), false);
+  for (const guards of Object.values(difficulties)) assert.equal(arrestsOn({ ...defaults, ...guards }), true);
 });
 
 test('the debrief tells an arrest from being shot, and records the holds', () => {

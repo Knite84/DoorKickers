@@ -71,7 +71,7 @@ The build currently produces a JavaScript chunk above Vite's size-warning thresh
 | `src/combat-input.js` | Independent primary/secondary mouse-button handling |
 | `src/menus.js`, `src/kit-view.js`, `src/bench-layout.js`, `src/kit-stats.js`, `src/worn-models.js`, `src/kit.css` | Loadout bench and armoury, carried inventory: the screens, their 3D view, where things lie, the figures shown, the goggles' shapes, styles |
 | `src/screens.css`, `src/wood.js` | Paper styles for the menu screens, and the painted table under them |
-| `src/rules.js` | Settings schema, defaults, presets, validation and retired-preset migration |
+| `src/rules.js` | Settings schema, where each rule is asked for, defaults, difficulties, validation and retired-preset migration |
 | `src/audio.js` | Optional synthesized gunfire audio |
 | `src/furniture.js`, `src/furniture-mesh.js`, `src/clearance.js` | Furniture kit as data (one collision box per piece), its meshes, and the walkability audit |
 | `src/surface-plan.js`, `src/surface-materials.js`, `src/surface-textures.js` | Room floor finishes and wall paint as data, applied as world-space textures |

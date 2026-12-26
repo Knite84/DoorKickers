@@ -116,17 +116,33 @@ const makers = {
       rest: { position: [0.16, -0.18, -0.42], turn: held }, lies: 0.037, wick: [0.012, 0, -0.166],
     };
   },
-  // A 7 in clip-point blade, a steel guard and a grooved grip: 298 mm in all.
+  // A 7 in blade with a straight back, a steel guard and a grooved grip: 298 mm in all.
   knife() {
     const held = [0.86, 0.28, -0.32], blade = tint(0x868f92, 'steel'), wrap = tint(0x3b3a34, 'rubber');
-    // Half depth and middle line of the blade, from the guard to the point: the back drops to
-    // meet the edge over the last third.
-    const run = [[-4, 15, 0], [-60, 15, 0], [-108, 15, 0], [-128, 14.2, -0.6], [-146, 11.4, -2.4], [-160, 8, -4.6], [-171, 4.2, -6.6], [-178, 0.7, -8]];
+    // The back (+y) runs straight to the point. The edge (-y, the fingers' side) is straight for
+    // half the blade, then sweeps up in a belly to meet the back at the point.
+    const back = 15, bend = -92, point = -178, rows = 14;
+    const belly = z => -back + (2 * back - 0.6) * Math.max(0, (bend - z) / (bend - point)) ** 2.2;
+    const along = [-4, -50, bend, ...Array.from({ length: rows }, (_, i) => bend + (point - bend) * (i + 1) / rows)];
+    // A limb's sections stand square to its middle line, which climbs at half the belly's slope.
+    // Each is made longer by its lean, so that its ends still lie on the back and on the belly.
+    const run = along.map((z, i) => {
+      const a = along[Math.max(0, i - 1)], b = along[Math.min(along.length - 1, i + 1)];
+      const lean = (belly(b) - belly(a)) / 2 / (a - b), half = (back - belly(z)) / 2;
+      return { z, y: back - half, h: half * Math.hypot(1, lean), edge: [z - half * lean, belly(z)] };
+    });
+    // The bright ground face lies just inside the edge and follows it, narrowing at the point. It
+    // stands a little proud of the blade there, so the line between them is clean.
+    const thick = h => Math.max(0.5, 2.3 * Math.min(1, h / 12)), square = 1.15;
+    const ground = run.map(({ h, edge: [z, y] }, i) => {
+      const [az, ay] = run[Math.max(0, i - 1)].edge, [bz, by] = run[Math.min(run.length - 1, i + 1)].edge, l = Math.hypot(bz - az, by - ay), w = Math.max(0.3, Math.min(3, h * 0.25));
+      return [0, y + (az - bz) / l * w * 0.96, z + (by - ay) / l * w * 0.96, w, 1.25 * thick(h) * (1 - (1 - w / h) ** square) ** (1 / square)];
+    });
     return {
       parts: [
-        limb(run.map(([z, h, y]) => [0, y, z, h, Math.max(0.5, 2.3 * Math.min(1, h / 12))]), blade, { side: [0, 1, 0], sides: 12, square: 1.15, flat: true }),
+        limb(run.map(({ z, y, h }) => [0, y, z, h, thick(h)]), blade, { side: [0, 1, 0], sides: 12, square, flat: true }),
         // The ground edge catches the light, and a groove runs along the flat.
-        limb(run.map(([z, h, y]) => [0, y - h * 0.78, z, Math.max(0.4, h * 0.23), 0.62]), polished, { side: [0, 1, 0], sides: 8, square: 1.2, flat: true }),
+        limb(ground, polished, { side: [0, 1, 0], sides: 8, square: 1.2, flat: true }),
         ...both(s => limb([[s * 1.9, 6.5, -10, 2, 0.5], [s * 1.9, 6.5, -96, 2, 0.5]], tint(0x3d4345, 'steel'), { side: [0, 1, 0], sides: 6, flat: true })),
         slab(17, [[-5, -27, 2], [-5, 24, 2], [0, 24, 1], [0, -27, 1]], gunmetal, { bevel: 1.2 }),
         limb([[0, 0, 0, 14.5, 11], [0, 0, 20, 14.2, 10.8], [0, 0, 55, 16.4, 12], [0, 0, 92, 15, 11.2], [0, 0, 108, 15.4, 11.6]], wrap, { side: [0, 1, 0], sides: 16, flat: true, square: 2.3 }),

@@ -7,9 +7,11 @@ import { armorLevels } from './ballistics.js';
 import { allGuns, compareGuns, gunFigures } from './kit-stats.js';
 import { benchOrder } from './bench-layout.js';
 import { createKitView } from './kit-view.js';
+import { cheatRules } from './rules.js';
 
 const esc = text => String(text).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const slots = { primary: 'Primary', alternate: 'Alternate' };
+const cheats = { invulnerable: ['God Mode', 'No damage or arrest. Counts as assisted.'], ghost: ['Walk through walls', 'Counts as assisted.'], unlimitedAmmo: ['Unlimited magazine', 'Never reload.'] };
 const speeds = { supersonic: 'Supersonic', subsonic: 'Subsonic' };
 const labelOf = { nightvision: 'Night vision', thermal: 'Thermals', molotov: 'Molotov', detcord: 'Det cord', pickgun: 'Picking gun', axe: 'Axe' };
 // A row of buttons of which one is chosen.
@@ -75,13 +77,10 @@ export function createKitMenu(callbacks) {
     const armored = Math.min(rules.armoredGuards, rules.guardCount);
     const about = planning ? `${mission ? map.mission.name : map.name} · ${rules.timeOfDay} · ${rules.guardCount} guards, ${armored ? `${armored} armored` : 'no armor'}`
       : `Health ${Math.ceil(state.health)} of 100 · $${state.budget.toLocaleString()} support · mission ${callbacks.getRules().inventoryPause ? 'paused' : 'still running'}`;
-    parts.innerHTML = `<header class="kit-head"><button class="kit-back" id="kit-close" data-act="close" data-key="close">${planning ? '‹ Back' : '‹ Back to the mission'}</button><div>${planning ? flowSteps('kit') : ''}<h1 id="kit-title">Your kit</h1><p>${esc(about)}</p></div></header>
+    parts.innerHTML = `<header class="kit-head"><button class="kit-back" id="kit-close" data-act="close" data-key="close">${planning ? '‹ Back' : '‹ Back to the mission'}</button><div>${planning ? flowSteps('kit') : ''}<h1 id="kit-title">${planning ? 'Choose kit' : 'Your kit'}</h1><p>${esc(about)}</p></div></header>
       <aside class="kit-panel"><div class="kit-panel-body">${slots[selected] ? gunPanel(selected, planning, state) : itemPanel(selected, planning)}</div>
       <div class="kit-panel-foot"><p id="kit-status" role="status">${esc(note)}</p>${planning ? `
-        <label class="kit-switch kit-god-mode">
-          <span><strong>God Mode</strong><small id="god-mode-help">Prevents damage and arrest. Counts as assisted.</small></span>
-          <input type="checkbox" role="switch" id="kit-god-mode" data-key="god-mode" aria-label="God Mode" aria-describedby="god-mode-help"${rules.invulnerable ? ' checked' : ''}>
-        </label>
+        <fieldset class="kit-cheats"><legend>Cheats</legend>${cheatRules.map(key => `<label class="kit-switch"><span>${cheats[key][0]}<small id="cheat-${key}">${cheats[key][1]}</small></span><input type="checkbox" role="switch" data-cheat="${key}" data-key="cheat-${key}" aria-label="${cheats[key][0]}" aria-describedby="cheat-${key}"${rules[key] ? ' checked' : ''}></label>`).join('')}</fieldset>
         <button class="primary" data-act="deploy" id="kit-deploy" data-key="deploy">Start the mission</button>`
         : `<div class="kit-buttons"><button class="secondary" data-act="holster" data-key="holster"${kit().equipped === 'unarmed' ? ' disabled' : ''}>${kit().equipped === 'unarmed' ? 'Hands are empty' : 'Empty hands'}</button><button class="secondary" data-act="detonate" data-key="detonate">Detonate (B)</button></div><button class="secondary" data-act="restock" data-key="restock" title="Debug: refill equipment and support cash to $10,000">Refill equipment and cash (debug)</button>`}</div></aside>`;
     view?.showBench(kit(), selected);
@@ -94,7 +93,7 @@ export function createKitMenu(callbacks) {
     const kind = categoryOf(id), guns = allGuns.filter(gun => categoryOf(gun.split(':')[0]) === kind), other = slot === 'primary' ? 'alternate' : 'primary';
     const same = key === now.key, swaps = !same && kit()[other] === id;
     // The canvas must be on show, and the right size, before the list's pictures can be drawn with it.
-    parts.innerHTML = `<header class="kit-head"><button class="kit-back" data-act="bench" data-key="bench">‹ Your kit</button><div><h1 id="kit-title">Choose your ${slot}</h1></div>
+    parts.innerHTML = `<header class="kit-head"><button class="kit-back" data-act="bench" data-key="bench">‹ ${isPlanning() ? 'Choose kit' : 'Your kit'}</button><div><h1 id="kit-title">Choose your ${slot}</h1></div>
         <div class="kit-kinds" role="group" aria-label="Kind of gun">${weaponCategories.filter(([category]) => Object.keys(weapons).some(gun => categoryOf(gun) === category)).map(([category, label]) => `<button data-kind="${category}" data-key="kind-${category}" aria-pressed="${category === kind}">${label}</button>`).join('')}</div></header>
       <div class="kit-list" role="group" aria-label="Guns">${guns.map(gun => { const spec = weaponSpec(gun), at = Object.keys(slots).find(name => carried(name).key === gun); return `<button data-gun="${gun}" data-key="gun-${gun}" aria-pressed="${gun === key}"><img alt="" width="132" height="54"><span>${esc(spec.name)}<small>${spec.caliber ?? '12 gauge'}${at ? ` · your ${at}` : ''}</small></span></button>`; }).join('')}</div>
       <section class="kit-gun"><h2>${esc(weapon.name)}</h2><p>${describe(weapon)}</p><div class="kit-setup">${setup(id, weapon, config)}</div></section>
@@ -156,8 +155,8 @@ export function createKitMenu(callbacks) {
     else if (step) { const current = kit(), item = items[selected]; current.items[selected] = Math.max(0, Math.min(item.max, current.items[selected] + Number(step))); save(); render(); }
   });
   dialog.addEventListener('change', event => {
-    if (isPlanning() && event.target.id === 'kit-god-mode') {
-      callbacks.setGodMode(event.target.checked);
+    if (isPlanning() && event.target.matches('[data-cheat]')) {
+      callbacks.setCheat(event.target.dataset.cheat, event.target.checked);
       return;
     }
     const control = event.target, current = kit(); note = '';

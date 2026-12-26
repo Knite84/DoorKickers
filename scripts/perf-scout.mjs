@@ -74,8 +74,8 @@ try {
     try {
       await chrome.send('Page.navigate', { url: server.resolvedUrls.local[0] });
       if (visible) await chrome.send('Page.bringToFront');
-      await chrome.until('!!window.perfScout && !!document.querySelector("[data-action=start]")', 'the title screen');
-      await click('[data-action=start]');
+      await chrome.until('!!window.perfScout && !!document.querySelector("[data-screen=buildings], [data-screen=menu]")', 'the first screen');
+      await chrome.run('document.querySelector("[data-screen=menu] [data-action=start]")?.click()');   // older revisions open on a title screen
       await click(`[data-building="${job.map}"]`);
       if (missionsAt(job.map).length) await click('[data-mission="custom"]');
       await click('[data-screen=setup] [data-action=briefing]');

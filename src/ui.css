@@ -33,7 +33,7 @@ html { font-size: clamp(14px, 0.35vw + 11px, 20px); }
 .settings-actions { display: flex; gap: var(--sp-3); margin: var(--sp-3) 0; flex-wrap: wrap; }
 .settings-actions button { width: auto; padding: 8px 14px; }
 #settings-menu .secondary { justify-content: center; background: transparent; border: 1px solid #ffffff40; color: var(--ui-text); font-size: var(--fs-sm); }
-#settings-menu :is(.setting, .preset-label, .muted, .rules-note p, .share-row button, #rules-message) { font-size: var(--fs-sm); color: var(--ui-text); } #settings-menu :is(.muted, .rules-note, .rules-note p) { color: var(--ui-dim); }
+#settings-menu :is(.setting, .muted, .rules-note p, .share-row button, #rules-message) { font-size: var(--fs-sm); color: var(--ui-text); } #settings-menu :is(.muted, .rules-note, .rules-note p) { color: var(--ui-dim); }
 #settings-menu :is(select, .setting select) { font-size: var(--fs-sm); padding: 6px 8px; background: var(--ui-raised); color: var(--ui-text); border-color: var(--ui-line); border-radius: 2px; }
 #settings-menu .setting output { font-size: var(--fs-xs); color: var(--ui-dim); } #settings-menu h3 { font: 600 var(--fs-md) var(--ui-serif); letter-spacing: 0; text-transform: none; color: var(--ui-accent); } #settings-menu .settings-group { border-color: var(--ui-line); }
 #settings-menu .setting input[type=checkbox] { background: #4a4038; border-color: transparent; } #settings-menu .setting input[type=checkbox]::after { background: var(--ui-dim); } #settings-menu .setting input:checked { background: var(--ui-accent); } #settings-menu .setting input:checked::after { background: #1b1407; }

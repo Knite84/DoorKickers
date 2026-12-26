@@ -1,5 +1,5 @@
 /* The full-window screens (src/screens.js): sheets of paper on the loadout's wooden table.
-   The title and pause screens leave the house in view instead. Nothing smaller than 12px. */
+   The pause screen leaves the house in view instead. Nothing smaller than 12px. */
 #screens {
   --ui-panel: #f1e8d6; --ui-raised: #e7dbc4; --ui-line: #b9a88c; --ui-text: #2b241c; --ui-dim: #6b5d4c; --ui-faint: #85765f;
   --ui-accent: #e0a64a; --ui-warn: #8f5a08; --ui-danger: #a93424; --ui-ok: #2a7043; --fs-xs: max(12px, 0.8rem); --fs-sm: max(13px, 0.875rem);
@@ -20,13 +20,9 @@
 .screen :is(select, input:not([type=checkbox])) { width: 100%; padding: 0.4rem 0.5rem; font-size: var(--fs-sm); background: #fffaf0; color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: 2px; color-scheme: light; }
 .screen select:disabled { opacity: 0.5; }
 
-/* Title: the house itself, with the words on its dark side. The game's own top bar steps aside. */
 body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
-.screen[data-screen=menu] { place-items: center start; background: linear-gradient(90deg, #120e0af2 0, #120e0acc 30%, #120e0a4d 62%, #120e0a1a); color: #f3ece0; }
-.title-card { width: min(400px, 88vw); margin-left: clamp(0px, 7vw, 130px); } .title-card p { font-size: 1.05rem; color: #cbbfae; } .title-card .title-mark { margin: 0; font-size: 1rem; }
-.title-line { font-size: clamp(2.8rem, 6vw, 5.4rem) !important; line-height: 1; margin: 0.2rem 0 0.8rem -0.04em !important; } .title-card .title-note { color: #ffd08a; }
-.title-card .screen-actions { margin-top: 2rem; } .title-card .primary { padding: 1rem; font-size: 1.05rem; } .title-card .secondary { color: #f3ece0; border-color: #ffffff59; background: #0003; }
 
+.screen .screen-note { color: #ffd08a; }
 /* Missions: a sheet each, lying straight on the table. */
 .screen-table { width: min(1240px, 100%); } .screen-table header { color: #f7efe0; text-shadow: 0 2px 6px #000a; margin-bottom: 1.2rem; }
 .mission-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.3rem; }
@@ -44,6 +40,17 @@ body:is(.on-screen, :has(dialog[open])) { overflow: hidden; }
 .screen-card > .flow-steps { float: right; margin: 0.4rem 0 0 1.5rem; }   /* beside the title, so it takes no height */
 .flow-steps li { opacity: 0.72; } .flow-steps li[aria-current] { opacity: 1; font-weight: 700; } .flow-steps li.is-done::after { content: ' ✓'; }
 .flow-steps li + li::before { content: '›'; margin: 0 0.7rem; font-weight: 400; opacity: 0.7; }
+
+/* Difficulty, on both screens of the objective step. */
+.difficulty { margin-top: 1.3rem; padding: 0.8rem 1.3rem; background: var(--ui-panel); font-size: var(--fs-sm); } .screen-table .difficulty { box-shadow: 0 2px 3px #0005, 0 10px 26px #0007; }
+.screen-card .difficulty { padding: 0.9rem 0 0; border-top: 1px solid var(--ui-line); }
+.difficulty-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; } .difficulty-pick h3 { margin: 0 0.6rem 0 0; } .difficulty-pick span { color: var(--ui-dim); }
+.difficulty-pick button { width: auto; min-width: 6rem; justify-content: center; padding: 0.45rem 1rem; font-size: var(--fs-sm); background: #fffaf0; color: var(--ui-text); border: 1px solid var(--ui-line); }
+.difficulty-pick button[aria-pressed=true] { background: #2b241c; color: #f7efe0; border-color: #2b241c; font-weight: 600; }
+.difficulty summary { width: fit-content; margin-top: 0.6rem; color: var(--ui-dim); cursor: pointer; }
+.tunes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.8rem 1.8rem; margin-top: 0.8rem; } .tune { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0.3rem 0.6rem; }
+.tune output { color: var(--ui-dim); font-variant-numeric: tabular-nums; } .screen .tune input[type=range] { grid-column: 1 / -1; width: 100%; padding: 0; accent-color: #b8741a; }
+.tune.is-switch { grid-template-columns: auto 1fr; } .tune.is-switch input { width: 1rem; height: 1rem; margin: 0.15rem 0 0; accent-color: #b8741a; }
 
 /* Briefing and custom mission. */
 .briefing-grid { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: 1.8rem; margin-top: 1rem; }

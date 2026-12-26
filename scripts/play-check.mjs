@@ -12,14 +12,14 @@ import { missions, missionsAt } from '../src/missions.js';
 
 const root = join(import.meta.dirname, '..'), profile = mkdtempSync(join(tmpdir(), 'game-play-'));
 // Lets this script see the running mission. Only this server adds it; the game itself has no such thing.
-const peek = { name: 'peek', transform: (code, id) => /\/src\/main\.js(\?|$)/.test(id) ? `${code}\n;window.game = { get state() { return state; }, get map() { return map; }, screens };` : null };
+const peek = { name: 'peek', transform: (code, id) => /\/src\/main\.js(\?|$)/.test(id) ? `${code}\n;window.game = { get state() { return state; }, get map() { return map; }, restart: () => showBuildings() };` : null };
 const server = await createServer({ root, logLevel: 'error', plugins: [peek], server: { host: '127.0.0.1', port: 5191 } });
 let chrome;
 try {
   await server.listen();
   chrome = await openChrome(profile);
   await chrome.send('Page.navigate', { url: server.resolvedUrls.local[0] });
-  await chrome.until(`!!window.game && !!document.querySelector('[data-action=start]')`, 'the title screen');
+  await chrome.until(`!!window.game && !!document.querySelector('[data-screen=buildings]')`, 'the first screen');
   const click = async selector => { await chrome.until(`!!document.querySelector(${JSON.stringify(selector)})`, selector); await chrome.run(`document.querySelector(${JSON.stringify(selector)}).click()`); await sleep(100); };
   const jobs = [...Object.keys(maps).map(map => ({ name: `building ${map}`, map })), ...Object.keys(missions).map(mission => ({ name: `mission ${mission}`, mission }))];
   for (const { name, map, mission } of jobs) {
@@ -28,7 +28,7 @@ try {
     try {
       // The way a player goes: the building, then a mission there; without any, straight to a custom one.
       const building = map ?? missions[mission].map;
-      await click('[data-action=start]'); await click(`[data-building="${building}"]`);
+      await click(`[data-building="${building}"]`);
       if (missionsAt(building).length) await click(`[data-mission="${mission ?? 'custom'}"]`);
       if (map) await click('[data-screen=setup] [data-action=briefing]');
       await click('[data-action=planning]'); await click('#kit-menu[open] #kit-deploy');
@@ -42,7 +42,7 @@ try {
     if (chrome.errors.length > before) problem = chrome.errors.slice(before).join('\n');
     console.log(`${problem ? 'FAILED' : 'ok    '}  ${name}${problem ? `\n${problem}` : ''}`);
     if (problem) { process.exitCode = 1; break; }   // a broken page would fail everything after it too
-    await chrome.run(`window.game.state.status = 'planning'; window.game.screens.menu(''); 0`);
+    await chrome.run(`window.game.state.status = 'planning'; window.game.restart(); 0`);
   }
 } finally {
   await chrome?.close(); await server.close();

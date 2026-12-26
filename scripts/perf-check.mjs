@@ -82,8 +82,9 @@ try {
       const cold = performance.now();
       await chrome.send('Page.navigate', { url: server.resolvedUrls.local[0] });
       await chrome.send('Page.bringToFront');
-      await chrome.until('!!window.perfGame && !!document.querySelector("[data-action=start]")', 'the title screen');
-      await click('[data-action=start]'); await click(`[data-building="${fixture.map}"]`);
+      await chrome.until('!!window.perfGame && !!document.querySelector("[data-screen=buildings], [data-screen=menu]")', 'the first screen');
+      await chrome.run('document.querySelector("[data-screen=menu] [data-action=start]")?.click()');   // older revisions open on a title screen
+      await click(`[data-building="${fixture.map}"]`);
       if (missionsAt(fixture.map).length) await click('[data-mission="custom"]');
       await click('[data-screen=setup] [data-action=briefing]'); await click('[data-action=planning]'); await click('#kit-menu[open] #kit-deploy');
       await chrome.until('window.perfGame.ready', 'active mission and completed light capture');

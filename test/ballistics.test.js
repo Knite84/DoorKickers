@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { calibers } from '../src/calibers.js';
 import { armorLevels, energy, hitsToDrop, tuning } from '../src/ballistics.js';
 import { ammoFor, ammoTypes, weaponKey, weaponSpec, defaultLoadout } from '../src/kit.js';
-import { defaults, presets, validateRules } from '../src/rules.js';
+import { defaults, difficulties, validateRules } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 import { resolveMap } from '../src/maps/index.js';
 import { guardLook } from '../src/npc-shape.js';
@@ -125,9 +125,9 @@ test('armored guards wear what the rule says, and you can tell by looking', () =
   }
 });
 
-test('the rules reach older saved settings, and every preset is valid', () => {
+test('the rules reach older saved settings, and every difficulty is valid', () => {
   const old = validateRules({ guardCount: 5 });
   assert.deepEqual([old.gradedWounds, old.armorType], [true, 'mixed']);
-  for (const preset of Object.values(presets)) assert.doesNotThrow(() => validateRules(preset));
+  for (const guards of Object.values(difficulties)) assert.doesNotThrow(() => validateRules({ ...defaults, ...guards }));
   assert.ok(tuning.downAt > 0);
 });

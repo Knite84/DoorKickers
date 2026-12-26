@@ -15,9 +15,9 @@ try {
   chrome = await openChrome(profile, { headless: false });
   await chrome.send('Page.navigate', { url: server.resolvedUrls.local[0] });
   await chrome.send('Page.bringToFront');
-  await chrome.until('!!window.statsCheck && !!document.querySelector("[data-action=start]")', 'title screen');
+  await chrome.until('!!window.statsCheck && !!document.querySelector("[data-screen=buildings]")', 'the first screen');
   const click = async selector => { await chrome.until(`!!document.querySelector(${JSON.stringify(selector)})`, selector); await chrome.run(`document.querySelector(${JSON.stringify(selector)}).click()`); await sleep(100); };
-  await click('[data-action=start]'); await click('[data-building="courtyard"]');
+  await click('[data-building="courtyard"]');
   await click('[data-screen=setup] [data-action=briefing]'); await click('[data-action=planning]'); await click('#kit-menu[open] #kit-deploy');
   await chrome.until(`window.statsCheck.state.status === 'active' && !window.statsCheck.scene.capturingLight()`, 'active mission');
   const setPreset = async name => { await chrome.run(`document.querySelector('#graphics-preset').value = ${JSON.stringify(name)}; document.querySelector('#graphics-preset').dispatchEvent(new Event('change'))`); };

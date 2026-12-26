@@ -1,11 +1,11 @@
-// The tabbed settings dialog: Graphics, Audio, Controls, Interface and Game.
-// Graphics and Game reuse controls main.js already builds (quality, exposure,
+// The tabbed settings dialog: Graphics, Audio, Controls, Interface and Sandbox.
+// Graphics and Sandbox reuse controls main.js already builds (quality, exposure,
 // mission rules); the others are generated from settings.js.
 import { settingsSchema, bindingLabels, defaultBindings, keyLabel, rebind } from './settings.js';
 
-const tabs = [['graphics', 'Graphics'], ['audio', 'Audio'], ['controls', 'Controls'], ['interface', 'Interface'], ['game', 'Game']];
+const tabs = [['graphics', 'Graphics'], ['audio', 'Audio'], ['controls', 'Controls'], ['interface', 'Interface'], ['game', 'Sandbox']];
 
-export function createSettingsMenu({ getSettings, setSettings, getBindings, setBindings, graphicsPanel, gamePanel, onOpen, onClose }) {
+export function createSettingsMenu({ getSettings, setSettings, getBindings, setBindings, graphicsPanel, gamePanel, ruleRows, onOpen, onClose }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'settings-menu'; dialog.setAttribute('aria-labelledby', 'settings-title');
   dialog.innerHTML = `<div class="settings-head"><h2 id="settings-title">Settings</h2><button class="secondary" id="settings-close">Close</button></div>
@@ -35,9 +35,9 @@ export function createSettingsMenu({ getSettings, setSettings, getBindings, setB
   const group = name => Object.keys(settingsSchema).filter(key => settingsSchema[key].group === name).map(row);
 
   panel('graphics').append(graphicsPanel);
-  panel('audio').append(...group('Audio'));
-  panel('audio').insertAdjacentHTML('beforeend', '<p class="settings-note">Gunfire volume is in the Game tab. Music and radio chatter have no sound yet, so they have no sliders.</p>');
-  panel('interface').append(...group('Interface'));
+  panel('audio').append(...group('Audio'), ...ruleRows('audio'));
+  panel('audio').insertAdjacentHTML('beforeend', '<p class="settings-note">Music and radio chatter have no sound yet, so they have no sliders.</p>');
+  panel('interface').append(...group('Interface'), ...ruleRows('interface'));
   panel('game').append(gamePanel);
 
   // Controls: look settings and the key binding table.

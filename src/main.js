@@ -5,7 +5,7 @@ import './screens.css';
 import './kit.css';
 import './hud.css';
 import { woodBackdrop } from './wood.js';
-import { schema, defaults, presets, restoreSavedRules } from './rules.js';
+import { schema, defaults, settingsRules, sandboxRules, ruleText, restoreSavedRules } from './rules.js';
 import { buildings, maps, resolveMap } from './maps/index.js';
 import { createMission, stepMission, interact, distance, movementGait, topMoveSpeed, toggleCrouch, jump } from './simulation.js';
 import { createScene } from './scene.js';
@@ -75,9 +75,10 @@ app.innerHTML = `
       <p id="graphics-notice" class="muted" role="status" hidden>Reload the page to apply the anti-aliasing change.</p>
     </div>
     <div id="game-panel">
-      <label class="preset-label" for="preset">Starting preset</label><select id="preset">${Object.keys(presets).map(name => `<option>${name}</option>`).join('')}<option disabled>Custom</option></select>
+      <p class="settings-note">How the world itself behaves, in every mission.</p>
       <div id="settings"></div>
-      <div class="rules-note"><span>↳</span><p>Entry point, guard count, budget, and door durability apply on a new deployment. Other changes apply live. Rain reduces sight to 85%; fog to 60%.</p></div>
+      <div class="rules-note"><span>↳</span><p>What you choose on the way into a mission is not repeated here. Settings marked ↻ apply from the next mission; the others apply at once.</p></div>
+      <div class="settings-actions"><button type="button" id="sandbox-reset">Reset sandbox settings</button></div>
       <div class="share-row"><button id="export" class="quiet">Export rules ↓</button><button id="import" class="quiet">Import rules ↑</button><input type="file" id="rules-file" accept=".json,application/json" hidden></div>
       <p id="rules-message" class="muted" role="status" aria-live="polite">Saved automatically on this browser.</p>
     </div>
@@ -171,35 +172,37 @@ catch (error) {
   console.error(error);
 }
 const settings = $('#settings');
-for (const group of [...new Set(Object.values(schema).map(field => field.group))]) {
+const ruleRow = key => {
+  const field = schema[key];
+  const row = document.createElement('div'); row.className = 'setting';
+  const boolean = typeof field.value === 'boolean';
+  row.innerHTML = `<label for="rule-${key}">${field.label}${field.setup ? '<span class="setup-mark" title="Applies on new deployment"> ↻</span>' : ''}</label>${boolean ? `<input id="rule-${key}" type="checkbox" role="switch">` : field.options ? `<select id="rule-${key}">${field.options.map(option => `<option>${option}</option>`).join('')}</select>` : `<output for="rule-${key}" id="value-${key}"></output><input id="rule-${key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}">`}`;
+  const control = row.querySelector('input, select');
+  control.addEventListener('input', () => {
+    rules[key] = boolean ? control.checked : field.options ? control.value : Number(control.value);
+    syncRules(); saveRules();
+    $('#rules-message').textContent = field.setup ? 'Applies from the next mission.' : 'Rule updated. Your sandbox, your call.';
+  });
+  return row;
+};
+for (const group of [...new Set(sandboxRules.map(key => schema[key].group))]) {
   const section = document.createElement('section');
   section.className = 'settings-group';
-  section.innerHTML = `<h3>${group}</h3>${group === 'Mission' ? '<p class="muted">The designed missions set their own goal, guards, armor and time of day. These are for a custom mission.</p>' : ''}`;
-  for (const [key, field] of Object.entries(schema).filter(([, field]) => field.group === group)) {
-    const row = document.createElement('div'); row.className = 'setting';
-    const boolean = typeof field.value === 'boolean';
-    row.innerHTML = `<label for="rule-${key}">${field.label}${field.setup ? '<span class="setup-mark" title="Applies on new deployment"> ↻</span>' : ''}</label>${boolean ? `<input id="rule-${key}" type="checkbox" role="switch">` : field.options ? `<select id="rule-${key}">${field.options.map(option => `<option>${option}</option>`).join('')}</select>` : `<output for="rule-${key}" id="value-${key}"></output><input id="rule-${key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}">`}`;
-    const control = row.querySelector('input, select');
-    control.addEventListener('input', () => {
-      rules[key] = boolean ? control.checked : field.options ? control.value : Number(control.value);
-      $('#preset').value = 'Custom';
-      syncRules(); saveRules();
-      $('#rules-message').textContent = field.setup ? 'Change queued. Use New deployment to apply.' : 'Rule updated. Your sandbox, your call.';
-    });
-    section.append(row);
-  }
+  section.innerHTML = `<h3>${group}</h3>`;
+  section.append(...sandboxRules.filter(key => schema[key].group === group).map(ruleRow));
   settings.append(section);
 }
+// Rules shown in another tab of Settings. They wait beside the panels until the dialog takes them.
+const tabRows = Object.fromEntries(['audio', 'interface'].map(tab => [tab, settingsRules.filter(key => schema[key].tab === tab).map(ruleRow)]));
+$('#panel-sources').append(...Object.values(tabRows).flat());
 function syncRules() {
-  for (const [key, field] of Object.entries(schema)) {
-    const control = $(`#rule-${key}`);
+  for (const key of settingsRules) {
+    const field = schema[key], control = $(`#rule-${key}`);
     if (typeof field.value === 'boolean') control.checked = rules[key];
     else control.value = rules[key];
     const output = $(`#value-${key}`);
-    if (output) output.textContent = field.unit === '$' ? `$${rules[key].toLocaleString()}` : `${rules[key]}${field.unit ? ` ${field.unit}` : ''}`;
+    if (output) output.textContent = ruleText(key, rules[key]);
   }
-  const preset = Object.entries(presets).find(([, p]) => Object.keys(schema).every(key => p[key] === rules[key]));
-  $('#preset').value = preset?.[0] ?? 'Custom';
 }
 function saveRules() {
   try { localStorage.setItem('stealth-rules-v1', JSON.stringify(rules)); }
@@ -207,9 +210,10 @@ function saveRules() {
 }
 syncRules();
 saveRules();
-$('#preset').addEventListener('change', event => {
-  rules = { ...presets[event.target.value] }; syncRules(); saveRules();
-  $('#rules-message').textContent = 'Preset loaded. Deploy again to apply its guard count and budget.';
+$('#sandbox-reset').addEventListener('click', () => {
+  for (const key of sandboxRules) rules[key] = defaults[key];
+  syncRules(); saveRules();
+  $('#rules-message').textContent = 'Sandbox settings are back to normal. Those marked ↻ apply from the next mission.';
 });
 // Long enough to read the map's description once, then it gets out of the way.
 const briefingSeconds = 15;
@@ -327,7 +331,7 @@ let menuWasActive = false, menuPaused = false;
 woodBackdrop();
 const kitMenu = createKitMenu({
   getState: () => state, getRules: () => planned().rules, getPlan: planned, getLoadout: () => loadout, saveLoadout, deploy,
-  setGodMode: enabled => { rules.invulnerable = enabled; syncRules(); saveRules(); },
+  setCheat: (key, on) => { rules[key] = on; saveRules(); },
   onOpen: mode => {
     if (mapOpen) toggleMap();
     menuVisible = true; menuWasActive = state.status === 'active'; menuPaused = mode === 'planning' || rules.inventoryPause;
@@ -531,14 +535,14 @@ function bestFor({ map: site, rules: setup }) {
   const guards = setup.guardVariation ? Math.min(setup.guardCount, 8) : Math.min(setup.guardCount, site.patrols.length);
   return records[recordKey({ map: site.mission?.id ?? site.id, objective: missionType(setup).goals.join('+'), guards, assisted: assistedBy(setup), team: setup.teammate !== 'none' })];
 }
-function showBuildings() {
+function showBuildings(note = webglFailed ? '3D rendering is unavailable. This prototype needs a browser with WebGL2 and hardware acceleration enabled.' : '') {
   const list = Object.entries(buildings).map(([id, about]) => { const here = missionsAt(id); return { id, map: maps[id], about, missions: here.length, done: here.filter(bestAt).length }; });
-  screens.buildings({ list, chosen: plannedMap });
+  screens.buildings({ list, chosen: plannedMap, note });
 }
 const bestAt = id => bestFor({ map: missionMap(id), rules: missionRules(rules, id) });
 function showMissions() {
   const list = missionsAt(plannedMap).map(id => ({ id, ...missions[id], best: bestAt(id) }));
-  screens.missions({ map: resolveMap(plannedMap), list, custom: `${missionType(rules).name.toLowerCase()} · ${rules.guardCount} guards`, planned: plannedMission });
+  screens.missions({ map: resolveMap(plannedMap), list, custom: `${missionType(rules).name.toLowerCase()} · ${rules.guardCount} guards`, planned: plannedMission, rules });
 }
 // Settings and the planning screen can change what these show.
 function refreshScreen() {
@@ -573,7 +577,7 @@ let settingsWasActive = false;
 const settingsMenu = createSettingsMenu({
   getSettings: () => playerSettings, setSettings: next => { playerSettings = next; saveSettings(playerSettings); applySettings(); },
   getBindings: () => bindings, setBindings: next => { bindings = next; lookup = actionLookup(bindings); saveBindings(bindings); renderHints(); },
-  graphicsPanel: $('#graphics-panel'), gamePanel: $('#game-panel'),
+  graphicsPanel: $('#graphics-panel'), gamePanel: $('#game-panel'), ruleRows: tab => tabRows[tab],
   onOpen: () => {
     if (mapOpen) toggleMap();
     menuVisible = true; settingsWasActive = state.status === 'active';
@@ -583,13 +587,13 @@ const settingsMenu = createSettingsMenu({
   onClose: () => { menuVisible = false; if (settingsWasActive && state.status === 'paused') state.status = 'active'; if (screens.current()) refreshScreen(); else canvas.focus(); },
 });
 Object.assign(screenActions, {
-  start: showBuildings, chooseBuilding, missions: showMissions, choose: chooseMission, setup: showSetup, briefing: () => showBriefing(), changeSetup: (key, value) => { rules[key] = value; syncRules(); saveRules(); showSetup(); }, changeRoute, redraw: () => showBriefing({ keepFloor: true }), next: () => chooseMission(nextMission(map.mission?.id)), changeMission: (key, value) => { rules[key] = value; syncRules(); saveRules(); showBriefing({ keepFloor: true }); }, settings: () => settingsMenu.open(), menu: () => screens.menu(), planning: () => kitMenu.open('planning'), deploy: () => deploy(), retry: () => deploy({ again: true }), resume,
+  start: () => showBuildings(), chooseBuilding, missions: showMissions, choose: chooseMission, setup: showSetup, briefing: () => showBriefing(), changeSetup: (key, value) => { rules[key] = value; syncRules(); saveRules(); showSetup(); }, changeDifficulty: next => { Object.assign(rules, next); saveRules(); }, changeRoute, redraw: () => showBriefing({ keepFloor: true }), next: () => chooseMission(nextMission(map.mission?.id)), changeMission: (key, value) => { rules[key] = value; syncRules(); saveRules(); showBriefing({ keepFloor: true }); }, settings: () => settingsMenu.open(), planning: () => kitMenu.open('planning'), deploy: () => deploy(), retry: () => deploy({ again: true }), resume,
   loadout: () => kitMenu.open('inventory'),
-  abort: () => { releaseMouse(); state.status = 'planning'; screens.menu('Mission aborted.'); },
+  abort: () => { releaseMouse(); state.status = 'planning'; showBuildings('Mission aborted.'); },
 });
 $('#scan').addEventListener('click', () => {
   if (!mapOpen || state.status !== 'paused' || state.scanUntil > state.elapsed) return;
-  if (state.budget < 250) return message('Not enough support funds. Change budget and deploy again, or enable free live tracking.');
+  if (state.budget < 250) return message('Not enough support funds. Choose more, or live tracking, when you plan the next mission.');
   state.budget -= 250; state.scanUntil = state.elapsed + 10;
   message('Intel pulse active: all guards tracked for 10 mission seconds.');
   $('#world').focus();
@@ -603,7 +607,7 @@ $('#export').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, rules }, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a'); link.href = url; link.download = 'sandbox-rules.json'; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  $('#rules-message').textContent = 'Rules exported. Share them or keep them as your own preset.';
+  $('#rules-message').textContent = 'Rules exported. Share them, or keep them to load again.';
 });
 $('#import').addEventListener('click', () => $('#rules-file').click());
 $('#rules-file').addEventListener('change', async event => {
@@ -681,12 +685,12 @@ document.addEventListener('visibilitychange', () => {
   resetStats();
   if (document.hidden && state.status === 'active') pause();
 });
-screens.menu(webglFailed ? '3D rendering is unavailable. This prototype needs a browser with WebGL2 and hardware acceleration enabled.' : '');
+showBuildings();
 let previous = performance.now(), oldStatus = state.status;
 const clock = createClock();
 let shoveSaid = null, stepBefore = null, feelView = null, feelBefore = null;
-// The building is not drawn behind a screen that hides it, and only now and then behind the title
-// and pause screens, where it shows through but stands still.
+// The building is not drawn behind a screen that hides it, and only now and then behind the pause
+// screen, where it shows through but stands still.
 let preparing = false, lastDrawn = -Infinity;
 // Shaders are made ready first, side by side, so that the first picture does not freeze the page.
 // If the browser never says they are, the picture is drawn anyway.
@@ -801,7 +805,7 @@ function frame(now) {
   $('#damage-overlay').style.opacity = state.hurtUntil > state.elapsed ? '0.45' : '0';
   $('#flash-overlay').style.opacity = Math.max(0, (state.flashUntil - state.elapsed) / 1.5) * 0.9;
   const equipped = state.inventory.equipped;
-  document.body.classList.toggle('on-screen', !!screens.current() && screens.current() !== 'pause'); document.body.classList.toggle('on-title', screens.current() === 'menu');
+  document.body.classList.toggle('on-screen', !!screens.current() && screens.current() !== 'pause');
   if (state.shoveNote && state.shoveNote !== shoveSaid) { shoveSaid = state.shoveNote; message(shoveSaid.text, 3); }
   if (state.status === 'active') {
     observeMission(timelineHolder.current, state, rules);

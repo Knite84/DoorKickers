@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { maps, resolveMap } from '../src/maps/index.js';
-import { defaults, presets, validateRules } from '../src/rules.js';
+import { defaults, difficulties, validateRules } from '../src/rules.js';
 import { createMission, distance, interact, jump, stepMission } from '../src/simulation.js';
 import { assistedBy, captivePlaces, challengeStatus, goalPoint, goalText, interactionTarget, missionTypes, objectiveMarks, readyToExtract } from '../src/objectives.js';
 import { findGuardPath } from '../src/navigation.js';
@@ -121,7 +121,7 @@ test('challenges: broken ones show, and the mission goes on', () => {
   state.guards[1].target = null; wait(m, 0.1); assert.deepEqual(broken(), ['noKills', 'unseen'], 'being seen is not forgotten');
   state.elapsed = 61; assert.deepEqual(broken(), ['noKills', 'unseen', 'time1']); assert.equal(state.status, 'active');
   assert.deepEqual(challengeStatus(mission('archive').state), [], 'none unless chosen');
-  for (const preset of Object.values(presets)) assert.doesNotThrow(() => validateRules(preset));
+  for (const guards of Object.values(difficulties)) assert.doesNotThrow(() => validateRules({ ...defaults, ...guards }));
 });
 
 test('damage taken adds up, whatever a med kit puts back', () => {

@@ -1,6 +1,6 @@
 # Handoff
 
-Updated 2026-12-23. The current state of the project for a fresh session. Keep it short: replace outdated lines instead of adding history. The history is in `git log` and in the **Built** and **Status** notes of the two plans.
+Updated 2026-12-26. The current state of the project for a fresh session. Keep it short: replace outdated lines instead of adding history. The history is in `git log` and in the **Built** and **Status** notes of the two plans.
 
 **Read in this order:**
 1. This file.
@@ -13,7 +13,7 @@ Updated 2026-12-23. The current state of the project for a fresh session. Keep i
 - Everything built so far is on `main`, pushed, and live at https://knite84.github.io/DoorKickers/. Pushing `main` runs the tests and publishes the site. Changes made on or after 2026-12-23 may not be committed: run `git status` and `git log -3` first.
 - Five buildings (courtyard, partitions, Meridian Lodge, Martelli House, New Haven) and three designed missions, all at Martelli (`src/missions.js`).
 - **Every numbered polish step except phase 8 is built (◐), and almost nothing has been checked by the owner.** Don't redo built steps, and don't treat them as finished.
-- Newest work, all awaiting the owner's check: straighter wrists on every gun and tool (2026-12-23, effort 9; the owner chose this over also reshaping the thumb and wrist), speed-ups that leave the look alone (2026-12-23, effort 8), pistols that fire as fast as you click (2026-12-23; an early click also waits for any one-shot-per-click gun, `clickWaits` in `src/combat-input.js`), choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
+- Newest work, all awaiting the owner's check: no title screen, the page opens on Choose location, then Choose objective, Plan operation and Choose kit, and every rule sits where it belongs: Difficulty (Easy, Normal, Hard) on the objective step in place of the old presets, intel and support funds on the plan, cheats on the kit screen, the rest in Settings (2026-12-26; the numbers behind Easy and Hard are a first guess nobody has played), a knife whose edge sweeps up to a straight back (2026-12-26), straighter wrists on every gun and tool (2026-12-23, effort 9; the owner chose this over also reshaping the thumb and wrist), speed-ups that leave the look alone (2026-12-23, effort 8), pistols that fire as fast as you click (2026-12-23; an early click also waits for any one-shot-per-click gun, `clickWaits` in `src/combat-input.js`), choosing the building as the first step of a new game (2026-12-23), stopping power (2026-12-23, after the owner saw 8.6 chest hits fail to drop guards: arms no longer shield the chest, heavy rounds always drop and bleed out, and armor that stops one, or a solid core, leaves the guard winded on a knee), the owner's seven fixes of 2026-12-23 (open doors take damage, handles opposite the hinges, guards look around instead of spinning, map then kit then start, sounds without beeps or birds, the pistol points ahead, guards with pistols or submachine guns), New Haven, how bodies fall, armored guards, the HUD, the loadout and menu screens, tools and throwables, firearm models, furniture materials and physics.
 
 ## Good next work
 
@@ -57,7 +57,8 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 - **The light arrives a moment after a door moves,** from a worker (`src/light-worker.js`). What it needs from a map is listed in `lightMap` (`src/light-field.js`): add to that if the light reads something new.
 - **Tests never load `src/scene.js` or `src/main.js`.** All of them can pass while the game does not start. Run `npm run play-check`.
 - **Tests about bare guards** must set `armoredGuards: 0`; tests about a guard's pistol, `guardGuns: 'pistols'`.
-- **Every start goes building, mission, kit, start** (`src/flow-steps.js`): only the kit screen starts a mission, apart from "Try again" and "Play again", which replay the last one at once.
+- **Each rule is asked for in one place.** `chosenOn` in `src/rules.js` names the step that asks for it; rules without one are in Settings, under Sandbox unless `tab` says otherwise. Difficulty changes only `difficultyRules`.
+- **Every start goes location, objective, plan, kit** (`src/flow-steps.js`): only the kit screen starts a mission, apart from "Try again" and "Play again", which replay the last one at once.
 - **Mission `intel` must stay true;** `test/missions.test.js` checks it. `planned()` in `main.js` is the one place that combines a mission with the player's rules.
 - **Storeys are 3.2 m** in the light field, contact shading and guard sight.
 - **Many files have Windows line endings.** Keep each file's own; a careless `sed` changes the whole file.
@@ -69,6 +70,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 | What | Where |
 |---|---|
 | Rules and sliders, with defaults | `src/rules.js` |
+| Easy, Normal and Hard | `difficulties` in `src/rules.js` |
 | Designed missions | `src/missions.js` |
 | Cartridges, penetration, armor | `src/calibers.js`, `src/ballistics.js` |
 | What one heavy round does | `heavy`, `clings` in `src/ballistics.js`; `heavyHits` in `src/guard-wounds.js` |
@@ -116,7 +118,7 @@ A session can't do these. Remind the owner when relevant; don't block on them.
 
 - **Run `views` and `play-check` one at a time.** Together, one timed out and the other never ended.
 - In `views`, add cameras at the end and leave the existing ones alone. Unchanged Martelli pictures come out identical byte for byte, so `cmp` finds any change; `screen-loadout` and `newhaven-storage` can differ a little.
-- `npm run dev` starts the game (port 5173). To play a building: Start a mission → the building → Custom mission (buildings without designed missions go straight there). **M** opens the map, **F** switches floors, and holding **`** shows the whole HUD. "Live guard tracking" in Settings → Game shows the guards.
+- `npm run dev` starts the game (port 5173). To play a building: the building → Custom mission (buildings without designed missions go straight there). **M** opens the map, **F** switches floors, and holding **`** shows the whole HUD. "Every guard, live" on Plan operation shows the guards on the map.
 - **Preview pages** (`/scripts/*.html` on the dev server): `interior-preview` (the real renderer from fixed places, with frame times), `furniture-preview`, `weapon-preview`, `tool-preview`, `npc-preview`, `guard-study`, `fall-study`, and others for cover, lighting and windows.
 - The desktop app's browser pane may slow a hidden page to about one frame a second, so don't time frames there. `scripts/score/chrome.mjs` drives a hidden Chrome with the graphics card, which can.
 

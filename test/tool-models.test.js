@@ -118,3 +118,18 @@ test('a thrown thing tumbles in the air and rolls lying down', () => {
   const still = q.clone(); tumble(q, { velocity: [0, 0, 0], settled: true }, 0.03, 1 / 60); assert.ok(still.angleTo(q) < 1e-6);
   for (const id of ['grenade', 'flashbang', 'molotov']) assert.ok(toolModels[id].lies < thrown.radius, id);
 });
+
+test('the knife has a straight back, and its edge sweeps up to meet it at the point', () => {
+  const [blade] = toolModels.knife.parts, p = buildParts([blade]).attributes.position, rows = new Map();
+  // The outline of the blade from the side: how high and how low it reaches every 4 mm, from the guard to the point.
+  for (let i = 0; i < p.count; i += 3) for (const [a, b] of [[i, i + 1], [i + 1, i + 2], [i + 2, i]]) for (let z = -8; z >= -176; z -= 4) {
+    const za = p.getZ(a) * 1000, zb = p.getZ(b) * 1000; if (za === zb || (za - z) * (zb - z) > 0) continue;
+    const y = (p.getY(a) + (p.getY(b) - p.getY(a)) * (z - za) / (zb - za) - BORE) * 1000, row = rows.get(z) ?? [Infinity, -Infinity];
+    rows.set(z, [Math.min(row[0], y), Math.max(row[1], y)]);
+  }
+  const lows = [...rows.values()].map(r => r[0]), highs = [...rows.values()].map(r => r[1]);
+  assert.equal(rows.size, 43);
+  assert.ok(Math.max(...highs) - Math.min(...highs) < 0.5, `the back bends by ${(Math.max(...highs) - Math.min(...highs)).toFixed(1)} mm`);
+  assert.ok(lows.every((y, i) => !i || y >= lows[i - 1] - 0.01), 'the edge only ever climbs');
+  assert.ok(lows.at(-1) - lows[0] > 25, `the edge climbs ${(lows.at(-1) - lows[0]).toFixed(1)} mm`);
+});

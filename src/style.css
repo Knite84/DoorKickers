@@ -17,9 +17,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; }
 .primary { margin-top: 23px; color: #1d2b21; background: #c6dca8; }
 .secondary { border: 1px solid #57684f; color: #d6e3c8; background: #233529; }
 kbd { font: 9px monospace; border: 1px solid #6b7e5d77; border-radius: 3px; padding: 3px 5px; margin-right: 4px; color: #d9e2c9; }
-.preset-label { font-size: 10px; color: #b0bda6; display: block; margin-bottom: 8px; }
 select { border: 1px solid #475640; border-radius: 4px; background: #202f25; color: #dce5d0; padding: 9px 10px; }
-#preset { width: 100%; font-size: 12px; }
 .settings-group { margin-top: 24px; padding-top: 18px; border-top: 1px solid #35432f; }
 h3 { margin: 0 0 18px; text-transform: uppercase; font: 10px monospace; letter-spacing: 1.6px; color: #c4d6b0; }
 .setting { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 0 0 15px; gap: 8px; font-size: 11px; color: #b9c6b0; }
