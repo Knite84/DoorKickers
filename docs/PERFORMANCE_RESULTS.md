@@ -2,21 +2,21 @@
 
 Updated 2026-12-26. See the [plan](LOW_SPEC_PERFORMANCE_PLAN.md), [per-run data](PERFORMANCE_RUNS.md) and [archived development journal](PERFORMANCE_HISTORY.md). Raw JSON, screenshots and CSV files stay in the local ignored `perf-results/` directory.
 
-## Current handoff — candidate based on b6f6244
+## Current handoff - candidate 9e7f63e
 
-The working tree contains the Phase 2 and Phase 3 implementation, audited corrections, and a benchmark-only Phase 4 candidate. **Live acceptance is open.** All timing tables below describe earlier revisions. No speedup has been measured for this candidate; the normal game still executes both structural display loops every draw.
+Revision `9e7f63e` contains the Phase 2 and Phase 3 implementation, audited corrections, and the benchmark-only Phase 4 candidate. **Phase 4 desktop timing gate did not pass; live Phase 2/3 acceptance remains open.** The six new captures were valid and demonstrate less structural CPU work but not an improvement in frame p95. The normal game still executes both structural display loops every draw.
 
 - **Phase 1 follow-up.** HUD clamp loss uses the rolling window and excludes the first frame after interruption. GPU query polling skips the just-ended query and drops obsolete handles after context restoration.
 - **Phase 2.** Performance and independent graphics controls are wired through the settings panel and scene. Medium remains the default. Performance disables dynamic sun shadows and post effects, caps resolution at 720p and reduces rain and impact effects. Reduced chip visibility retains physics for landing sounds. Dust uses fewer active particles with matching random draws. Existing preset defaults are covered by tests.
 - **Phase 3.** The optional 30/60 FPS controller starts at the preset ceiling. It suspends during interruptions, probes upward and recovers detail when repeated reductions achieve little. Automatic mode defaults to Off. The audit corrected resets caused by unrelated effect overrides, guarded subpixel buffers and invalid DPR, tightened allowed resize reasons/directions and captured the starting size atomically. The fixed-preset suite always runs at DPR 1. For standalone high-DPR captures set `DOOR_KICKERS_PERF_DPR=2` and restore the environment afterward.
-- **Phase 4.** The mutation audit and pure predicate extraction are complete. The opt-in benchmark measures the original loops, or tests a byte-scan cache with timing that includes the scan. Diagnostic mode independently computes the former inline predicates and throws on any visibility mismatch. CPU-side checks run the actual loop code and compare every instance matrix across five buildings. No cache is enabled in production; do not promote it until the live timing and equivalence gates pass.
-- **Verification.** The prior handoff recorded 728 passing Node tests. This pass completed **752/752 Node tests** and a successful production build (existing chunk-size warning). The Phase 2/3 audit passed 28 focused tests; the structural profiling, comparison and visibility tests are included in the full suite. Both `npm run play-check` and `npm run stats-check` were attempted, but failed before navigation with `Chrome did not start` from `scripts/score/chrome.mjs`. No live benchmark or visual acceptance data was collected. Do not repeat these commands in the same restricted environment simply to obtain the same error.
+- **Phase 4.** The mutation audit and pure predicate extraction are complete. The opt-in benchmark tests a byte-scan cache with timing that includes the scan. Diagnostic mode independently computes the former inline predicates and throws on any visibility mismatch. CPU-side checks run the actual loop code and compare every instance matrix across five buildings. The owner ran the paired desktop exterior benchmark: six valid captures, `timing-failed`. Retain the experiment for a slower machine if available; no cache is enabled in production. Do not repeat this desktop comparison or promote the cache without stronger evidence.
+- **Verification.** The prior handoff recorded 728 passing Node tests. Implementation completed **752/752 Node tests** and a successful production build (existing chunk-size warning). The Phase 2/3 audit passed 28 focused tests; the structural profiling, comparison and visibility tests are included in the full suite. Both `npm run play-check` and `npm run stats-check` were attempted in the restricted environment, but failed before navigation with `Chrome did not start`. The owner subsequently collected the valid live Phase 4 captures on the desktop. Full visual and gameplay acceptance is still open.
 
 ### Next session
 
 1. Start with `npm run play-check` and `npm run stats-check` where Chrome can launch. The latter checks independent effects, reset, shadow restoration and ten Performance/High cycles. Inspect the resource table, check map replacement separately and complete the visual and gameplay checks below. Preserve the user's changes and resolve any failures before accepting the candidate.
 2. After committing the candidate and measurement scripts, start with a targeted fixed comparison from the reproduction section. For the new settings use `npm run perf-check -- --preset Performance --target off --scenario exterior --label candidate-performance` and `npm run perf-check -- --preset Medium --target 30 --scenario exterior --label candidate-auto30`. Use fresh labels. Read the local reports directly. The old 15 passing groups remain evidence for instrumentation only.
-3. **Phase 4 is prepared for measurement, not accepted.** Run the targeted structural comparison below after committing the candidate. If the CPU gate fails or timings are too coarse, keep the current production loops and archive the measurements. If it passes, run the live equivalence and visual checks before promoting the cache. Phase 5 remains conditional on its separate geometry/GPU entry gate.
+3. **Phase 4 desktop decision: do not promote the cache.** The completed exterior comparison is archived below; do not request retries or other desktop cache comparisons simply to chase the gate. A fresh targeted run on a genuinely slower machine is worthwhile if available, followed by live equivalence and visual checks only if warranted. Phase 5 is deferred: the refresh-limited desktop comparison does not establish significant main-view geometry cost in a slow scene or a GPU-time improvement from omitting it.
 
 ## Phase 4 structural visibility audit and decision
 
@@ -38,7 +38,25 @@ Choose the safe preallocated byte scan instead of an explicit revision counter: 
 
 Node equivalence checks cover original versus candidate matrices for all five buildings, same-tick direct writes, unchanged idle, floor switching, new arrays, invalidation and rail rotations. Separate tests exercise indirect support collapse and two damage calls in one tick. Browser validation still needs the actual live scenarios and visual checks; these CPU-side tests do not prove identical final pixels or a measurable frame-time savings.
 
-### Targeted structural comparison (after committing the candidate)
+### Desktop structural comparison — completed
+
+`perf-results/phase4-structure-exterior/report.json`, app and harness `9e7f63e`, New Haven exterior, Medium fixed at 1632 x 918, DPR 1, GPU timer off, RTX 4070 SUPER. Six valid 60-second captures in A/B, B/A, A/B order, all with zero intervals over 100 ms. The raw data remains intact; see [per-run summary](PERFORMANCE_RUNS.md#phase-4-structural-visibility).
+
+| Metric (median of three runs per mode) | Original | Cache candidate |
+|---|---:|---:|
+| Drawn FPS | 159.86 | 159.86 |
+| Frame p95 (ms) | 6.40 | 6.40 |
+| CPU submit (ms) | 2.90 | 2.80 |
+| Total JS (ms) | 3.20 | 3.10 |
+| Structural median (ms) | 0.20 | 0.00 |
+| Structural p95 (ms) | 0.30 | 0.10 |
+| Structural mean per draw (ms; exploratory) | 0.189 | 0.051 |
+| Wall/trim loop entries visited per draw | 10,961 | 0 |
+| Draws skipping both loops | 0% | 100% |
+
+The structural median difference was `0.19999998807907104` ms, narrowly below the absolute 0.2 ms gate in the runner. This is a floating-point/timer-quantization boundary, not evidence of a meaningful 0.000000012 ms shortfall. The timer's roughly 0.1 ms granularity also means the 0.00 ms median is not zero CPU work. As a cross-check, taking the median of each run's mean structural duration gives approximately 0.138 ms (73%) savings including the byte scan, below the 0.2 ms gate; no frame p95 improvement was measured. The average-based calculation is exploratory, not a replacement acceptance criterion. The desktop remains refresh-limited near 160 FPS. Decision: leave the default path unchanged, retain the benchmark-only experiment and all six valid records, and prioritize the outstanding graphics-control and lower-spec hardware acceptance. Do not loosen the gate or round the result into a pass.
+
+### Reproducing the targeted structural comparison
 
 Use a fresh label on a machine where Chrome launches. Start with the exterior case; this is a single automated comparison, not six manually launched tests. It first measures the original loops, then alternates A/B, B/A, A/B (three valid 60-second captures each). The runner verifies matching hardware, fixture, revision, graphics, source and mode, stops on invalid data, preserves raw captures, and writes `perf-results/<label>/report.json`. Do not rerun the old Phase 1 matrix just to collect these measurements.
 

@@ -163,3 +163,18 @@ Numeric pass covers the single-run timing thresholds only. It does not establish
 | phase1-medium-rain-04/rain-01 | d4e4861 | newhaven / rain | Medium | off | 1632x918 | 159.86 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 | - | 692 / 759805 | 4276.90 | Yes | Paired |
 | phase1-medium-rain-05/rain-01 | d4e4861 | newhaven / rain | Medium | off | 1632x918 | 159.91 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 | - | 692 / 759721 | 4237.80 | Yes | Paired |
 | phase1-medium-rain-06/rain-01 | 462170b | newhaven / rain | Medium | off | 1632x918 | 159.83 | 6.30 / 6.40 / 6.40 | 0 | 0.00 / 3.00 / 3.20 | - | 692 / 759805 | 4072.90 | Yes | Paired |
+
+## Phase 4 structural visibility
+
+All six records are valid, on revision `9e7f63e`, Medium fixed, New Haven exterior, DPR 1, 1632 x 918 buffer, GPU queries off. The raw files are `perf-results/phase4-structure-exterior-NN/exterior-01.json`. Zero scale changes and zero intervals over 100 ms for all runs. The original and candidate paths had median 689 draw calls in each run. These runs are additional to the Phase 0/1 evidence above; the comparison did not pass the Phase 4 timing gate.
+
+| Run suffix | Mode | FPS | Frame p50 / p95 / p99 (ms) | Submit / JS (ms) | Triangles | Structural median / p95 (ms) | Structural mean (ms) | Loop visits per draw (median) |
+|---|---|---:|---|---|---:|---|---:|---:|
+| 01 | Original | 159.86 | 6.30 / 6.40 / 6.40 | 3.00 / 3.20 | 751885 | 0.20 / 0.30 | 0.191 | 10961 |
+| 02 | Cache | 159.86 | 6.30 / 6.40 / 6.40 | 2.80 / 3.10 | 751885 | 0.00 / 0.10 | 0.051 | 0 |
+| 03 | Cache | 159.91 | 6.30 / 6.40 / 6.40 | 2.80 / 3.00 | 751801 | 0.00 / 0.10 | 0.050 | 0 |
+| 04 | Original | 159.88 | 6.30 / 6.40 / 6.40 | 2.90 / 3.20 | 751885 | 0.20 / 0.30 | 0.189 | 10961 |
+| 05 | Original | 159.86 | 6.30 / 6.40 / 6.40 | 2.90 / 3.10 | 751885 | 0.20 / 0.30 | 0.186 | 10961 |
+| 06 | Cache | 159.86 | 6.30 / 6.40 / 6.40 | 2.80 / 3.10 | 751885 | 0.00 / 0.10 | 0.052 | 0 |
+
+Structural mean is the arithmetic mean of recorded per-draw samples within each run (exploratory only). A zero median is limited by browser timing precision, and zero loop visits excludes the still-executed byte scan. See the decision in [performance results](PERFORMANCE_RESULTS.md#desktop-structural-comparison--completed).
