@@ -91,6 +91,8 @@ const contains = (x, z, polygon = outline) => {
 // it, and a retaining wall continues each side wall's line toward the lake.
 // Grades are linear in plan z: 0 at LAKE_EDGE, Main at each side's top.
 const LAKE_EDGE = 40, STRIP = 100;
+// The front yard ends here (z 19 m), at the public sidewalk; the street lies beyond.
+const FRONT = 1450, FENCE = FRONT - 5;
 const westGrade = z => main * Math.max(0, Math.min(1, (z - LAKE_EDGE) / (476 - LAKE_EDGE)));
 const eastGrade = z => main * Math.max(0, Math.min(1, (z - LAKE_EDGE) / (646 - LAKE_EDGE)));
 const slopes = [], retainingWalls = [];
@@ -124,7 +126,7 @@ retaining(1188 + STRIP, 452, 1188 + STRIP, 646, flat(main), eastGrade); retainin
 
 // Merge each scan strip into rectangles, excluding the complete return stairwell.
 const xs = [...new Set([-200, 1400, 510, 620, 248 - STRIP, 1133 + STRIP, 1188 + STRIP, ...outline.map(p => p[0]), ...garagePolygon.map(p => p[0])])].sort((a,b) => a-b);
-const zs = [...new Set([140, 198, 510, 640, 1100, 1130, 1200, ...outline.map(p => p[1]), ...garagePolygon.map(p => p[1])])].sort((a,b) => a-b);
+const zs = [...new Set([140, 198, 510, 640, 1100, 1130, FRONT, ...outline.map(p => p[1]), ...garagePolygon.map(p => p[1])])].sort((a,b) => a-b);
 for (let j = 0; j < zs.length - 1; j++) {
   for (const outdoor of [false, true]) {
     let start = null;
@@ -164,29 +166,54 @@ const trees = [[-11, 264, 0.42, 7.5], [912, 1045, 0.36, 6.5], [603, 905, 0.2, 3.
   return { position: point(x, z), base, trunk: trunk, trunkHeight: Math.min(2.6, height * 0.4), height, canopy: height * 0.32 };
 });
 // Boundary dressing (drawn only, step 4.3 leftovers). An iron fence runs just inside the
-// west, east and front edges, following the side-yard grades, with gaps for the driveway and
-// the front walk. Shrubs line it and the walk; a low curb edges the driveway and the walk.
+// west and east edges, following the side-yard grades. The front is open to the street, as in
+// the photos. Shrubs line it and the walk; a low curb edges the driveway and the walk.
 const fenceRun = (x1, z1, x2, z2, a, b) => ({ from: point(x1, z1), to: point(x2, z2), bottom: [a, b] });
 const fences = [
-  fenceRun(-195, LAKE_EDGE, -195, 476, 0, main), fenceRun(-195, 476, -195, 1195, main, main),
-  fenceRun(1395, LAKE_EDGE, 1395, 646, 0, main), fenceRun(1395, 646, 1395, 1195, main, main),
-  fenceRun(-195, 1195, 14, 1195, main, main), fenceRun(514, 1195, 635, 1195, main, main), fenceRun(710, 1195, 1395, 1195, main, main),
+  fenceRun(-195, LAKE_EDGE, -195, 476, 0, main), fenceRun(-195, 476, -195, FENCE, main, main),
+  fenceRun(1395, LAKE_EDGE, 1395, 646, 0, main), fenceRun(1395, 646, 1395, FENCE, main, main),
 ];
 const shrubs = [];
 const shrub = (x, z, radius) => shrubs.push({ position: point(x, z), base: main, radius });
-for (let z = 700; z < 1170; z += 90) { shrub(-165, z, 0.6); shrub(1365, z + 30, 0.6); }
-for (let x = -150; x < 0; x += 80) shrub(x, 1165, 0.55);
-for (let x = 540; x < 1380; x += 100) if (x < 600 || x > 740) shrub(x, 1165, 0.55);
+for (let z = 700; z < FENCE - 25; z += 90) { shrub(-165, z, 0.6); shrub(1365, z + 30, 0.6); }
+for (let x = -150; x < 0; x += 80) shrub(x, FENCE - 30, 0.55);
+for (let x = 540; x < 1380; x += 100) if (x < 600 || x > 740) shrub(x, FENCE - 30, 0.55);
 for (const z of [800, 960, 1090]) { shrub(618, z, 0.5); shrub(727, z, 0.5); }
-const curbs = [[14, 1100, 14, 1195], [514, 1130, 514, 1195], [14, 1195, 514, 1195], [635, 590, 635, 1120], [710, 590, 710, 1120], [635, 1120, 710, 1120]]
+const curbs = [[14, 1100, 14, FRONT], [514, 1130, 514, FRONT], [635, 590, 635, FRONT], [710, 590, 710, FRONT]]
   .map(([x1, z1, x2, z2]) => ({ from: point(x1, z1), to: point(x2, z2), y: main + 0.01 }));
 // Garage slab on grade, in rectangles that follow the garage outline (its floor is solid, not framed).
 // The rectangles overlap by 0.1 m or more so the walking grid finds no seam between them.
 for (const [x1, z1, x2, z2] of [[14,476,214,900],[208,476,254,930],[248,530,318,930],[312,518,426,930],[420,590,514,930]]) floor(x1, z1, x2, z2, garageFloor, { solid: true, depth: garageFloor, material: 'concrete' });
 // Driveway paving beyond the ramps.
-floor(14, 1100, 208, 1195, main + 0.01, { solid: true, depth: 0.1, material: 'concrete' });
-floor(208, 1130, 514, 1195, main + 0.01, { solid: true, depth: 0.1, material: 'concrete' });
-floor(635, 590, 710, 1120, main + 0.01, { solid: true, depth: 0.1, material: 'concrete' });
+floor(14, 1100, 208, FRONT, main + 0.01, { solid: true, depth: 0.1, material: 'concrete' });
+floor(208, 1130, 514, FRONT, main + 0.01, { solid: true, depth: 0.1, material: 'concrete' });
+floor(635, 590, 710, FRONT, main + 0.01, { solid: true, depth: 0.1, material: 'concrete' });
+// Past the front yard: sidewalk, verge and a kerbed street people can walk on, as far as the far
+// kerb. Every step is under 0.1 m, which people take in their stride (supportHeight allows 0.12).
+// `outskirts` carries the same strips, a lawn across the street and the neighbours' ground on past
+// the map's edge; that part is drawn only and out of reach. `turf` is the front yard's darker
+// grass. Rectangles are in metres; `low` and `high` are the heights at the lake and street ends.
+const outskirts = [], FAR = 75, side = 16, edge = point(0, FRONT)[1];
+const ground = (kind, x1, z1, x2, z2, low = main, high = low) => outskirts.push({ kind, center: [(x1 + x2) / 2, (z1 + z2) / 2], size: [x2 - x1, z2 - z1], from: [(x1 + x2) / 2, z1], to: [(x1 + x2) / 2, z2], bottom: low, top: high });
+const walkEnd = edge + 1.5, kerbStart = walkEnd + 1.2, roadStart = kerbStart + 0.16, roadEnd = roadStart + 7.2, streetEdge = roadEnd + 0.4;
+{
+  const slab = (material, x1, z1, x2, z2, top) => floors.push({ center: [(x1 + x2) / 2, (z1 + z2) / 2], size: [x2 - x1, z2 - z1], elevation: top, solid: true, depth: top, material });
+  const outside = { concrete: 'paving', earth: 'turf', asphalt: 'asphalt', kerb: 'kerb' };
+  const driveA = point(14, 0)[0], driveB = point(514, 0)[0];
+  for (const [material, z1, z2, top] of [['concrete', edge, walkEnd, main + 0.01], ['earth', walkEnd, kerbStart, main], ['kerb', kerbStart, roadStart, main + 0.01], ['asphalt', roadStart, roadEnd, main - 0.08], ['kerb', roadEnd, roadEnd + 0.16, main + 0.01], ['earth', roadEnd + 0.16, streetEdge, main]]) {
+    // The driveway crosses the verge, and the kerb drops there.
+    if (z1 >= walkEnd && z2 <= roadStart) { slab(material, -side, z1, driveA, z2, top); slab(material, driveB, z1, side, z2, top); }
+    else slab(material, -side, z1, side, z2, top);
+    ground(outside[material], -FAR, z1, -side, z2, top); ground(outside[material], side, z1, FAR, z2, top);
+  }
+  slab('concrete', driveA, walkEnd, driveB, kerbStart, main + 0.01); slab('concrete', driveA, kerbStart, driveB, roadStart, main - 0.03);
+  ground('turf', -FAR, streetEdge, FAR, streetEdge + 22);
+  const lakeEdge = point(0, LAKE_EDGE)[1], westTop = point(0, 476)[1], eastTop = point(0, 646)[1];
+  ground('lawn', -FAR, lakeEdge, -side, westTop, 0, main); ground('turf', -FAR, westTop, -side, edge);
+  ground('lawn', side, lakeEdge, FAR, eastTop, 0, main); ground('turf', side, eastTop, FAR, edge);
+}
+// Trees across the street, in a loose row, and one more at the end of each side fence.
+const farTrees = [[17, 17], [-17, 17], ...Array.from({ length: 23 }, (_, i) => [-66 + i * 6 + 1.6 * Math.sin(i * 2.3), edge + 15.5 + 2.4 * Math.sin(i * 1.7)])];
 const foundationOutline = [[248,140],[452,140],[452,198],[720,198],[720,90],[965,90],[965,140],[1133,140],[1133,452],[1188,452],[1188,646],[1005,646],[1005,780],[945,780],[945,792],[806,792],[806,780],[740,780],[740,590],[620,590],[620,646],[510,646],[510,590],[425,590],[425,518],[248,518]];
 const lowerX = [...new Set(foundationOutline.map(p=>p[0]))].sort((a,b)=>a-b);
 const lowerRows = [...new Set(foundationOutline.map(p=>p[1]))].sort((a,b)=>a-b);
@@ -482,7 +509,7 @@ export const martelli = {
   version: 2, id: 'martelli-01', name: 'Martelli House', stamp: 'MARTELLI HOUSE · MAIN + FOUNDATION · LAKE ↑',
   description: 'Enter from the front walk on Main, explore the great room and bedroom wing, then take the return staircase down to Foundation. Retrieve the archive from the utility room behind the mechanical door and return to the front walk. Layout traced from the supplied plans; scale and furnishings are approximate. Plan-up faces the lake, south in the north-up aerial.',
   // The back lawn runs well past the deck stairs (they end at z -12.8) to the shore at z -25.
-  bounds: { minX: -16, maxX: 16, minZ: -27, maxZ: 14 },
+  bounds: { minX: -16, maxX: 16, minZ: -27, maxZ: streetEdge },
   // Plan up is the lake side, which faces south: the HUD compass reads S there.
   planUpHeading: 180,
   // Interior doors are 0.8 m; a 0.2 m walking grid always finds a way through.
@@ -544,7 +571,7 @@ export const martelli = {
     { center: point(149,491.5), size: [0.96,0.34], from: point(149,483), to: point(149,500), bottom: main, top: main, material: 'concrete', steps: 1 },
     { center: point(149,540), size: [0.96,1.6], from: point(149,580), to: point(149,500), bottom: garageFloor, top: main, material: 'concrete', steps: 4 },
   ],
-  slopes, retainingWalls, screens, trees, fences, shrubs, curbs, passages,
+  slopes, retainingWalls, screens, trees, fences, shrubs, curbs, passages, outskirts, farTrees,
   scenery: [
     { kind: 'lake', center: [0,-26], size: [32,2], elevation: 0.03, color: 0x4c8798 },
     // Grass along the shore past both side edges, out of reach, so the lawn does not stop in mid-air.

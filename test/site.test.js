@@ -2,13 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { martelli } from '../src/maps/martelli.js';
 import { maps } from '../src/maps/index.js';
-import { createMission } from '../src/simulation.js';
+import { createMission, stepMission } from '../src/simulation.js';
 import { defaults } from '../src/rules.js';
 import { stairHeight, supportHeight } from '../src/world.js';
 import { segmentClear } from '../src/combat.js';
 import { detonateCharges } from '../src/equipment.js';
 import { navigationFor, reachableCells } from '../src/navigation.js';
-import { siteFor, siteKinds, rampHeight, triangleNormal, fenceFor, fenceKinds, fence } from '../src/site.js';
+import { siteFor, siteKinds, rampHeight, outskirtHeight, triangleNormal, fenceFor, fenceKinds, fence } from '../src/site.js';
 import { buildWallPieces } from '../src/destruction.js';
 import { openTreadsFor } from '../src/stair-dress.js';
 
@@ -43,6 +43,39 @@ test('the lake keeps well clear of the deck stairs, with lawn to walk on in betw
   const landing = Math.min(...martelli.floors.map(floor => floor.center[1] - floor.size[1] / 2));
   assert.ok(landing - shore > 10, `only ${landing - shore} m of grass`);
   assert.ok(martelli.bounds.minZ < shore, 'the water can be reached on foot');
+});
+
+test('the front yard runs on to a street, and the ground carries on level past the map', () => {
+  const { minX, maxX, minZ, maxZ } = martelli.bounds, garage = point(0, 930)[1];
+  const street = martelli.floors.find(item => item.material === 'asphalt'), near = street.center[1] - street.size[1] / 2;
+  assert.ok(near - garage > 12, 'front yard depth'); assert.ok(street.size[1] > 6, 'street width');
+  for (const { center: [x, z], size: [w, d], kind } of martelli.outskirts) {
+    assert.ok(siteKinds.includes(kind), kind);
+    assert.ok(x + w / 2 <= minX + 1e-6 || x - w / 2 >= maxX - 1e-6 || z + d / 2 <= minZ + 1e-6 || z - d / 2 >= maxZ - 1e-6, `${kind} at ${x}, ${z} is inside the map`);
+  }
+  for (const x of [minX, maxX]) for (const z of [-8, -4, 0, 10, 19.7, 21, 25]) {
+    const inner = [x * 0.98, z];
+    assert.ok(Math.abs((stairHeight(martelli, inner) ?? supportHeight(state, martelli, inner, 3.3)) - outskirtHeight(martelli, [x * 1.02, z])) < 0.03, `side edge at ${x}, ${z}`);
+  }
+});
+
+test('the player and guards can cross the street and come back up both kerbs', () => {
+  const rules = { ...defaults, guardCount: 0 }, far = martelli.bounds.maxZ - 0.5;
+  for (const x of [-7, 1.45, 9]) {                                        // driveway, front walk, over the verge
+    const crossing = createMission(martelli, rules); crossing.status = 'active'; crossing.player = [x, 15]; crossing.playerY = 3.2;
+    let lowest = 9;
+    for (const [z, way] of [[far, 1], [15, -1]]) {
+      for (let i = 0; i < 900 && (z - crossing.player[1]) * way > 0.1; i++) {
+        stepMission(crossing, martelli, rules, 1 / 30, { x: 0, z: way });
+        lowest = Math.min(lowest, crossing.playerY);
+      }
+      assert.ok(Math.abs(crossing.player[1] - z) < 0.3, `stopped at ${crossing.player} going ${way}`);
+    }
+    assert.ok(lowest > 3.1 && lowest < 3.13, `lowest ${lowest}`);
+  }
+  const graph = navigationFor(state, martelli), id = ([x, z]) => graph.plane + Math.round((z - graph.z0) / graph.cell) * graph.width + Math.round((x - graph.x0) / graph.cell);
+  const yard = reachableCells(graph, id([1.54, 12]));
+  for (const spot of [[-7, 25], [1.5, far], [14, 25], [-14, 20]]) assert.ok(yard[id(spot)], `guards reach ${spot}`);
 });
 
 test('slopes and deck stairs join the front yard to the lake lawn for guards', () => {
@@ -90,7 +123,7 @@ test('maps without site dressing get none', () => {
 });
 
 // --- 4.3 leftovers: fence, shrubs, curbs and open-tread deck stairs (all drawn only)
-test('the iron fence follows the ground, has posts, rails and pickets, and leaves the driveway and walk open', () => {
+test('the iron fence follows the ground, has posts, rails and pickets, and leaves the front open', () => {
   const boxes = fenceFor(martelli);
   for (const kind of ['post', 'rail', 'picket', 'curb']) assert.ok(boxes.some(box => box.kind === kind), kind);
   assert.ok(boxes.every(box => fenceKinds.includes(box.kind) && box.size.every(v => v > 0)));
@@ -100,12 +133,8 @@ test('the iron fence follows the ground, has posts, rails and pickets, and leave
   assert.ok(Math.min(...west.map(box => box.center[1] - box.size[1] / 2)) < 0.15, 'reaches the lake grade');
   assert.ok(Math.max(...west.map(box => box.center[1] - box.size[1] / 2)) > 3, 'reaches the front grade');
   assert.ok(boxes.filter(box => box.kind === 'picket').every(box => box.size[1] <= fence.height + 0.1 + 0.06 + 1e-9));
-  // no front-fence picket stands in the driveway (plan x 14 to 514) or on the walk (635 to 710)
-  const frontZ = (1195 - 500) * 0.02;
-  for (const box of boxes.filter(b => b.kind === 'picket' && Math.abs(b.center[2] - frontZ) < 0.01)) {
-    const x = box.center[0] / 0.02 + 600;
-    assert.ok(!(x > 14 && x < 514) && !(x > 635 && x < 710), 'gate gap at ' + x);
-  }
+  // The front is open: nothing drawn across the yard's street end, which people walk through.
+  assert.ok(boxes.filter(box => box.kind !== 'curb' && box.center[1] > 3.2).every(box => Math.abs(box.center[0]) > 15.7), 'fence across the front');
 });
 
 test('fence, shrubs and curbs are drawn only: no collision, no wall pieces', () => {

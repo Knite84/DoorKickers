@@ -40,6 +40,7 @@ import { shoving } from './shove.js';
 import { createBoxBatch, createShapeBatch } from './scene-batches.js';
 import { createRoofMesh } from './roof-mesh.js';
 import { createSiteMesh } from './site-mesh.js';
+import { outskirtHeight } from './site.js';
 import { createRouteVisual } from './route-visual.js';
 import { fitSunShadow, tuneSunShadow } from './scene-shadows.js';
 import { createGpuTimer, renderWithInfo } from './performance-stats.js';
@@ -130,7 +131,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1), instanceTransform = new THREE.Object3D();
   for (const kind of new Set(structure.map(piece => piece.material))) {
     const indices = structure.flatMap((piece, index) => piece.material === kind ? [index] : []);
-    const baseColor = ({ ceiling: 0xd8d7cd, timber: 0xa16d3f, drywall: 0xd5ceb5, particleboard: 0xa68552, truss: 0x79512e, earth: 0x59734c, concrete: 0xaaa99d, deck: 0x8c7253, post: 0x5f6b75, trunk: 0x5b4636 })[kind] ?? 0xb7b198;
+    const baseColor = ({ ceiling: 0xd8d7cd, timber: 0xa16d3f, drywall: 0xd5ceb5, particleboard: 0xa68552, truss: 0x79512e, earth: 0x59734c, asphalt: 0x6d7076, kerb: 0xb9b7ac, concrete: 0xaaa99d, deck: 0x8c7253, post: 0x5f6b75, trunk: 0x5b4636 })[kind] ?? 0xb7b198;
     const mesh = new THREE.InstancedMesh(unitBox, material(baseColor), indices.length);
     // Maps that declare room finishes (map.surfaces) get textured floors, paint and siding.
     surfaceShading?.dress(mesh, kind, indices.map(index => structure[index]), baseColor, lighting.decorate);
@@ -159,7 +160,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   if (roof) scene.add(roof);
   // Lawn slopes, retaining walls, porch screens and trees (src/site.js).
   const foliage = createFoliage(lighting.decorate);
-  const site = createSiteMesh(map, lighting.decorate, surfaceShading?.grass, foliage);
+  const site = createSiteMesh(map, lighting.decorate, surfaceShading ?? undefined, foliage);
   if (site) scene.add(site.group);
   const windowGlass = lighting.decorate(new THREE.MeshStandardMaterial(map.surfaces
     ? { color: 0xb8d8db, transparent: true, opacity: 0.13, roughness: 0.065, metalness: 0.28, side: THREE.DoubleSide, depthWrite: false }
@@ -568,8 +569,12 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   }
   // A deeper yard carries the rows on toward its far end.
   for (let z = -19; z >= map.bounds.minZ + 3; z -= 4) trees.push([map.bounds.maxX + 1, z], [map.bounds.minX - 1, z]);
-  boxBatch(trees.map(([x, z]) => ({ position: [x, 0.9, z], size: [0.35, 1.8, 0.35] })), 0x5a5945);
-  const crowns = boundaryCrowns(trees, foliage);
+  trees.push(...map.farTrees ?? []);
+  const treeGround = trees.map(place => outskirtHeight(map, place));
+  const trunks = trees.map(([x, z], i) => ({ position: [x, treeGround[i] + 0.9, z], size: [0.35, 1.8, 0.35] })), near = trees.length - (map.farTrees?.length ?? 0);
+  boxBatch(trunks.slice(0, near), 0x5a5945);
+  const farTrunks = map.farTrees ? boxBatch(trunks.slice(near), 0x5a5945).mesh : null; // off the map, so not in overhead views
+  const crowns = boundaryCrowns(trees, foliage, treeGround);
   scene.add(crowns);
   const drops = rainField(map);
   const rainGeo = new THREE.BufferGeometry();
@@ -830,6 +835,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     if (roof) roof.visible = !overview && roofShown;
     site?.update(overview, selectedLevel);
     crowns.visible = !overview;
+    if (farTrunks) farTrunks.visible = !overview;
     for (let i = 0; i < 8; i++) {
       const guard = state.guards[i];
       if (guard) rebuildGuard(i, state, guard);

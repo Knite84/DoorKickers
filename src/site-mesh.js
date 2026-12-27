@@ -16,7 +16,7 @@ function geometryFor(triangles) {
 }
 
 // Returns { group, update(overview, level) } or null when the map has no site dressing.
-export function createSiteMesh(map, decorate, grass, foliage) {
+export function createSiteMesh(map, decorate, { grass, road } = {}, foliage) {
   const triangles = siteFor(map), trees = map.trees ?? [], fences = fenceFor(map), shrubs = map.shrubs ?? [];
   if (!triangles.length && !trees.length && !fences.length && !shrubs.length) return null;
   const group = new THREE.Group();
@@ -24,17 +24,21 @@ export function createSiteMesh(map, decorate, grass, foliage) {
   const materials = {
     lawn: grass ? grass(decorate(new THREE.MeshStandardMaterial())) : paint(0x55704a, 1),
     paving: paint(0xaaa99d, 0.95),
+    turf: grass ? grass(decorate(new THREE.MeshStandardMaterial({ color: 0x59734c }))) : paint(0x4a6340, 1), // the earth slabs' tint
+    asphalt: road ? road(decorate(new THREE.MeshStandardMaterial({ color: 0x6d7076, roughness: 0.95 }))) : paint(0x46484b, 0.95),
+    kerb: paint(0xb9b7ac, 0.9),
     stucco: paint(0xe6e2d8, 0.9),
     brick: paint(0x9b4b36, 0.85),
     screen: paint(0x1c2124, 0.8, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
   };
-  const parts = {};
-  for (const [kind, material] of Object.entries(materials)) {
-    const list = triangles.filter(t => t.kind === kind);
+  const parts = {}, outskirts = [];
+  for (const [kind, material] of Object.entries(materials)) for (const beyond of [false, true]) {
+    const list = triangles.filter(t => t.kind === kind && !!t.beyond === beyond);
     if (!list.length) continue;
     const mesh = new THREE.Mesh(geometryFor(list), material);
-    mesh.receiveShadow = true; mesh.castShadow = kind !== 'screen' && kind !== 'lawn';
-    group.add(mesh); parts[kind] = mesh;
+    mesh.receiveShadow = true; mesh.castShadow = kind !== 'screen' && kind !== 'lawn' && !beyond;
+    group.add(mesh);
+    if (beyond) outskirts.push(mesh); else parts[kind] = mesh;
   }
   // Iron fence, posts and curbs: one instanced box mesh per kind.
   const unit = new THREE.BoxGeometry(1, 1, 1), fenceMaterials = { post: paint(0x17191b, 0.45, { metalness: 0.5 }), rail: paint(0x17191b, 0.45, { metalness: 0.5 }), picket: paint(0x1c1e20, 0.5, { metalness: 0.5 }), curb: paint(0xb9b7ac, 0.9) };
@@ -79,8 +83,9 @@ export function createSiteMesh(map, decorate, grass, foliage) {
   }
   return {
     group,
-    // Overhead and tactical views: no canopies, and screens only on Main.
+    // Overhead and tactical views: no canopies, nothing past the map's edge, and screens only on Main.
     update(overview, level) {
+      for (const mesh of outskirts) mesh.visible = !overview;
       if (canopy) canopy.visible = !overview;
       if (bushes) bushes.visible = !overview;
       if (parts.screen) parts.screen.visible = !overview || level === 1;

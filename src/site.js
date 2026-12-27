@@ -7,10 +7,14 @@
 //                       stucco wall with a brick cap; the slabs behind it collide.
 //   map.screens         { from, to, bottom, top }: porch screen panels, see-through.
 //
+//   map.outskirts       the same shape as a slope plus `kind`: ground past the map's edge
+//                       that nobody can reach (street, neighbours' lawns). No collision.
+//   map.farTrees        [x, z] of simple boundary trees standing on it.
+//
 // Triangles are { kind, points: [[x, y, z] x3] }, wound so the front face points
 // outward. Kinds: lawn, stucco, brick, screen.
 
-export const siteKinds = ['lawn', 'paving', 'stucco', 'brick', 'screen'];
+export const siteKinds = ['lawn', 'paving', 'stucco', 'brick', 'screen', 'turf', 'asphalt', 'kerb'];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -70,6 +74,12 @@ export function fenceFor(map) {
   return out;
 }
 
+// Height of the ground just outside the map, for the trees that stand there.
+export function outskirtHeight(map, [x, z]) {
+  const under = (map.outskirts ?? []).find(({ center, size }) => Math.abs(x - center[0]) <= size[0] / 2 && Math.abs(z - center[1]) <= size[1] / 2);
+  return under ? rampHeight(under, [x, z]) : 0;
+}
+
 export function siteFor(map) {
   const out = [];
   function face(kind, polygon, outward) {
@@ -83,17 +93,19 @@ export function siteFor(map) {
   }
   // Lawn: the ramp's top, plus skirts down to the ground on all four sides
   // (hidden where they meet a neighbour, visible at the map edge).
-  for (const ramp of map.slopes ?? []) {
+  for (const ramp of [...map.slopes ?? [], ...map.outskirts ?? []]) {
     const [cx, cz] = ramp.center, [w, d] = ramp.size;
     const corners = [[cx - w / 2, cz - d / 2], [cx + w / 2, cz - d / 2], [cx + w / 2, cz + d / 2], [cx - w / 2, cz + d / 2]];
     const top = corners.map(c => [c[0], rampHeight(ramp, c), c[1]]);
-    const surface = ramp.paving ? 'paving' : 'lawn';
+    const surface = ramp.kind ?? (ramp.paving ? 'paving' : 'lawn');
+    const start = out.length;
     face(surface, top, [0, 1, 0]);
     corners.forEach((a, i) => {
       const b = corners[(i + 1) % 4], ta = top[i], tb = top[(i + 1) % 4];
       if (ta[1] < 0.01 && tb[1] < 0.01) return;
       face(surface, [[a[0], 0, a[1]], [b[0], 0, b[1]], tb, ta], [b[1] - a[1], 0, -(b[0] - a[0])]);
     });
+    if (ramp.kind) for (let i = start; i < out.length; i++) out[i].beyond = true;
   }
   // Retaining walls: a 0.2 m stucco wall from the low grade to the high grade,
   // under a 0.3 m brick cap standing 0.1 m proud of the high grade.

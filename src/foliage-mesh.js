@@ -100,13 +100,13 @@ export function trunkMaterial(decorate) {
   return decorate(new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.025, roughness: 0.98 }), 0, { outdoor: true });
 }
 
-export function boundaryCrowns(trees, foliage) {
+export function boundaryCrowns(trees, foliage, ground = []) {
   const at = new THREE.Object3D();
   const crowns = new THREE.InstancedMesh(foliage.geometry, foliage.material, trees.length * 3);
   trees.forEach(([x,z], i) => {
     for (let j = 0; j < 3; j++) {
       const size = 1.6 - j*0.25;
-      at.position.set(x + Math.sin(i+j)*0.4, 2.45 + j*0.92 + 0.4*Math.sin(i*3.8), z);
+      at.position.set(x + Math.sin(i+j)*0.4, (ground[i] ?? 0) + 2.45 + j*0.92 + 0.4*Math.sin(i*3.8), z);
       at.rotation.y = i + j*1.7;
       at.scale.set(size, size*1.14, size);
       at.updateMatrix();

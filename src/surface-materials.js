@@ -31,7 +31,7 @@ export function createSurfaceShading(map) {
     surfaceLevels: { value: levels.length }, surfaceTile: { value: surfaceKinds.map(kind => surfaceTile[kind]) },
   };
   const PAINT = surfaceIndex('paint'), SIDING = surfaceIndex('siding');
-  const CEILING = surfaceIndex('ceilingPaint'), GRASS = surfaceIndex('grass');
+  const CEILING = surfaceIndex('ceilingPaint'), GRASS = surfaceIndex('grass'), CONCRETE = surfaceIndex('concrete');
 
   function patch(material, mode) {
     material.defines = { ...(material.defines ?? {}), SURFACE_MODE: mode };
@@ -86,8 +86,8 @@ export function createSurfaceShading(map) {
             if (outside) diffuseColor.rgb = surfaceSample(surfFinish, surfMetres);
             else diffuseColor.rgb *= surfaceSample(surfFinish, surfMetres);
           }
-        #elif SURFACE_MODE == 4 || SURFACE_MODE == 5
-          surfFinish = SURFACE_MODE == 4 ? ${CEILING} : ${GRASS};
+        #elif SURFACE_MODE >= 4
+          surfFinish = SURFACE_MODE == 4 ? ${CEILING} : SURFACE_MODE == 5 ? ${GRASS} : ${CONCRETE};
           if (abs(surfN.y) > 0.5) surfMetres = vSurfWorld.xz;
           diffuseColor.rgb *= surfaceSample(surfFinish, surfMetres);
         #endif
@@ -115,7 +115,7 @@ export function createSurfaceShading(map) {
   // Re-dress one batch of wall pieces. Returns false for kinds it leaves alone.
   function dress(mesh, kind, pieces, baseColor, decorate) {
     const mode = FLOOR_KINDS.has(kind) ? 1 : kind === 'drywall' ? 2 : kind === 'masonry' ? 3
-      : kind === 'ceiling' ? 4 : kind === 'earth' ? 5 : 0;
+      : kind === 'ceiling' ? 4 : kind === 'earth' ? 5 : kind === 'asphalt' ? 6 : 0;
     if (!mode) return false;
     mesh.material = patch(decorate(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 })), mode);
     const color = new THREE.Color(), outward = mode === 3 ? new Float32Array(pieces.length * 3) : null;
@@ -135,5 +135,6 @@ export function createSurfaceShading(map) {
     mesh.instanceColor.needsUpdate = true;
     return true;
   }
-  return { dress, grass: material => patch(material, 5), dispose: () => field.dispose() };
+  // `road` lays the concrete grain over the material's own colour.
+  return { dress, grass: material => patch(material, 5), road: material => patch(material, 6), dispose: () => field.dispose() };
 }
