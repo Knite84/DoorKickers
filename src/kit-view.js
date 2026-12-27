@@ -51,8 +51,10 @@ export function createKitView(canvas) {
   Object.assign(lamp.shadow.camera, { left: -1.8, right: 1.8, top: 1.6, bottom: -1.6, near: 0.5, far: 7 }); bench.add(lamp);
   const wood = new THREE.CanvasTexture(paintWood()); wood.colorSpace = THREE.SRGBColorSpace; wood.anisotropy = 8;
   const table = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.7).rotateX(-half), new THREE.MeshStandardMaterial({ map: wood, roughness: 0.75 }));
-  const mat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.005, 1), new THREE.MeshStandardMaterial({ color: 0x39423a, roughness: 1 }));
-  table.receiveShadow = mat.receiveShadow = true; bench.add(table, mat);
+  // Each gun lies on a mat with room for its name and swap button.
+  const primaryMat = new THREE.Mesh(new THREE.BoxGeometry(1, 0.005, 1), new THREE.MeshStandardMaterial({ color: 0x39423a, roughness: 1 })), mats = { primary: primaryMat, alternate: primaryMat.clone() };
+  table.receiveShadow = true; bench.add(table);
+  for (const mat of Object.values(mats)) { mat.receiveShadow = true; bench.add(mat); }
   const things = new Map();   // name of the piece → its mesh, so pieces slide when the kit changes
   let layout = null, kitNow = null, selected = null, aspect = 1.36;
 
@@ -71,7 +73,7 @@ export function createKitView(canvas) {
       const middle = z - LABEL / 2, gun = kitNow[id];
       if (gun) {
         put(id, `gun:${weaponKey(kitNow, gun)}${kitNow.weapons[gun].suppressor ? '+' : ''}`, x, 0.005, middle, 0);
-        if (id === 'primary') { mat.scale.set(w + 0.05, 1, h - LABEL + 0.03); mat.position.set(x, 0.0025, middle); }
+        mats[id].scale.set(w + 0.04, 1, h + 0.015); mats[id].position.set(x, 0.0025, z);
       } else {
         const count = kitNow.items[id];
         pile(id, Math.max(1, count)).forEach(([dx, dy, dz, turn], i) => put(`${id}#${i}`, id, x + dx, dy, middle + dz, turn, !count));

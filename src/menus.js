@@ -47,7 +47,7 @@ export function createKitMenu(callbacks) {
     const { id, key, config } = carried(slot), weapon = weaponSpec(key), current = kit(), inHand = current.equipped === id;
     return `<p class="kit-kind">${slots[slot]}</p><h2>${esc(weapon.name)}</h2><p>${describe(weapon)}${planning ? '' : `<br>${inHand ? state.ammo : current.magazines[id]} of ${weapon.magazine} rounds loaded`}</p>
       ${setup(id, weapon, config)}
-      <div class="kit-buttons"><button class="secondary" data-act="armoury" data-key="armoury">${planning ? 'Swap for another gun' : 'Swap'}</button>${planning ? '' : `<button class="secondary" data-act="equip" data-id="${id}" data-key="equip"${inHand ? ' disabled' : ''}>${inHand ? 'In your hands' : 'Take in hand'}</button>`}</div>
+      ${planning ? '' : `<div class="kit-buttons"><button class="secondary" data-act="equip" data-id="${id}" data-key="equip"${inHand ? ' disabled' : ''}>${inHand ? 'In your hands' : 'Take in hand'}</button></div>`}
       ${hitBoxes(gunFigures(key, config, callbacks.getRules()))}${throughList(gunFigures(key, config, callbacks.getRules()))}`;
   }
   function itemPanel(id, planning) {
@@ -59,18 +59,20 @@ export function createKitMenu(callbacks) {
     const use = planning ? '' : `<button class="secondary" data-act="equip" data-id="${id}" data-key="equip"${count > 0 && (item.wearable || current.equipped !== id) ? '' : ' disabled'}>${item.wearable ? worn ? 'Take off' : 'Put on' : current.equipped === id ? 'In your hands' : 'Take in hand'}</button>`;
     return `<h2>${item.name}</h2><p>${esc(item.description)}</p>${amount}${wear}${use}`;
   }
+  // A name under each thing; the chosen gun has its swap button beside its name, on its own mat.
   function drawLabels() {
     const current = kit();
     labels.innerHTML = [...Object.keys(slots), ...benchOrder].map(id => {
       const gun = slots[id] && weaponSpec(weaponKey(current, current[id])), count = current.items[id];
       const held = !isPlanning() && current.equipped === (gun ? current[id] : id), worn = current.vision === id;
-      return `<button data-pick="${id}" data-key="pick-${id}" aria-pressed="${id === selected}"${!gun && !count ? ' class="is-none"' : ''}>${esc(gun?.name ?? labelOf[id] ?? items[id].name)}${gun ? '' : !count ? ' <span>none</span>' : items[id].max > 1 ? ` <span>×${count}</span>` : ''}${held ? ' <span>in hand</span>' : worn ? ' <span>on</span>' : ''}</button>`;
+      const name = `<button data-pick="${id}" data-key="pick-${id}" aria-pressed="${id === selected}"${!gun && !count ? ' class="is-none"' : ''}>${esc(gun?.name ?? labelOf[id] ?? items[id].name)}${gun ? '' : !count ? ' <span>none</span>' : items[id].max > 1 ? ` <span>×${count}</span>` : ''}${held ? ' <span>in hand</span>' : worn ? ' <span>on</span>' : ''}</button>`;
+      return `<div data-at="${id}">${name}${gun && id === selected ? '<button class="bench-swap" data-act="armoury" data-key="armoury">Swap weapon</button>' : ''}</div>`;
     }).join('');
     moveLabels();
   }
   function moveLabels() {
     if (trying || !view) return;
-    for (const [id, left, top] of view.labels()) { const label = labels.querySelector(`[data-pick="${id}"]`); if (label) { label.style.left = `${left.toFixed(1)}px`; label.style.top = `${top.toFixed(1)}px`; } }
+    for (const [id, left, top] of view.labels()) { const label = labels.querySelector(`[data-at="${id}"]`); if (label) { const half = label.offsetWidth / 2 + 4; label.style.left = `${Math.max(half, Math.min(labels.parentElement.clientWidth - half, left)).toFixed(1)}px`; label.style.top = `${top.toFixed(1)}px`; } }
   }
   function bench() {
     const planning = isPlanning(), state = callbacks.getState(), { map, rules, mission } = callbacks.getPlan();
@@ -170,9 +172,9 @@ export function createKitMenu(callbacks) {
   const under = event => trying ? null : view?.pick(event.clientX, event.clientY);
   canvas.addEventListener('pointermove', event => {
     const id = under(event); canvas.style.cursor = trying ? 'grab' : id ? 'pointer' : '';
-    for (const label of labels.children) label.classList.toggle('is-near', label.dataset.pick === id);
+    for (const label of labels.querySelectorAll('[data-pick]')) label.classList.toggle('is-near', label.dataset.pick === id);
   });
-  canvas.addEventListener('pointerleave', () => { for (const label of labels.children) label.classList.remove('is-near'); });
+  canvas.addEventListener('pointerleave', () => { for (const label of labels.querySelectorAll('.is-near')) label.classList.remove('is-near'); });
   canvas.addEventListener('click', event => { const id = under(event); if (id && id !== selected) { selected = id; note = ''; render(); } });
   canvas.addEventListener('dblclick', event => { const id = under(event); if (slots[id]) { selected = id; acts.armoury(); } });
 

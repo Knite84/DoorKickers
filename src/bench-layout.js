@@ -5,6 +5,7 @@ import { modelFor } from './weapon-models.js';
 import { partBounds } from './weapon-parts.js';
 
 export const LABEL = 0.07;   // kept free under each thing for its name
+const GUN = 0.34;   // the narrowest mat, so a pistol's has room for its name and swap button
 const GAP = 0.045, EDGE = 0.045, HEAD = 0.1;   // HEAD: along the top, where the screen's title sits
 
 // How long and tall a gun is, lying on its side.
@@ -57,7 +58,7 @@ function rows(cells, limit) {
 // lets everything be drawn largest. Returns { width, height, cells: [{ id, x, z, w, h }] };
 // h includes the label's strip along the bottom of each cell.
 export function layBench(kit, aspect = 1.36) {
-  const gun = slot => { const id = kit[slot], [w, h] = gunSize(weaponKey(kit, id), !!kit.weapons[id]?.suppressor); return { id: slot, w, h: h + LABEL }; };
+  const gun = slot => { const id = kit[slot], [w, h] = gunSize(weaponKey(kit, id), !!kit.weapons[id]?.suppressor); return { id: slot, w: Math.max(GUN, w), h: h + LABEL }; };
   const cells = [gun('primary'), gun('alternate'), ...benchOrder.map(id => ({ id, w: room[id][0], h: room[id][1] + LABEL }))];
   const widest = Math.max(...cells.map(cell => cell.w));
   let best = null;
