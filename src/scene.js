@@ -59,13 +59,15 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const fog = new THREE.FogExp2(0x9baaa0, 0);
   scene.fog = fog;
   const camera = new THREE.OrthographicCamera(-20, 20, 16, -16, 0.1, 150);
-  camera.position.set(0, 32, 25);
-  camera.lookAt(0, 0, -1);
+  // The overhead views look at the middle of the site, which is not always the origin.
+  const middleX = (map.bounds.minX + map.bounds.maxX) / 2, middleZ = (map.bounds.minZ + map.bounds.maxZ) / 2;
+  camera.position.set(middleX, 32, middleZ + 25);
+  camera.lookAt(middleX, 0, middleZ - 1);
   const firstPerson = new THREE.PerspectiveCamera(76, 1, 0.04, 150);
   firstPerson.rotation.order = 'YXZ';
   scene.add(firstPerson);
   const mapCamera = new THREE.OrthographicCamera(-17, 17, 14, -14, 0.1, 100);
-  mapCamera.position.set(0, 45, 0); mapCamera.up.set(0, 0, -1); mapCamera.lookAt(0, 0, 0);
+  mapCamera.position.set(middleX, 45, middleZ); mapCamera.up.set(0, 0, -1); mapCamera.lookAt(middleX, 0, middleZ);
   let lookSensitivity = 1, lookInvert = 1, roofShown = true;
   let view = 'first', mapOpen = false, yaw = -0.55, pitch = 0, selectedLevel = 0;
   // Weapon handling (src/weapon-handling.js): springs, aim blend, sway and muzzle climb.
@@ -109,9 +111,11 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     scene.add(batch.mesh); return batch;
   }
   const surfaceShading = map.surfaces ? createSurfaceShading(map) : null;
-  const ground = box([0, -0.4, 0], [map.bounds.maxX - map.bounds.minX + 4, 0.7, map.bounds.maxZ - map.bounds.minZ + 4], 0x46564a);
+  const ground = box([middleX, -0.4, middleZ], [map.bounds.maxX - map.bounds.minX + 4, 0.7, map.bounds.maxZ - map.bounds.minZ + 4], 0x46564a);
   if (surfaceShading) ground.material = surfaceShading.grass(lighting.decorate(new THREE.MeshStandardMaterial()));
   const scenery = (map.scenery ?? []).map(item => box([item.center[0], elevation(item), item.center[1]], [item.size[0], 0.03, item.size[1]], item.color));
+  const banks = scenery.filter((mesh, i) => map.scenery[i].kind === 'bank'); // drawn from the ground only
+  if (surfaceShading) banks.forEach(mesh => { mesh.material = ground.material; });
   if (!map.scenery) {
     box([0, -0.03, -4], [20, 0.12, 10], 0x898975);
     box([0, -0.02, 5], [20, 0.12, 6], 0x6b7567);
@@ -455,7 +459,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   }
   const gridWidth = Math.max(map.bounds.maxX - map.bounds.minX, map.bounds.maxZ - map.bounds.minZ);
   const grid = new THREE.GridHelper(gridWidth, gridWidth, 0x9eb5a2, 0x758b7a);
-  grid.position.y = 0.08;
+  grid.position.set(middleX, 0.08, middleZ);
   grid.material.transparent = true;
   grid.material.opacity = 0.16;
   scene.add(grid);
@@ -562,6 +566,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     const z = -15 + Math.floor(i / 2) * 4;
     trees.push([x, z]);
   }
+  // A deeper yard carries the rows on toward its far end.
+  for (let z = -19; z >= map.bounds.minZ + 3; z -= 4) trees.push([map.bounds.maxX + 1, z], [map.bounds.minX - 1, z]);
   boxBatch(trees.map(([x, z]) => ({ position: [x, 0.9, z], size: [0.35, 1.8, 0.35] })), 0x5a5945);
   const crowns = boundaryCrowns(trees, foliage);
   scene.add(crowns);
@@ -818,7 +824,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     grid.visible = rules.floorPlan && overview; grid.position.y = selectedLevel * 3.2 + 0.08;
     labels.forEach((l, i) => { l.visible = grid.visible && onLevel(map.rooms[i]); });
     extraction.visible = onLevel(map.extraction); extractionLabel.visible = grid.visible && onLevel(map.extraction);
-    scenery.forEach(mesh => { mesh.visible = !overview || selectedLevel === 0; });
+    scenery.forEach(mesh => { mesh.visible = !overview || selectedLevel === 0 && !banks.includes(mesh); });
     routeVisual.update(controls.run, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     mateRouteVisual.update(controls.mateRun, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     if (roof) roof.visible = !overview && roofShown;

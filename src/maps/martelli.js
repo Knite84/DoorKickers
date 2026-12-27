@@ -481,7 +481,8 @@ for (const [at, reason] of [[586, 'The sectional is pushed against this window. 
 export const martelli = {
   version: 2, id: 'martelli-01', name: 'Martelli House', stamp: 'MARTELLI HOUSE · MAIN + FOUNDATION · LAKE ↑',
   description: 'Enter from the front walk on Main, explore the great room and bedroom wing, then take the return staircase down to Foundation. Retrieve the archive from the utility room behind the mechanical door and return to the front walk. Layout traced from the supplied plans; scale and furnishings are approximate. Plan-up faces the lake, south in the north-up aerial.',
-  bounds: { minX: -16, maxX: 16, minZ: -14, maxZ: 14 },
+  // The back lawn runs well past the deck stairs (they end at z -12.8) to the shore at z -25.
+  bounds: { minX: -16, maxX: 16, minZ: -27, maxZ: 14 },
   // Plan up is the lake side, which faces south: the HUD compass reads S there.
   planUpHeading: 180,
   // Interior doors are 0.8 m; a 0.2 m walking grid always finds a way through.
@@ -544,7 +545,11 @@ export const martelli = {
     { center: point(149,540), size: [0.96,1.6], from: point(149,580), to: point(149,500), bottom: garageFloor, top: main, material: 'concrete', steps: 4 },
   ],
   slopes, retainingWalls, screens, trees, fences, shrubs, curbs, passages,
-  scenery: [{ kind: 'lake', center: [0,-12.5], size: [32,3], elevation: 0.03, color: 0x4c8798 }],
+  scenery: [
+    { kind: 'lake', center: [0,-26], size: [32,2], elevation: 0.03, color: 0x4c8798 },
+    // Grass along the shore past both side edges, out of reach, so the lawn does not stop in mid-air.
+    { kind: 'bank', center: [0,-18.1], size: [96,17.8], elevation: -0.08, color: 0x46564a },
+  ],
   patrols: [
     [point(480,470),point(600,470)], [point(795,485),point(965,485)],
     [point(1045,620),point(1140,620)], [point(350,310),point(650,310)],

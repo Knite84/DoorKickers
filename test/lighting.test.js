@@ -168,7 +168,7 @@ test('light samples that land inside a wall are taken from the room side instead
   const state = createMission(martelli, { ...defaults, guardCount: 0 }, defaultLoadout());
   const model = createLightingModel(martelli);
   // The 0.65 m light grid puts a sample 5 mm inside Bedroom 3's west wall (plan x 1188).
-  const x = martelli.bounds.minX + 42.5 * 0.65, z = martelli.bounds.minZ + 23.5 * 0.65;
+  const x = martelli.bounds.minX + 42.5 * 0.65, z = martelli.bounds.minZ + 43.5 * 0.65;
   const sample = model.sample([x, z], 3.2, [], 1.2, state);
   assert.equal(sample.interior, true);
   assert.ok(sample.daylight > 0.2 && sample.electric > 0.2, JSON.stringify(sample));

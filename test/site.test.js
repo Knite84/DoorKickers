@@ -38,6 +38,13 @@ test('the earth under a slope stops shots and sight', () => {
   assert.equal(segmentClear(state, martelli, [point(-100, 20)[0], 0.6, point(-100, 20)[1]], [point(-100, 450)[0], 0.6, point(-100, 450)[1]]), false);
 });
 
+test('the lake keeps well clear of the deck stairs, with lawn to walk on in between', () => {
+  const lake = martelli.scenery.find(item => item.kind === 'lake'), shore = lake.center[1] + lake.size[1] / 2;
+  const landing = Math.min(...martelli.floors.map(floor => floor.center[1] - floor.size[1] / 2));
+  assert.ok(landing - shore > 10, `only ${landing - shore} m of grass`);
+  assert.ok(martelli.bounds.minZ < shore, 'the water can be reached on foot');
+});
+
 test('slopes and deck stairs join the front yard to the lake lawn for guards', () => {
   const graph = navigationFor(state, martelli);
   const id = ([x, z], y) => graph.bases.indexOf(y) * graph.plane + Math.round((z - graph.z0) / graph.cell) * graph.width + Math.round((x - graph.x0) / graph.cell);
