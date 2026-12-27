@@ -30,7 +30,7 @@ import { modelFor } from './weapon-models.js';
 import { canvasTexture, createWeaponView } from './weapon-view.js';
 import { toolPose } from './tool-handling.js';
 import { createToolView, createWorldTools } from './tool-view.js';
-import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, weaponPose, shownItem, cycleProgress, ejectsBetween, scopeUp, fieldOfView, weaponReady } from './weapon-handling.js';
+import { handlingFor, createHandling, resetHandling, fireKick, stepHandling, weaponPose, shownItem, cycleProgress, ejectsBetween, scopeUp, fieldOfView, lookScale, weaponReady } from './weapon-handling.js';
 import { stairDressFor, dressKinds, railWalls } from './stair-dress.js';
 import { createScenePost } from './scene-post.js';
 import { createSceneEffects } from './scene-effects.js';
@@ -73,7 +73,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   let view = 'first', mapOpen = false, yaw = -0.55, pitch = 0, selectedLevel = 0;
   // Weapon handling (src/weapon-handling.js): springs, aim blend, sway and muzzle climb.
   const hand = createHandling();
-  let lastYaw = yaw, lastPitch = pitch, scopedNow = false, ejectQueued = null, lastCycle = null, flashSize = 1, puffQueued = 0;
+  let lastYaw = yaw, lastPitch = pitch, scopedNow = false, lookRate = 1, ejectQueued = null, lastCycle = null, flashSize = 1, puffQueued = 0;
   let currentCamera = firstPerson;
   const pointer = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
@@ -82,7 +82,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     const rect = canvas.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1);
     if ((document.pointerLockElement === canvas || (event.buttons & 2) !== 0) && !mapOpen && view === 'first') {
-      yaw -= event.movementX * 0.002 * lookSensitivity; pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.002 * lookSensitivity * lookInvert, -1.35, 1.35);
+      const turn = 0.002 * lookSensitivity * lookRate;
+      yaw -= event.movementX * turn; pitch = THREE.MathUtils.clamp(pitch - event.movementY * turn * lookInvert, -1.35, 1.35);
     }
   };
   canvas.addEventListener('pointermove', pointerMove);
@@ -712,7 +713,9 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     lastYaw = yaw; lastPitch = pitch;
     firstPerson.rotation.set(pitch, yaw, feel ? -feel.roll : 0);
     scopedNow = aimedNow && !!weaponSpec(shownKey)?.scope && scopeUp(hand);
-    const fov = fieldOfView(hand, spec ? shownKey : null, { scoped: scopedNow, zoom: controls.scopeZoom ?? 4 });
+    const scopeView = { scoped: scopedNow, zoom: controls.scopeZoom ?? 4 };
+    const fov = fieldOfView(hand, spec ? shownKey : null, scopeView);
+    lookRate = lookScale(scopeView);
     if (Math.abs(firstPerson.fov - fov) > 1e-4) { firstPerson.fov = fov; firstPerson.updateProjectionMatrix(); }
     const strike = shownId===state.meleeWeapon && shownId!=='rifle' && state.status==='active'
       ? Math.sin(Math.PI * Math.max(0, Math.min(1, ((state.meleeUntil ?? 0) - state.elapsed) / strikeDuration))) : 0;

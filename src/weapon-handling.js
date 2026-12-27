@@ -370,3 +370,10 @@ export function fieldOfView(h, id, { base = 76, scoped = false, zoom = 4 } = {})
   const spec = handlingFor(id);
   return spec ? base + (spec.aimFov - base) * ease(h.aim) : base;
 }
+// How much slower the mouse turns the view through a scope. A magnified picture makes the same
+// turn cover more of the screen, so without this one mouse step jumps many pixels. With it, a
+// step moves the picture about as far at every zoom as it does unaimed.
+export function lookScale({ base = 76, scoped = false, zoom = 4 } = {}) {
+  const half = fov => Math.tan(fov * Math.PI / 360);
+  return scoped ? half(base / zoom) / half(base) : 1;
+}

@@ -8,7 +8,7 @@ import { fireWeapon, reload } from '../src/weapons.js';
 import { weaponModels } from '../src/weapon-models.js';
 import {
   handling, drawTime, holsterShare, quickDraw, weaponReady, drawWindow, shownItem, drawDrop,
-  createHandling, fireKick, stepHandling, weaponPose, cycleProgress, ejectsBetween, scopeUp, fieldOfView, hipPosition,
+  createHandling, fireKick, stepHandling, weaponPose, cycleProgress, ejectsBetween, scopeUp, fieldOfView, lookScale, hipPosition,
 } from '../src/weapon-handling.js';
 
 const DT = 1 / 60;
@@ -122,6 +122,16 @@ test('aiming down the sights puts the sight on the crosshair', () => {
   }
   const h = createHandling();
   assert.deepEqual(weaponPose(h, mission(), defaults, 'rifle', { time: 0 }).position, hipPosition);
+});
+
+test('a mouse step moves the picture equally far at every scope zoom', () => {
+  const h = createHandling(), across = (scale, fov) => scale / Math.tan(fov * Math.PI / 360);
+  assert.equal(lookScale(), 1);
+  const unaimed = across(1, fieldOfView(h, null));
+  for (let zoom = 2; zoom <= 8; zoom++) {
+    const view = { scoped: true, zoom };
+    assert.ok(Math.abs(across(lookScale(view), fieldOfView(h, 'sniper', view)) - unaimed) < 1e-9, `${zoom}x`);
+  }
 });
 
 test('the reload drops the magazine out of view and brings a new one back', () => {
