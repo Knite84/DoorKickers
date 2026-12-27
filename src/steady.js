@@ -24,6 +24,7 @@ export function remember(state) {
     people: new Map(people(state).map(person => [person, {
       position: [...person.position], elevation: person.elevation, heading: person.heading,
       ...(person.motion && { motion: person.motion }),
+      ...Object.fromEntries(['duck', 'out', 'raised'].filter(key => person[key] !== undefined).map(key => [key, person[key]])),
     }])),
     thrown: new Map(state.projectiles.map(item => [item, [...item.position]])),
   };
@@ -44,6 +45,7 @@ export function drawBetween(before, state, part, draw) {
         || Math.abs((was.elevation ?? 0) - (person.elevation ?? 0)) >= 0.5) continue;
       person.position = mix(was.position, person.position, part); person.elevation = (was.elevation ?? 0) + ((person.elevation ?? 0) - (was.elevation ?? 0)) * part;
       person.heading = turn(was.heading, person.heading, part);
+      for (const key of ['duck', 'out', 'raised']) if (was[key] !== undefined && person[key] !== undefined) person[key] = was[key] + (person[key] - was[key]) * part;
       if (person.motion && was.motion) person.motion = blendMotion(was.motion, person.motion, part);
     }
     for (const [item, was] of before.thrown) if (near(was, item.position)) item.position = mix(was, item.position, part);

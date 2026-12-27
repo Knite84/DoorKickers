@@ -58,7 +58,7 @@ export function shouldSurrender(state, guard) {
 
 export function surrender(state, guard) {
   guard.surrendered = true; guard.mode = 'surrender'; guard.suspicion = 0;
-  guard.duck = 1; guard.lean = [0, 0]; guard.aimTarget = null; guard.target = null; guard.cover = null; guard.route = [];
+  guard.duck = 1; guard.aimTarget = null; guard.target = null; guard.cover = null; guard.route = [];
   state.surrenders = (state.surrenders ?? 0) + 1;
   state.lastGuardReport = `GUARD ${(guard.id ?? state.guards.indexOf(guard)) + 1}: Don't shoot — I give up!`;
   state.guardReportUntil = state.elapsed + 6;

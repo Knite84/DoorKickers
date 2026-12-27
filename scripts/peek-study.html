@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Guard · leaning out of cover</title>
+<style>body{margin:0;background:#8f979b}canvas{display:block}</style>
+<canvas></canvas>
+<script type="module">
+// One guard leaning out of cover and back, run by the real guard AI. Each column is a moment;
+// the rows are what the player sees, the view from above one shoulder, and from behind.
+// ?side=left|right  &cover=wall|door|low  &gun=pistol|smg  &armor=plate|vest  &hurt=leftArm  &capsules
+import * as THREE from 'three';
+import { createMission, stepMission } from '/src/simulation.js';
+import { defaults } from '/src/rules.js';
+import { courtyard } from '/src/maps/courtyard.js';
+import { createGuardVisual } from '/src/npc-visual.js';
+import { guardLook } from '/src/npc-shape.js';
+
+const canvas = document.querySelector('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setClearColor(0xb8bdc0);
+export const moments = [-0.05, 0.07, 0.14, 0.21, 0.32, 0.7, 1.04, 1.12, 1.2, 1.4];
+const covers = {
+  wall: way => ({ walls: [{ center: [1, way * 1.5], size: [0.4, 3] }] }),
+  door: way => ({ walls: [{ center: [1, way * 2.5], size: [0.2, 5] }, { center: [1, -way * 3.5], size: [0.2, 5] }] }),
+  low: () => ({ walls: [], props: [{ kind: 'crate', position: [1, 0], size: [0.8, 2.4] }] }),
+};
+function show({ side = 'left', cover = 'wall', gun = 'pistol', armor = '', hurt = '', capsules = false, times = moments, scale = 1 } = {}) {
+  // The guard faces the player along -x, so their right hand is towards -z.
+  const way = side === 'right' ? 1 : -1;
+  const map = { ...courtyard, bounds: { minX: -9, maxX: 9, minZ: -8, maxZ: 8 }, doors: [], props: [], patrols: [[[3, way * 1.5], [4, way * 1.5]]], ...covers[cover](way) };
+  const rules = { ...defaults, guardCount: 1, awareness: 3, patrolSpeed: 2, sightRange: 16, invulnerable: true };
+  const state = createMission(map, rules), guard = state.guards[0];
+  state.status = 'active'; state.player = [-5, 0];
+  Object.assign(guard, { gun: gun === 'smg' ? 'smg' : guard.gun === 'smg' ? 'pistol' : guard.gun, armored: !!armor, armor: armor || undefined, wounded: true, woundThreat: [-5, 1.65, 0], suspicion: 1, heading: Math.PI, injuries: hurt ? { [hurt]: 1 } : {} });
+  const past = [], shots = []; let began = null;
+  for (let i = 0; i < 900 && (began === null || state.elapsed < began + 1.6); i++) {
+    state.events = []; stepMission(state, map, rules, 1 / 60, { x: 0, z: 0 });
+    if (began === null && guard.mode === 'peek') began = state.elapsed;
+    if (state.events.some(event => event.type === 'guard-shot')) shots.push(+(state.elapsed - (began ?? 0)).toFixed(2));
+    past.push({ at: state.elapsed, guard: structuredClone(guard) });
+  }
+  if (began === null) return { error: 'never leaned out' };
+  const scene = new THREE.Scene(), material = color => new THREE.MeshStandardMaterial({ color });
+  scene.add(new THREE.HemisphereLight(0xfffaff, 0x9898aa, 1.65));
+  for (const [x, y, z, power] of [[-4, 5, 3, 2.3], [3, 4, -4, 3]]) { const lamp = new THREE.DirectionalLight(0xfff9ee, power); lamp.position.set(x, y, z); scene.add(lamp); }
+  const box = (position, size, color) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color, transparent: true })); mesh.position.set(...position); scene.add(mesh); return mesh; };
+  box([0, -0.05, 0], [18, 0.1, 16], 0x7c8478); scene.add(new THREE.GridHelper(18, 36, 0x949b90, 0x949b90));
+  const cover3d = [...map.walls.map(wall => box([wall.center[0], 1.4, wall.center[1]], [wall.size[0], 2.8, wall.size[1]], 0xcfc7b0)), ...map.props.map(prop => box([prop.position[0], 0.5, prop.position[1]], [prop.size[0], 1, prop.size[1]], 0x9a7b52))];
+  const visual = createGuardVisual(material, { body: capsules ? 'capsules' : 'skinned', look: guardLook('martelli', guard, 4242) }); scene.add(visual);
+  const wide = 210 * scale, tall = 300 * scale, columns = times.length;
+  renderer.setPixelRatio(1); renderer.setSize(wide * columns, tall * 3); renderer.setScissorTest(true);
+  const [x, z] = guard.position;
+  times.forEach((moment, column) => {
+    const shown = past.reduce((best, entry) => Math.abs(entry.at - began - moment) < Math.abs(best.at - began - moment) ? entry : best).guard;
+    visual.userData.update(shown);
+    const mid = z - way * 0.25;
+    [[[-5, 1.65, 0], 1], [[x - 2.2, 1.9, z - way * 4], 0.25], [[x + 5, 1.5, z], 1]].forEach(([from, solid], row) => {
+      const camera = new THREE.PerspectiveCamera(1, wide / tall, 0.05, 60);
+      camera.position.set(...from); camera.lookAt(x, 0.93, mid);
+      camera.fov = 2 * Math.atan(1.08 / camera.position.distanceTo(new THREE.Vector3(x, 0.93, mid))) * 180 / Math.PI; camera.updateProjectionMatrix();
+      for (const mesh of cover3d) mesh.material.opacity = solid;
+      renderer.setViewport(column * wide, (2 - row) * tall, wide - 2, tall - 2); renderer.setScissor(column * wide, (2 - row) * tall, wide - 2, tall - 2);
+      renderer.render(scene, camera);
+    });
+  });
+  return { shots, lean: past.find(entry => entry.at >= began + 0.6).guard.lean, picture: canvas.toDataURL('image/jpeg', 0.88) };
+}
+window.peek = { show };
+const query = Object.fromEntries(new URLSearchParams(location.search));
+show({ ...query, capsules: 'capsules' in query });
+</script></html>

@@ -9,6 +9,7 @@ import { walkTo } from './walking.js';
 import { openDoor } from './door-motion.js';
 import { intruders } from './intruders.js';
 import { guardDisabled, guardEye } from './npc-body.js';
+import { stepLean } from './guard-lean.js';
 import { stepWoundedCover, fireGuardShot, coverClear } from './guard-tactics.js';
 import { roll, sightHalfAngle, suspicionFactor } from './guard-traits.js';
 import { stepRoutine } from './guard-posts.js';
@@ -88,8 +89,8 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
     guard.aimTarget = null; guard.seesPlayer = false;
     guard.recoil = Math.max(0, (guard.recoil ?? 0) - delta * 7);
     stepWounds(state, guard);
-    if (guardDisabled(guard)) { guard.suspicion = 0; guard.mode = guard.health <= 0 ? 'incapacitated' : guard.incapacitated ? 'wounded' : 'surrender'; continue; }
-    if (guard.stunnedUntil > state.elapsed) { guard.mode = 'stunned'; guard.duck=0; guard.lean=[0,0]; continue; }
+    if (guardDisabled(guard)) { if (guard.surrendered && guard.out) stepLean(guard, delta, null, guard.duck ?? 0); guard.suspicion = 0; guard.mode = guard.health <= 0 ? 'incapacitated' : guard.incapacitated ? 'wounded' : 'surrender'; continue; }
+    if (guard.stunnedUntil > state.elapsed) { guard.mode = 'stunned'; delete guard.raised; stepLean(guard, delta); continue; }
     guard.mode ??= 'patrol'; guard.evidenceSeen ??= [];
     if (guard.pendingReport && state.elapsed >= (guard.pendingReportAt ?? 0)) {
       const report = guard.pendingReport; delete guard.pendingReport;
@@ -148,7 +149,10 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
     }
     if (guard.target && state.elapsed - guard.target.time > 14 && guard.mode !== 'detain') { guard.target = null; guard.route = []; guard.mode = 'patrol'; }
     const defense=stepWoundedCover(state,map,rules,guard,delta,seen,(target,speed)=>walk(guard,target,speed,state,map,delta,movePlayer));
-    if (!defense) { guard.duck=0; guard.lean=[0,0]; }
+    if (!defense) stepLean(guard, delta);
+    // Only a guard at the edge of cover raises the gun ahead of time (`aims`).
+    if (!defense?.aims) delete guard.raised;
+    else if (armed && !guard.fallen && weaponReady(guard) && !(guard.injuries?.leftArm && guard.injuries?.rightArm)) guard.aimTarget = [...guard.woundThreat];
     if (guard.down) guard.duck = 1;
     if (defense) { /* Wounded movement and cover cycles take priority over pursuit. */ }
     else if (guard.mode === 'detain') {

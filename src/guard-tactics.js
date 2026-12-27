@@ -8,6 +8,7 @@ import { guardEye, guardWeaponPose, hitGuard, rayCapsule } from './npc-body.js';
 import { foeEye, mateUp } from './intruders.js';
 import { aimSpread } from './guard-wounds.js';
 import { gunOf } from './guard-guns.js';
+import { leanOffset, leaning, stepLean } from './guard-lean.js';
 
 const distance = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 // Foliage can hide a guard above its planter, but only solid geometry stops fire.
@@ -33,10 +34,16 @@ function hidden(state,map,position,y,threat) {
 }
 function peekAt(state,map,position,y,threat) {
   const dx=threat[0]-position[0], dz=threat[2]-position[1], length=Math.hypot(dx,dz)||1;
-  for (const lean of [0,0.65,-0.65,0.8,-0.8]) {
+  const at=lean=>{
     const offset=[-dz/length*lean,dx/length*lean];
-    const head=[position[0]+offset[0],y+1.65,position[1]+offset[1]];
+    const head=[position[0]+offset[0],y+1.65-leanOffset({lean:offset})[1],position[1]+offset[1]];
     if (coverClear(state,map,head,threat) && coverClear(state,map,[position[0],y+0.85,position[1]],head,false)) return offset;
+    return null;
+  };
+  for (const lean of [0,0.65,-0.65,0.8,-0.8]) {
+    const offset=at(lean);
+    // A little further than the first clear view, so more than one eye comes out.
+    if (offset) return lean && at(lean+Math.sign(lean)*leaning.past) || offset;
   }
   return null;
 }
@@ -73,7 +80,7 @@ export function stepWoundedCover(state,map,rules,guard,delta,seen,walk) {
   }
   if (!cover) {
     // With no usable cover, move away along a reachable route instead of charging.
-    guard.mode='retreat'; guard.duck=0; guard.lean=[0,0];
+    guard.mode='retreat'; stepLean(guard,delta);
     if (state.elapsed>=(guard.nextFleeAt??0)) {
       const graph=navigationFor(state,map), dx=guard.position[0]-guard.woundThreat[0], dz=guard.position[1]-guard.woundThreat[2], length=Math.hypot(dx,dz)||1;
       const options=[];
@@ -94,10 +101,10 @@ export function stepWoundedCover(state,map,rules,guard,delta,seen,walk) {
     return {canFire:seen};
   }
   if (changed || !hidden(state,map,cover.position,cover.elevation,guard.woundThreat)) {
-    guard.cover=null; guard.nextCoverAt=0; guard.mode='retreat'; guard.duck=0; guard.lean=[0,0]; return {canFire:false};
+    guard.cover=null; guard.nextCoverAt=0; guard.mode='retreat'; stepLean(guard,delta); return {canFire:false};
   }
   if (distance(guard.position,cover.position)>0.055) {
-    guard.mode='retreat'; guard.duck=0; guard.lean=[0,0];
+    guard.mode='retreat'; stepLean(guard,delta);
     walk(cover,rules.patrolSpeed*1.2);
     // A blocked doorway or changed route must not leave the guard stuck forever.
     if (distance(guard.position,cover.position)<(cover.bestDistance??Infinity)-0.03) { cover.bestDistance=distance(guard.position,cover.position); cover.progressAt=state.elapsed; }
@@ -109,13 +116,19 @@ export function stepWoundedCover(state,map,rules,guard,delta,seen,walk) {
     if (cover.phase==='hide') {
       cover.peek=peekAt(state,map,guard.position,elevation(guard),guard.woundThreat);
       cover.phase=cover.peek?'peek':'hide';
-      cover.until=state.elapsed+(cover.peek?0.95:2.5);
+      cover.until=state.elapsed+(!cover.peek?2.5:Math.hypot(...cover.peek)>0?leaning.stay:0.95);
     } else { cover.phase='hide'; cover.until=state.elapsed+2.8+(100-guard.health)*0.015; }
   }
   const peeking=cover.phase==='peek';
-  guard.mode=peeking?'peek':'cover'; guard.duck=peeking?0:1; guard.lean=peeking?cover.peek:[0,0];
+  // They rise, step and tip out over a moment, and go back the same way.
+  const there=stepLean(guard,delta,peeking?cover.peek:null,peeking?0:1);
+  if (peeking) cover.shown=true; else if (there) cover.shown=false;
+  guard.mode=cover.shown?'peek':there?'cover':'retreat';
+  // The gun comes up on the way out and goes down on the way back.
+  guard.raised=Math.max(0,Math.min(1,(cover.shown?guard.raised??0:0)+(peeking?delta:-delta)/leaning.raise));
   guard.heading=Math.atan2(guard.woundThreat[2]-guard.position[1],guard.woundThreat[0]-guard.position[0]);
-  return {canFire:peeking && coverClear(state,map,guardEye(guard),foeEye(state,guard))};
+  const steady=!guard.duck && (guard.out??1)>=(Math.hypot(...cover.peek??[0,0])?leaning.steady:0) && guard.raised===1;
+  return {aims:cover.shown,canFire:peeking && steady && coverClear(state,map,guardEye(guard),foeEye(state,guard))};
 }
 
 // A seeded stream keeps injury dispersion reproducible without making every shot hit.

@@ -1,4 +1,5 @@
 import { placeFeet, stepMotion } from './npc-motion.js';
+import { leanNow, leanOffset } from './guard-lean.js';
 import { piecesInArea, damageCount } from './spatial.js';
 import { doorCenter, doorSize, windowCenter, windowSize, propHeight, activeProps } from './world.js';
 
@@ -77,6 +78,12 @@ function rotateY(point, pivot, angle) {
 }
 
 export function guardPose(guard) {
+  // Bringing the gun up before leaning out: part-way between holding it low and aiming.
+  if (guard.aimTarget && guard.raised < 1 && !guard.ragdoll) {
+    const aimed = guardPose({ ...guard, raised: 1 }), low = guardPose({ ...guard, aimTarget: null });
+    for (const name of Object.keys(aimed)) aimed[name].forEach((v, axis) => { aimed[name][axis] = low[name][axis] + (v - low[name][axis]) * guard.raised; });
+    return aimed;
+  }
   if (guard.ragdoll) {
     return Object.fromEntries(Object.entries(guard.ragdoll.points).map(([name, point]) => [name, point.position]));
   }
@@ -217,7 +224,7 @@ export function guardPose(guard) {
   }
 
   // Natural crouch: hinge hips back, drive knees forward, lean upper torso slightly forward.
-  const duck = guard.duck ?? 0, lean = guard.lean ?? [0, 0];
+  const duck = guard.duck ?? 0, lean = leanNow(guard);
   if (duck) {
     for (const [name, point] of Object.entries(pose)) {
       const drop = name.includes('Foot') ? 0 : name.includes('Knee') ? 0.22 : name.includes('Hip') ? 0.46
@@ -237,13 +244,57 @@ export function guardPose(guard) {
     }
   }
 
+  const feet = lean && tipOut(guard, pose, lean);
   const world = worldPose(guard, pose);
-  for (const [name, point] of Object.entries(world)) {
-    const factor = name.includes('Foot') || name.includes('Knee') || name.includes('Hip') ? 0 : name === 'pelvis' ? 0.25 : 1;
-    point[0] += lean[0] * factor; point[2] += lean[1] * factor;
-  }
-  if (motion) placeFeet(world, motion, guard.kneel ?? 0);
+  if (motion) placeFeet(world, feet ? { ...motion, left: { ...motion.left }, right: { ...motion.right }, ...feet(motion) } : motion, guard.kneel ?? 0);
   return world;
+}
+
+// Tip a standing body out sideways as src/guard-lean.js lays down: hips across, then each part
+// of the back over the one below it, all in one upright plane, so nothing turns at the waist.
+// Bones keep their length. Returns where the soles go, for a body that has real footsteps.
+function tipOut(guard, pose, lean) {
+  const c = Math.cos(guard.heading), s = Math.sin(guard.heading);
+  const way = [lean.way[0] * c + lean.way[1] * s, 0, lean.way[1] * c - lean.way[0] * s];
+  const outer = way[2] < 0 ? 'left' : 'right', inner = outer === 'left' ? 'right' : 'left';
+  const rest = structuredClone(pose);
+  const move = (name, base, from, tip) => {
+    const v = rest[name].map((value, axis) => value - from[axis]), over = v[0] * way[0] + v[2] * way[2];
+    const cos = Math.cos(tip), sin = Math.sin(tip), across = over * cos + v[1] * sin - over;
+    pose[name] = [base[0] + v[0] + way[0] * across, base[1] + v[1] * cos - over * sin, base[2] + v[2] + way[2] * across];
+  };
+  for (const name of ['pelvis', 'leftHip', 'rightHip']) pose[name] = [rest[name][0] + way[0] * lean.hips, rest[name][1] - lean.sink, rest[name][2] + way[2] * lean.hips];
+  move('chest', pose.pelvis, rest.pelvis, lean.tips[0]);
+  for (const name of ['neck', 'leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftHand', 'rightHand']) move(name, pose.chest, rest.chest, lean.tips[1]);
+  move('head', pose.neck, rest.neck, lean.tips[2]);
+
+  if (guard.aimTarget && !guardDisabled(guard)) {
+    // The gun stays level and in front of the eyes, wherever the shoulders are, and both
+    // hands stay on it. Seen from out there the target is a little to one side.
+    const dx = guard.aimTarget[0] - guard.position[0] - lean.way[0] * lean.across, dz = guard.aimTarget[2] - guard.position[1] - lean.way[1] * lean.across;
+    const turn = Math.max(-0.4, Math.min(0.4, Math.atan2(dz * c - dx * s, dx * c + dz * s))) * lean.part;
+    for (const side of ['left', 'right']) {
+      if (guard.injuries?.[side + 'Arm']) continue;
+      const [shoulder, elbow, hand] = ['Shoulder', 'Elbow', 'Hand'].map(part => rest[side + part]);
+      const reach = [hand[0] + way[0] * lean.across - 0.06 * lean.part, hand[1] - lean.lost, hand[2] + way[2] * lean.across];
+      rotateY(reach, [pose.head[0], 0, way[2] * lean.across], turn);
+      const from = pose[side + 'Shoulder'], bent = pose[side + 'Elbow'];
+      const arm = bendArm(from, reach, bent.map((v, axis) => v - (from[axis] + pose[side + 'Hand'][axis]) / 2), separation(shoulder, elbow), separation(elbow, hand));
+      pose[side + 'Elbow'] = arm.elbow; pose[side + 'Hand'] = arm.hand;
+    }
+  }
+
+  // The feet. Without footsteps to work from, the knees go half-way between hip and foot.
+  const down = { [outer]: [lean.step, lean.lift], [inner]: [lean.trail, lean.heel] };
+  for (const side of ['left', 'right']) {
+    const [step, lift] = down[side], foot = pose[side + 'Foot'], knee = pose[side + 'Knee'];
+    foot[0] += way[0] * step; foot[1] += lift; foot[2] += way[2] * step;
+    knee[0] += way[0] * (step + lean.hips) / 2; knee[1] += (lift - lean.sink) / 2; knee[2] += way[2] * (step + lean.hips) / 2;
+  }
+  return motion => Object.fromEntries(['left', 'right'].map(side => {
+    const sole = motion[side], [step, lift] = down[side];
+    return [side, { ...sole, x: sole.x + lean.way[0] * step, y: sole.y + lift, z: sole.z + lean.way[1] * step, pitch: sole.pitch - (side === inner ? lean.heel * 5.5 : 0) }];
+  }));
 }
 
 // A long gun takes both hands. Where they are, and which way the gun points, facing local +X:
@@ -267,18 +318,17 @@ function longGunHold(guard, bob = 0) {
 }
 // An arm from `shoulder` to a hand at `reach`, its elbow bent toward `hint`. Bones keep their length.
 const upperArm = 0.3048, foreArm = 0.2289;
-function bendArm(shoulder, reach, hint) {
-  const span = reach.map((v, i) => v - shoulder[i]), far = Math.hypot(...span) || 1, way = span.map(v => v / far), length = Math.max(0.1, Math.min(upperArm + foreArm - 0.004, far));
-  const along = (upperArm ** 2 - foreArm ** 2 + length ** 2) / (2 * length), out = Math.sqrt(Math.max(0, upperArm ** 2 - along ** 2));
+function bendArm(shoulder, reach, hint, upper = upperArm, fore = foreArm) {
+  const span = reach.map((v, i) => v - shoulder[i]), far = Math.hypot(...span) || 1, way = span.map(v => v / far), length = Math.max(0.1, Math.min(upper + fore - 0.004, far));
+  const along = (upper ** 2 - fore ** 2 + length ** 2) / (2 * length), out = Math.sqrt(Math.max(0, upper ** 2 - along ** 2));
   const lean = hint.reduce((sum, v, i) => sum + v * way[i], 0), side = hint.map((v, i) => v - way[i] * lean), size = Math.hypot(...side) || 1;
   return { elbow: shoulder.map((v, i) => v + way[i] * along + side[i] / size * out), hand: shoulder.map((v, i) => v + way[i] * length) };
 }
 
-export const guardEye = guard => [
-  guard.position[0] + (guard.lean?.[0] ?? 0),
-  (guard.elevation ?? 0) + 1.65 - (guard.duck ?? 0) * 0.78,
-  guard.position[1] + (guard.lean?.[1] ?? 0),
-];
+export function guardEye(guard) {
+  const [x, lost, z] = leanOffset(guard);
+  return [guard.position[0] + x, (guard.elevation ?? 0) + 1.65 - (guard.duck ?? 0) * 0.78 - lost, guard.position[1] + z];
+}
 
 // Shared attachment and muzzle position keep the gun and tracer on the hand.
 export function guardWeaponPose(guard, pose = guardPose(guard)) {
@@ -286,6 +336,10 @@ export function guardWeaponPose(guard, pose = guardPose(guard)) {
   const position = pose[hand];
   const hold = guard.aimTarget ? null : longGunHold(guard), c = Math.cos(guard.heading), s = Math.sin(guard.heading);
   const offset = hold ? [hold.way[0] * c - hold.way[2] * s, hold.way[1], hold.way[0] * s + hold.way[2] * c] : guard.aimTarget ? guard.aimTarget.map((v, i) => v - position[i]) : [Math.cos(guard.heading) * 0.5, -0.866, Math.sin(guard.heading) * 0.5];
+  if (guard.aimTarget && guard.raised < 1) {
+    const low = guardWeaponPose({ ...guard, aimTarget: null }, pose).direction, size = Math.hypot(...offset) || 1;
+    offset.forEach((v, i) => { offset[i] = low[i] + (v / size - low[i]) * guard.raised; });
+  }
   const length = Math.hypot(...offset) || 1, direction = offset.map(v => v / length);
   return {
     position, direction,
