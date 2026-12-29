@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { courtyard } from '../src/maps/courtyard.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission, stepMission } from '../src/simulation.js';
 import { assignGun, guardGuns, gunOf, pullTrigger } from '../src/guard-guns.js';
@@ -16,7 +16,7 @@ const apart = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 test('guards carry pistols and submachine guns, more of the latter in armor, and a rule settles it', () => {
   const share = armored => { let n = 0; for (let seed = 1; seed <= 500; seed++) for (let i = 0; i < 4; i++) n += assignGun(defaults, seed, i, armored) === 'smg'; return n / 2000; };
   assert.ok(Math.abs(share(true) - 0.6) < 0.05 && Math.abs(share(false) - 0.3) < 0.05, `${share(true)} ${share(false)}`);
-  const guns = extra => createMission(martelli, { ...defaults, guardCount: 8, armoredGuards: 3, missionSeed: 12, ...extra }).guards;
+  const guns = extra => createMission(harlow, { ...defaults, guardCount: 8, armoredGuards: 3, missionSeed: 12, ...extra }).guards;
   assert.deepEqual(guns().map(g => g.gun), guns().map(g => g.gun), 'the same seed gives the same guns');
   assert.ok(guns({ guardGuns: 'smgs' }).every(g => g.gun === 'smg') && guns({ guardGuns: 'pistols' }).every(g => g.gun === 'pistol'));
   // Nothing else about the mission changes with the guns.
@@ -53,7 +53,7 @@ test('a guard with a submachine gun empties its magazine, hurts you less per rou
 
 test('a submachine gun is held in both hands on arms of the right length, sights up whichever way they face', () => {
   const upper = apart(restJoints.rightShoulder, restJoints.rightElbow), fore = apart(restJoints.rightElbow, restJoints.rightHand);
-  const visual = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { look: guardLook('martelli', { id: 2, gun: 'smg' }, 5) });
+  const visual = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { look: guardLook('harlow', { id: 2, gun: 'smg' }, 5) });
   for (let turn = 0; turn < 16; turn++) for (const doing of ['idle', 'aim', 'high', 'reloading', 'jammed']) {
     const heading = turn / 16 * Math.PI * 2, guard = { id: 1, gun: 'smg', position: [3, -2], elevation: 0, heading, health: 100, stride: turn, gait: doing === 'idle' ? 1 : 0, weapon: { state: ['reloading', 'jammed'].includes(doing) ? doing : 'ready' } };
     if (doing === 'aim' || doing === 'high') guard.aimTarget = [3 + Math.cos(heading) * 5, doing === 'high' ? 4 : 1.5, -2 + Math.sin(heading) * 5];
@@ -72,7 +72,7 @@ test('a submachine gun is held in both hands on arms of the right length, sights
 
 test('a guard with a submachine gun shows a real one, and looks the same otherwise', () => {
   for (let seed = 1; seed < 30; seed++) for (const armored of [false, true]) {
-    const { smg, ...look } = guardLook('martelli', { id: seed % 8, armored, armor: 'plate', gun: 'smg' }, seed);
-    assert.ok(modelFor(`smg:${smg}`)); assert.deepEqual(look, guardLook('martelli', { id: seed % 8, armored, armor: 'plate', gun: 'pistol' }, seed));
+    const { smg, ...look } = guardLook('harlow', { id: seed % 8, armored, armor: 'plate', gun: 'smg' }, seed);
+    assert.ok(modelFor(`smg:${smg}`)); assert.deepEqual(look, guardLook('harlow', { id: seed % 8, armored, armor: 'plate', gun: 'pistol' }, seed));
   }
 });

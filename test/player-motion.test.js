@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission, stepMission } from '../src/simulation.js';
 import { createMotion, shapeInput, observeMotion, motion } from '../src/player-motion.js';
@@ -88,9 +88,9 @@ test('footsteps come once per stride, alternate feet, and name the floor', () =>
 
 test('footsteps use the room finish under the player, or stairs, or a plain floor', () => {
   const px = (850 - 600) * 0.02, pz = (200 - 500) * 0.02;
-  const finish = surfaceAt(martelli, px, pz, 1);
+  const finish = surfaceAt(harlow, px, pz, 1);
   assert.ok(finish, 'the primary bedroom has a finish');
-  const { events } = walkMetres(createMotion(), fake({ player: [px - 3, pz], playerY: 3.2 }), martelli, 6);
+  const { events } = walkMetres(createMotion(), fake({ player: [px - 3, pz], playerY: 3.2 }), harlow, 6);
   assert.ok(events.length > 0);
   assert.ok(events.every(event => ['stairs', 'floor', 'outdoor', finish.kind].includes(event.surface)));
   assert.ok(events.some(event => event.surface === finish.kind), 'the bedroom finish is heard');

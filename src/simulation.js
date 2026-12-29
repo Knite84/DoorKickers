@@ -10,6 +10,7 @@ import { stepPlayerCover, leavePlayerCover } from './player-cover.js';
 import { darknessSightFactor, roomLights } from './lighting.js';
 import { climbWindow } from './window-traversal.js';
 import { stepGuards } from './guard-ai.js';
+import { openSight } from './guard-duty.js';
 import { mateUp } from './intruders.js';
 import { blockedByHold, heldPace, stepArrest } from './arrest.js';
 import { stepBodies, guardEye } from './npc-body.js';
@@ -50,15 +51,17 @@ export function lineOfSight(a, b, boxes) {
   return !boxes.some(box => intersectsBox(a, b, box));
 }
 export function movePlayer(position, delta, map, doors, ghost = false, pieces, options = {}) {
-  const next = [...position];
+  const next = [...position], { outside } = map, limits = outside?.roam ?? map.bounds;
+  const away = !!outside && !outside.inLot(position, 3);   // nothing of the house is within reach
   // Only structure within reach of this step can block it.
   const reach = Math.abs(delta[0]) + Math.abs(delta[1]) + 0.4;
-  if (pieces && !ghost) pieces = piecesInArea(pieces, position[0] - reach, position[0] + reach, position[1] - reach, position[1] + reach);
+  if (pieces && !ghost && !away) pieces = piecesInArea(pieces, position[0] - reach, position[0] + reach, position[1] - reach, position[1] + reach);
   for (let axis = 0; axis < 2; axis++) {
     const candidate = [...next];
     candidate[axis] += delta[axis];
     const bound = axis === 0 ? ['minX', 'maxX'] : ['minZ', 'maxZ'];
-    candidate[axis] = Math.max(map.bounds[bound[0]] + 0.3, Math.min(map.bounds[bound[1]] - 0.3, candidate[axis]));
+    candidate[axis] = Math.max(limits[bound[0]] + 0.3, Math.min(limits[bound[1]] - 0.3, candidate[axis]));
+    if (away) { next[axis] = candidate[axis]; continue; }
     const baseY = options.elevation ?? 0, stair = stairHeight(map, candidate);
     const nextY = stair !== null && Math.abs(stair - baseY) < 0.5 ? stair : baseY;
     // The stair ramp owns foot support inside its opening; the rounded player
@@ -74,6 +77,13 @@ export function movePlayer(position, delta, map, doors, ghost = false, pieces, o
       return true;
     })) next[axis] = candidate[axis];
   }
+  if (outside && !ghost) {
+    const end = outside.slide(position, next, options.elevation ?? 0, options.height ?? 1.8);
+    // Pushed off a fence or the shore beside the house, but never into the house.
+    if (away || (end[0] === next[0] && end[1] === next[1])) return end;
+    const boxes = obstacles(map, doors, pieces, true, options.elevation ?? 0, options.height ?? 1.8, options.windows, options.props);
+    return boxes.some(box => intersectsBox(end, end, box, 0.27)) ? [...position] : end;
+  }
   return next;
 }
 import { sightHalfAngle, sightRangeFactor } from './guard-traits.js';
@@ -82,7 +92,7 @@ import { assignGun } from './guard-guns.js';
 export function canSee(guard, player, rules, boxes, context) {
   const eye = context ? context.person?.eye ?? playerEye(context.state) : null;
   if (eye) player = [eye[0], eye[2]];
-  const range = rules.sightRange * (rules.weather === 'fog' ? 0.6 : rules.weather === 'rain' ? 0.85 : 1) * (context?.rangeFactor ?? 1) * (context?darknessSightFactor(context.state,context.map,rules,context.person):1) * sightRangeFactor(guard);
+  const range = rules.sightRange * (rules.weather === 'fog' ? 0.6 : rules.weather === 'rain' ? 0.85 : 1) * (context?.rangeFactor ?? 1) * (context?darknessSightFactor(context.state,context.map,rules,context.person):1) * sightRangeFactor(guard) * openSight(context?.map, guard);
   if (distance(guard.position, player) > range) return false;
   const angle = Math.atan2(player[1] - guard.position[1], player[0] - guard.position[0]);
   const difference = Math.atan2(Math.sin(angle - guard.heading), Math.cos(angle - guard.heading));

@@ -12,6 +12,6 @@ export const noticing = {
 const strength = rules => rules.closeNotice ?? 0;
 // At strength 1, half the distance is twice as fast; at 2 it is four times as fast.
 export const closeness = (distance, rules) => Math.min(noticing.closest, Math.max(1, (noticing.near / Math.max(distance, 0.01)) ** strength(rules)));
-const looking = guard => ['investigate', 'search', 'gather', 'pursue'].includes(guard.mode);
+const looking = guard => ['investigate', 'search', 'gather', 'pursue', 'return', 'hold'].includes(guard.mode);
 export const recognition = (guard, distance, rules) => closeness(distance, rules) * (strength(rules) > 0 && looking(guard) ? noticing.searching : 1);
 export const bumped = (distance, heightGap, rules) => strength(rules) > 0 && rules.awareness > 0 && distance < noticing.touch && Math.abs(heightGap) < 0.6;

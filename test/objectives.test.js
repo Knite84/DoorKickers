@@ -100,16 +100,16 @@ test('every map can hold a captive in a clear spot you can walk to from every wa
       }
     }
   }
-  const held = new Set(); for (let seed = 1; seed < 40; seed++) held.add(createMission(resolveMap('martelli'), { ...defaults, objective: 'rescue', missionSeed: seed }).captive.place);
-  assert.equal(held.size, captivePlaces(resolveMap('martelli'), 'courtyard').length, 'the seed picks the room');
+  const held = new Set(); for (let seed = 1; seed < 40; seed++) held.add(createMission(resolveMap('harlow'), { ...defaults, objective: 'rescue', missionSeed: seed }).captive.place);
+  assert.equal(held.size, captivePlaces(resolveMap('harlow'), 'courtyard').length, 'the seed picks the room');
 });
 
 test('the briefing marks where to look: the archive, every possible room, or nothing', () => {
-  const map = resolveMap('martelli');
+  const map = resolveMap('harlow');
   assert.equal(objectiveMarks(map, defaults).length, 1);
   assert.equal(objectiveMarks(map, { ...defaults, objective: 'rescue' }).length, captivePlaces(map, 'courtyard').length);
   assert.equal(objectiveMarks(map, { ...defaults, objective: 'clear' }).length, 0);
-  assert.deepEqual(Object.keys(missionTypes), ['archive', 'rescue', 'clear']);
+  assert.deepEqual(Object.keys(missionTypes).filter(id => !missionTypes[id].walkOnly), ['archive', 'rescue', 'clear']);
 });
 
 test('challenges: broken ones show, and the mission goes on', () => {
@@ -183,7 +183,7 @@ test('a guard who shoots at you has identified you', () => {
 });
 
 test('the captive has a seed of their own, so repeated guards do not mean a repeated room', () => {
-  const map = resolveMap('martelli'), held = new Set();
+  const map = resolveMap('harlow'), held = new Set();
   for (let captiveSeed = 1; captiveSeed < 40; captiveSeed++) held.add(createMission(map, { ...defaults, objective: 'rescue', missionSeed: 0, captiveSeed }).captive.place);
   assert.ok(held.size > 1);
 });

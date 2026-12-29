@@ -11,7 +11,7 @@ const driveway = { position: [-9.1, 13], elevation: main, yaw: 0, label: 'Drivew
 
 export const missions = {
   ledger: {
-    map: 'martelli', name: 'The Ledger', goal: 'Take the ledger', par: 4,
+    map: 'harlow', name: 'The Ledger', goal: 'Take the ledger', par: 4,
     hook: 'A second set of books, and a house that thinks nobody knows.',
     brief: 'The people renting this house keep two sets of accounts. The honest one is in a drawer in town. Bring out the other: it is in the primary closet, at the far end of the bedroom wing.',
     intel: ['Two guards stay on Main. One walks the great room, kitchen and dining room; the other keeps to the bedroom hall and primary bedroom.', 'A third goes where he likes.', 'Nobody is expecting trouble: no armor.'],
@@ -23,7 +23,7 @@ export const missions = {
     },
   },
   guest: {
-    map: 'martelli', name: 'The Guest', goal: 'Bring out the captive', par: 6,
+    map: 'harlow', name: 'The Guest', goal: 'Bring out the captive', par: 6,
     hook: 'Someone downstairs has stayed longer than they wanted to.',
     brief: 'A witness is being kept in the lower level until someone decides what to do with them. Find the room and take them out to the lakeside lawn; the rest is arranged. The garden path brings you to the lower level without using the stairs; the front door does not.',
     intel: ['One guard never leaves Foundation, and wears a handgun vest.', 'Another walks between the great room and the rear deck.', 'Two more could be anywhere.'],
@@ -37,7 +37,7 @@ export const missions = {
     },
   },
   sweep: {
-    map: 'martelli', name: 'Closing Time', goal: 'Clear the house', par: 6,
+    map: 'harlow', name: 'Closing Time', goal: 'Clear the house', par: 6,
     hook: 'They know someone is coming. They have dressed for it.',
     brief: 'The lease is up and nobody is leaving. Put down or take the surrender of every guard on both floors, then walk out of the front door.',
     intel: ['Two guards hold Foundation in rifle plates. Handgun rounds barely mark them, solid core or not: bring a rifle with solid core, or aim for the head and legs.', 'One works the great room and kitchen, another the bedroom wing. Four more could be anywhere.', 'Gunfire indoors brings most of the house. Choose where you want them to come from.'],

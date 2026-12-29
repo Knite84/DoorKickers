@@ -6,7 +6,7 @@ Implementation specification • 24 December 2026 • inspected at Git d32d678
 
 Make first-person missions playable on more WebGL2 PCs while preserving gameplay and the art already built. Start at phase 0. Work in order. Finish all unconditional phases. Run the experiments only when their entry conditions are met. Record a decision for every phase. Keep working through independent tasks when hardware evidence is missing. Do not declare a target achieved without measurements.
 
-**Proposed release target.** On a real Windows laptop or desktop using integrated graphics, at 1920 × 1080 CSS pixels, device pixel ratio (DPR) 1, 60 Hz, plugged in, aim for sustained 30 FPS in New Haven and Martelli with eight guards. Use Performance defaults for the primary result. Also compare Medium with automatic resolution targeting 30 to preserve more detail. Treat 60 FPS as a stretch goal. The owner has not specified a minimum GPU or provided a baseline. These targets are engineering decisions, not measured results or minimum system requirements.
+**Proposed release target.** On a real Windows laptop or desktop using integrated graphics, at 1920 × 1080 CSS pixels, device pixel ratio (DPR) 1, 60 Hz, plugged in, aim for sustained 30 FPS in Fenwick House and Harlow with eight guards. Use Performance defaults for the primary result. Also compare Medium with automatic resolution targeting 30 to preserve more detail. Treat 60 FPS as a stretch goal. The owner has not specified a minimum GPU or provided a baseline. These targets are engineering decisions, not measured results or minimum system requirements.
 
 **Pass per 60-second measured run** requires at least 29.5 drawn FPS, p95 interval ≤ 36 ms, p99 ≤ 50.5 ms and at most one interval over 100 ms. Require all three runs for each primary scene. At 60 FPS use 59 FPS, 18 ms, 34 ms and the same hitch limit. Report missed targets honestly. A 30 FPS target controls quality, never caps the frame rate.
 
@@ -43,9 +43,9 @@ Read the current revision. Use the symbols below if lines have moved. Record dev
 
 | Scenario | Required camera and activity |
 |---|---|
-| exterior | New Haven driveway facing most of the house and foliage. Sweep yaw ±45° sinusoidally every 10 s. |
-| interior | Martelli furnished main floor with a window and doorway visible. Same sweep. |
-| breach | New Haven interior facing a destructible partition. At seconds 5, 20 and 35 fire a one-second burst into distinct intact portions using legal equipment and normal damage paths. Schedule legal reloads as required. Verify newly broken pieces at each event. Record counts. |
+| exterior | Fenwick House driveway facing most of the house and foliage. Sweep yaw ±45° sinusoidally every 10 s. |
+| interior | Harlow furnished main floor with a window and doorway visible. Same sweep. |
+| breach | Fenwick House interior facing a destructible partition. At seconds 5, 20 and 35 fire a one-second burst into distinct intact portions using legal equipment and normal damage paths. Schedule legal reloads as required. Verify newly broken pieces at each event. Record counts. |
 | rain | Repeat exterior at dusk in rain. Record actual active weather. |
 | control | Courtyard spawn facing building, same sweep, to catch overhead on small maps. |
 
@@ -161,7 +161,7 @@ Use a refresh-limited result only to establish stability. State when timings are
 - Run npm test, npm run build and npm run play-check. Add focused Node tests for settings migration, sizing, timing, adaptation, visibility and partitioning as applicable. Run the harness on all five scenarios with Low, Medium and Performance fixed, Medium target 30 and Performance target 30. Run High for post changes and target 60 on a capable PC. Use identical fixture versions. Include a separate high-DPR run at 1920 × 1080 CSS DPR 2. Do not pool it with DPR 1.
 - Capture matched before/after images with weather clear, identical static poses, fixed exposure and movement stopped. Compare at native buffer dimensions for fixed presets. Inspect trim, cabinet surfaces, hands, NPC silhouettes, foliage, shadow edges, transparent glass, railings and every opening. Mask only identified time-varying elements. Investigate any stable difference at unchanged settings. For Performance and Auto document expected softer edges, lighter shadows and reduced cosmetic density.
 - Play through sprint, crouch, stairs, melee, aiming, firing, reload, broken glass, blast collapse, moving furniture, door swing, rain, night vision, thermal, power loss, map floor changes, inventory, pause, resume, restart and map replacement. Check reticle and hit alignment after resize. Verify the kit menu and the god mode toggle still work.
-- Alternate Performance and High ten times, then switch New Haven and Martelli ten times. Allow warmup before comparing equivalent states. Record active renderer geometry, texture, program and pending query counts. Investigate monotonic growth, stale observers, duplicated listeners, context loss and console errors. Fail on leaked query handles or broken restoration. Do not treat renderer counts as exact VRAM bytes.
+- Alternate Performance and High ten times, then switch Fenwick House and Harlow ten times. Allow warmup before comparing equivalent states. Record active renderer geometry, texture, program and pending query counts. Investigate monotonic growth, stale observers, duplicated listeners, context loss and console errors. Fail on leaked query handles or broken restoration. Do not treat renderer counts as exact VRAM bytes.
 - When a gate fails, save the run IDs, identify the smallest responsible diff and undo only that work. Never reset the working tree or discard user changes. Repeat the failing comparison and smoke checks. Do not leave unfinished switches, debug globals or abandoned alternate renderers in production.
 
 ### Deliverables and final response from the implementing agent

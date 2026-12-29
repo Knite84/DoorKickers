@@ -5,7 +5,7 @@ import { defaults } from '../src/rules.js';
 import { missionResult } from '../src/debrief.js';
 
 const run = { seconds: 90, shots: 4, kills: 1, damage: 35, alert: 3 };
-const setup = { map: 'martelli', objective: 'rescue', guards: 3, assisted: false };
+const setup = { map: 'harlow', objective: 'rescue', guards: 3, assisted: false };
 
 test('each measure keeps its own best, and there is no single score', () => {
   const first = recordResult({}, setup, run);

@@ -1,8 +1,8 @@
 import { ceilingsFor, rectangle } from './ceilings.js';
 import { piece, sectional, isDrawnOnly, furnitureBoxes } from '../furniture.js';
 import { defaultRoomLights } from '../lighting.js';
-// A one-story family house over a finished walk-out foundation, laid out after the builder's
-// published "New Haven" plan (sharphomesks.com). The drawing itself is not part of the game.
+// A one-story family house over a finished walk-out foundation, laid out after a
+// reference plan. The drawing itself is not part of the game.
 // Plan units: 1 = 2.6 cm, which makes the double garage door 16 ft. Plan-up is the back yard.
 // Angled walls (primary bath, foundation hall) are squared off: solids here follow the axes.
 //
@@ -305,8 +305,8 @@ for (const x of [520, 550, 580]) shrubs.push({ position: point(x, 566), base: fr
 for (const x of [770, 806, 842, 910]) shrubs.push({ position: point(x, 625), base: front, radius: 0.45 });
 for (let z = 240; z < 980; z += 105) { shrubs.push({ position: point(edge.left + 24, z), base: front, radius: 0.6 }); shrubs.push({ position: point(edge.right - 24, z + 40), base: front, radius: 0.6 }); }
 
-export const newhaven = {
-  version: 1, id: 'newhaven-01', name: 'New Haven', stamp: 'NEW HAVEN · MAIN + FOUNDATION · BACK YARD ↑',
+export const fenwick = {
+  version: 1, id: 'fenwick-01', name: 'Fenwick House', stamp: 'FENWICK HOUSE · MAIN + FOUNDATION · BACK YARD ↑',
   description: 'Climb the front steps to the foyer, or slip in from the back yard through the pit under the deck. The primary suite takes the right side of Main, two bedrooms and the garage the left. Retrieve the archive from storage on Foundation and return to the front walk.',
   bounds: { minX: point(edge.left, 0)[0], maxX: point(edge.right, 0)[0], minZ: point(0, edge.top)[1], maxZ: point(0, edge.bottom)[1] },
   navCell: 0.2,
@@ -368,9 +368,9 @@ const lights = {
   vanity: { color: 0xffe6c8, strength: 0.72 },
 };
 const porch = (x, z, elevation) => ({ kind: 'porch', position: [point(x, z)[0], elevation + 2.1, point(x, z)[1]], elevation });
-newhaven.fixtures = [
-  ...defaultRoomLights(newhaven).map(fixture => ({ ...fixture, kind: /KITCHEN|GREAT|FAMILY|PUB|HALL|FOYER|BREAKFAST/.test(fixture.room.name) ? 'recessed' : /GARAGE$|STORAGE|UTILITY|OFFICE/.test(fixture.room.name) ? 'strip' : 'flush' })),
+fenwick.fixtures = [
+  ...defaultRoomLights(fenwick).map(fixture => ({ ...fixture, kind: /KITCHEN|GREAT|FAMILY|PUB|HALL|FOYER|BREAKFAST/.test(fixture.room.name) ? 'recessed' : /GARAGE$|STORAGE|UTILITY|OFFICE/.test(fixture.room.name) ? 'strip' : 'flush' })),
   ...props.filter(prop => ['nightstand', 'endTable', 'vanity'].includes(prop.kind)).flatMap(prop => furnitureBoxes(prop).filter(part => part.fixture)
     .map(part => ({ kind: part.fixture, position: part.center, size: part.size, elevation: prop.elevation ?? 0, mountedOnFurniture: true }))),
   porch(640, 497, main), porch(496, 90, main), porch(511, 85, 0),
-].map((fixture, index) => ({ ...lights[fixture.kind], ...fixture, id: `newhaven-light-${index + 1}`, circuit: 'building' }));
+].map((fixture, index) => ({ ...lights[fixture.kind], ...fixture, id: `fenwick-light-${index + 1}`, circuit: 'building' }));

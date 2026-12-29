@@ -4,8 +4,8 @@
 // rules are left out of Settings, so that each one is asked for in a single place. `tab` puts a
 // rule in another tab of Settings than Sandbox.
 export const schema = {
-  entryPoint: { label: 'Entry point', group: 'Mission', options: ['courtyard', 'west gallery'], value: 'courtyard', setup: true, chosenOn: 'plan' },
-  objective: { label: 'Goal', group: 'Mission', options: ['archive', 'rescue', 'clear'], value: 'archive', setup: true, chosenOn: 'objective' },
+  entryPoint: { label: 'Entry point', group: 'Mission', options: ['courtyard', 'west gallery', 'west', 'south', 'hill', 'north', 'boathouse'], value: 'courtyard', setup: true, chosenOn: 'plan' },
+  objective: { label: 'Goal', group: 'Mission', options: ['archive', 'rescue', 'clear', 'walk'], value: 'archive', setup: true, chosenOn: 'objective' },
   challengeNoKills: { label: 'Challenge: kill nobody', group: 'Mission', value: false, setup: true, chosenOn: 'plan' },
   challengeUnseen: { label: 'Challenge: never be identified', group: 'Mission', value: false, setup: true, chosenOn: 'plan' },
   challengeMinutes: { label: 'Challenge: time limit (0 = none)', group: 'Mission', min: 0, max: 20, step: 1, value: 0, setup: true, unit: 'min', chosenOn: 'plan' },

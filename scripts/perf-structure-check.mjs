@@ -128,7 +128,7 @@ export async function runStructureCheck(options, { resultsRoot, revision, launch
 }
 
 function launch({ mode, options }) {
-  const env = { ...process.env, DOOR_KICKERS_PERF_DPR: '1', DOOR_KICKERS_PERF_SOURCE: 'current',
+  const env = { ...process.env, DOOR_KICKERS_PERF_DPR: '1',
     DOOR_KICKERS_PERF_GPU: 'off', DOOR_KICKERS_PERF_EXPERIMENT: 'off', DOOR_KICKERS_PERF_STRUCTURE: mode };
   delete env.DOOR_KICKERS_PERF_DIAGNOSTIC;
   const args = Object.entries(options).flatMap(([key, value]) => ['--' + key, String(value)]);

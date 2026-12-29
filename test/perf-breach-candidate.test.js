@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { newhaven as map } from '../src/maps/newhaven.js';
+import { fenwick as map } from '../src/maps/fenwick.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 import { defaultLoadout } from '../src/kit.js';

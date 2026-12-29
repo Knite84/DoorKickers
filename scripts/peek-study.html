@@ -43,7 +43,7 @@ function show({ side = 'left', cover = 'wall', gun = 'pistol', armor = '', hurt 
   const box = (position, size, color) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshStandardMaterial({ color, transparent: true })); mesh.position.set(...position); scene.add(mesh); return mesh; };
   box([0, -0.05, 0], [18, 0.1, 16], 0x7c8478); scene.add(new THREE.GridHelper(18, 36, 0x949b90, 0x949b90));
   const cover3d = [...map.walls.map(wall => box([wall.center[0], 1.4, wall.center[1]], [wall.size[0], 2.8, wall.size[1]], 0xcfc7b0)), ...map.props.map(prop => box([prop.position[0], 0.5, prop.position[1]], [prop.size[0], 1, prop.size[1]], 0x9a7b52))];
-  const visual = createGuardVisual(material, { body: capsules ? 'capsules' : 'skinned', look: guardLook('martelli', guard, 4242) }); scene.add(visual);
+  const visual = createGuardVisual(material, { body: capsules ? 'capsules' : 'skinned', look: guardLook('harlow', guard, 4242) }); scene.add(visual);
   const wide = 210 * scale, tall = 300 * scale, columns = times.length;
   renderer.setPixelRatio(1); renderer.setSize(wide * columns, tall * 3); renderer.setScissorTest(true);
   const [x, z] = guard.position;

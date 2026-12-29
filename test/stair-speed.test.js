@@ -6,7 +6,7 @@ import { createMission, stepMission } from '../src/simulation.js';
 import { equip } from '../src/kit.js';
 
 test('running up the stairs reaches the landing at any frame rate and from any starting point', () => {
-  const map = resolveMap('martelli'), rules = { ...defaults, guardCount: 1, awareness: 0, patrolSpeed: 0, guardVariation: false };
+  const map = resolveMap('harlow'), rules = { ...defaults, guardCount: 1, awareness: 0, patrolSpeed: 0, guardVariation: false };
   for (const fps of [20, 30, 45, 60]) for (let offset = 0; offset < 0.3; offset += 0.02) {
     const state = createMission(map, rules); state.status = 'active'; equip(state, 'unarmed');
     state.player = [-1.1, 0.25 + offset]; state.playerY = 0.05;

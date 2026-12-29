@@ -9,15 +9,15 @@ import { playerEye } from '/src/world.js';
 import { defaults } from '/src/rules.js';
 import { defaultLoadout, defaultModels, weapons } from '/src/kit.js';
 import { graphicsPresets } from '/src/graphics.js';
-import { martelli } from '/src/maps/martelli.js';
-import { newhaven } from '/src/maps/newhaven.js';
+import { harlow } from '/src/maps/harlow.js';
+import { fenwick } from '/src/maps/fenwick.js';
 import { toolModels } from '/src/tool-models.js';
 
 const DT = 1 / 60, SEED = 77;
-// Plan units of the Martelli drawings to metres, as in scripts/interior-preview.html.
+// Plan units of the Harlow drawings to metres, as in scripts/interior-preview.html.
 const metres = ([x, z]) => [(x - 600) * 0.02, (z - 500) * 0.02];
-// The second house has its own drawing units, as in src/maps/newhaven.js; its views set `house`.
-const newhavenMetres = ([x, z]) => [(x - 512) * 0.026, (z - 420) * 0.026];
+// The second house has its own drawing units, as in src/maps/fenwick.js; its views set `house`.
+const fenwickMetres = ([x, z]) => [(x - 512) * 0.026, (z - 420) * 0.026];
 // Open floor in the great room, beside the sofa; and the driveway, for distance.
 const openFloor = { at: [470, 470], look: [520, 230], level: 1, pitch: -0.12 };
 const driveway = { at: [300, 1650], look: [330, 930], level: 1, pitch: -0.04 };
@@ -53,7 +53,7 @@ export const views = [
     'primary-bedroom': { at: [728, 255], look: [850, 140], y: 3.2, pitch: -0.15 }, stairs: { at: [385, 141], look: [290, 110], y: 3.2, pitch: -0.35 },
     'family-room': { at: [385, 345], look: [660, 190], y: 0, pitch: -0.12 }, pub: { at: [455, 350], look: [570, 470], y: 0, pitch: -0.15 },
     storage: { at: [735, 400], look: [840, 530], y: 0, pitch: -0.15 }, garage: { at: [460, 740], look: [250, 480], y: 2.66, pitch: -0.05 },
-  }).map(([name, view]) => ({ name: `newhaven-${name}`, house: 'newhaven', ...view })),
+  }).map(([name, view]) => ({ name: `fenwick-${name}`, house: 'fenwick', ...view })),
   { name: 'guard-winded', ...openFloor, pitch: -0.2, guard: { distance: 1.8, armored: true, winded: true, turn: 0.5 } },
 ];
 
@@ -64,16 +64,16 @@ function seededRandom(seed) {
 export async function startViews(canvas) {
   Math.random = seededRandom(SEED);
   // Each house gets its own canvas and scene, made when a view first asks for it.
-  const houses = { martelli: { map: martelli, metres, canvas, scene: createScene(canvas, martelli, graphicsPresets.High) } };
+  const houses = { harlow: { map: harlow, metres, canvas, scene: createScene(canvas, harlow, graphicsPresets.High) } };
   function houseFor(id) {
-    if (!houses[id]) { const own = canvas.cloneNode(); canvas.after(own); houses[id] = { map: newhaven, metres: newhavenMetres, canvas: own, scene: createScene(own, newhaven, graphicsPresets.High) }; }
+    if (!houses[id]) { const own = canvas.cloneNode(); canvas.after(own); houses[id] = { map: fenwick, metres: fenwickMetres, canvas: own, scene: createScene(own, fenwick, graphicsPresets.High) }; }
     return houses[id];
   }
   const nextFrame = () => new Promise(resolve => setTimeout(resolve));
 
   async function draw(view) {
     Math.random = seededRandom(SEED);
-    const { map, metres, canvas, scene } = houseFor(view.house ?? 'martelli');
+    const { map, metres, canvas, scene } = houseFor(view.house ?? 'harlow');
     const rules = { ...defaults, guardCount: view.guard ? 1 : 0, armoredGuards: view.guard?.armored ? 1 : 0, armorType: view.guard?.armor ?? 'plate', missionSeed: SEED, guardGuns: view.guard?.gun === 'smg' ? 'smgs' : 'pistols' };
     const kit = defaultLoadout();
     if (view.weapon) { kit.primary = view.weapon; kit.alternate = view.weapon === 'pistol' ? 'rifle' : 'pistol'; if (defaultModels[view.weapon]) kit.weapons[view.weapon].model = defaultModels[view.weapon]; }

@@ -84,7 +84,8 @@ export function carry(point, rest, now) {
 
 // ---- Outfits -------------------------------------------------------------------
 
-export const mapGuardMix = { martelli: { security: 0.65, tactical: 0.35 }, lodge: { security: 0.3, tactical: 0.7 }, courtyard: { security: 0.5, tactical: 0.5 } };
+// By building, as named in src/maps/index.js. The game passes a map's full id ('lodge-01').
+export const mapGuardMix = { harlow: { security: 0.65, tactical: 0.35 }, lodge: { security: 0.3, tactical: 0.7 }, courtyard: { security: 0.5, tactical: 0.5 } };
 // Matched sets, so one guard's clothes and gear belong together. `accent` is the vest or
 // carrier, kept darker than the shirt so the armor stands out across a room.
 export const armoredKits = {
@@ -114,7 +115,7 @@ function dress(mapId, guard, seed) {
   const random = seededRandom((seed * 7919 + (guard.id ?? 0) * 104729 + 17) >>> 0);
   const pick = list => list[Math.floor(random() * list.length) % list.length];
   const chance = p => random() < p;
-  const mix = mapGuardMix[mapId] ?? { security: 0.5, tactical: 0.5 };
+  const mix = mapGuardMix[mapId.replace(/-\d+$/, '')] ?? { security: 0.5, tactical: 0.5 };
   const style = random() < mix.tactical / (mix.tactical + mix.security) ? 'tactical' : 'security';
   const pistol = pick(guardPistols[style]);
   if (!guard.armored) return {

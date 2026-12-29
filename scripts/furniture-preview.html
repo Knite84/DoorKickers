@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Martelli · furniture kit</title>
+<html lang="en"><meta charset="utf-8"><title>Harlow · furniture kit</title>
 <style>
 body{margin:0;background:#101a19;color:#e6e9df;font:15px system-ui;overflow:hidden}canvas{display:block;width:100vw;height:100vh}
 header{position:absolute;top:18px;left:22px;max-width:560px;padding:16px;background:#142b24ed;z-index:2}h1{font-size:23px;margin:0 0 8px}p{line-height:1.5;margin:6px 0}
@@ -8,7 +8,7 @@ button,select{padding:8px 11px;margin:0 6px 6px 0;background:#d8e7c9;color:#1725
 #labels{position:absolute;inset:0;pointer-events:none}.tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;line-height:1.25;text-align:center;background:#0d1a17cc;padding:2px 5px;white-space:nowrap;border-radius:3px}.tag b{font-weight:600;color:#fff}.tag i{color:#9fd0ff;font-style:normal}
 </style>
 <header><h1>Furniture kit</h1><p>Every component and variant from <code>src/furniture.js</code>, drawn by the same code the game uses. Red frames are the single collision box each piece gets; blue labels are drawn only and never block.</p>
-<label>Show <select id="mode"><option value="kit">Kit</option><option value="main">Martelli · Main</option><option value="foundation">Martelli · Foundation</option><option value="finishes">Finishes</option></select></label><label>Facing <select id="facing"><option>down</option><option>up</option><option>left</option><option>right</option></select></label><label>Focus <select id="focus"></select></label><br>
+<label>Show <select id="mode"><option value="kit">Kit</option><option value="main">Harlow · Main</option><option value="foundation">Harlow · Foundation</option><option value="finishes">Finishes</option></select></label><label>Facing <select id="facing"><option>down</option><option>up</option><option>left</option><option>right</option></select></label><label>Focus <select id="focus"></select></label><br>
 <button id="collision">Hide collision boxes</button><button id="labelsBtn">Hide labels</button><button id="overview">Overhead view</button>
 <button id="clearance" aria-pressed="false" hidden>Show clearance gaps</button>
 <button id="swatch-relief" aria-pressed="true" hidden>Surface relief on</button>
@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { furnitureKinds, piece, sectional, furnitureHeight, isDrawnOnly } from '/src/furniture.js';
 import { createFurnitureMaterials, furnitureMeshes } from '/src/furniture-mesh.js';
-import { martelli } from '/src/maps/martelli.js';
+import { harlow } from '/src/maps/harlow.js';
 import { surfaceKinds, surfaceTile } from '/src/surface-plan.js';
 import { surfaceSwatchMaps } from '/src/surface-textures.js';
 import { furnitureClearances } from '/src/clearance.js';
@@ -75,13 +75,13 @@ function look(item){if(!item){controls.target.set(0,0,0);camera.position.set(0,1
 focus.onchange=()=>look(items[Number(focus.value)]??(focus.value===''?null:null));
 document.querySelector('#overview').onclick=()=>{controls.target.set(0,0,0);camera.position.set(0,26,.01);controls.update();focus.value='';};
 build(facing);look(null);
-// Martelli mode: the map's walls (cut at 1.6 m so rooms read from above) and its placed furniture.
+// Harlow mode: the map's walls (cut at 1.6 m so rooms read from above) and its placed furniture.
 const house=new THREE.Group();house.visible=false;scene.add(house);
 const clearanceGroup = new THREE.Group();
 const clearanceButton = document.querySelector('#clearance');
 const clearanceStatus = document.querySelector('#clearance-status');
 const gapMaterials = [0xdd564a, 0xff2626].map(color => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 }));
-const clearances = furnitureClearances(martelli);
+const clearances = furnitureClearances(harlow);
 let showClearance = false;
 function updateClearance() {
   clearanceGroup.visible = showClearance;
@@ -91,12 +91,12 @@ function updateClearance() {
 }
 clearanceButton.onclick = () => { showClearance = !showClearance; updateClearance(); };
 function buildHouse(level){
-  house.clear();const y0=level*3.2,wallMat=material(0xd9d3c4),extMat=material(0x9d978a),shown=[...martelli.props,...(martelli.decor??[])].filter(p=>Math.round((p.elevation??0)/3.2)===level);
-  for(const w of martelli.walls){if(Math.round(w.elevation/3.2-.01)!==level&&!(w.elevation>y0&&w.elevation<y0+3.2))continue;const base=w.elevation-y0,h=Math.max(.05,Math.min(w.height??2.8,1.6-base));if(base>=1.6)continue;const m=new THREE.Mesh(new THREE.BoxGeometry(w.size[0],h,w.size[1]),w.exterior?extMat:wallMat);m.position.set(w.center[0],base+h/2,w.center[1]);m.castShadow=m.receiveShadow=true;house.add(m);}
-  for(const d of martelli.doors.filter(d=>Math.round(d.elevation/3.2)===level)){const m=new THREE.Mesh(new THREE.BoxGeometry(...[d.size[0],.02,d.size[1]]),material(0x8a6a48));m.position.set(d.position[0],.01,d.position[1]);house.add(m);}
-  for(const w of martelli.windows.filter(w=>Math.round(w.elevation/3.2)===level)){const m=new THREE.Mesh(new THREE.BoxGeometry(w.size[0],.03,Math.max(w.size[1],.1)),material(w.climbable===false?0xd06050:0x6fb6d0));m.position.set(w.position[0],.82,w.position[1]);house.add(m);}
+  house.clear();const y0=level*3.2,wallMat=material(0xd9d3c4),extMat=material(0x9d978a),shown=[...harlow.props,...(harlow.decor??[])].filter(p=>Math.round((p.elevation??0)/3.2)===level);
+  for(const w of harlow.walls){if(Math.round(w.elevation/3.2-.01)!==level&&!(w.elevation>y0&&w.elevation<y0+3.2))continue;const base=w.elevation-y0,h=Math.max(.05,Math.min(w.height??2.8,1.6-base));if(base>=1.6)continue;const m=new THREE.Mesh(new THREE.BoxGeometry(w.size[0],h,w.size[1]),w.exterior?extMat:wallMat);m.position.set(w.center[0],base+h/2,w.center[1]);m.castShadow=m.receiveShadow=true;house.add(m);}
+  for(const d of harlow.doors.filter(d=>Math.round(d.elevation/3.2)===level)){const m=new THREE.Mesh(new THREE.BoxGeometry(...[d.size[0],.02,d.size[1]]),material(0x8a6a48));m.position.set(d.position[0],.01,d.position[1]);house.add(m);}
+  for(const w of harlow.windows.filter(w=>Math.round(w.elevation/3.2)===level)){const m=new THREE.Mesh(new THREE.BoxGeometry(w.size[0],.03,Math.max(w.size[1],.1)),material(w.climbable===false?0xd06050:0x6fb6d0));m.position.set(w.position[0],.82,w.position[1]);house.add(m);}
   for(const p of shown){const flat={...p,elevation:(p.elevation??0)-y0};if(p.variant!==undefined||p.kind==='bed')furnitureMeshes(flat,furnitureMaterial,glass).forEach(m=>house.add(m));else{const m=new THREE.Mesh(new THREE.BoxGeometry(p.size[0],p.height??1.1,p.size[1]),material(0x8a7a62));m.position.set(p.position[0],(p.height??1.1)/2,p.position[1]);house.add(m);}}
-  for(const r of martelli.rooms.filter(r=>Math.round((r.elevation??0)/3.2)===level)){const tag=document.createElement('div');tag.className='tag';tag.innerHTML=`<b>${r.name}</b>`;labels.append(tag);roomTags.push({tag,top:new THREE.Vector3(r.center[0],1.8,r.center[1])});}
+  for(const r of harlow.rooms.filter(r=>Math.round((r.elevation??0)/3.2)===level)){const tag=document.createElement('div');tag.className='tag';tag.innerHTML=`<b>${r.name}</b>`;labels.append(tag);roomTags.push({tag,top:new THREE.Vector3(r.center[0],1.8,r.center[1])});}
   for (const marker of clearanceGroup.children) marker.geometry.dispose();
   clearanceGroup.clear();
   const gaps = clearances.filter(gap => gap.elevation === y0);

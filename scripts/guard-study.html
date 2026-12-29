@@ -23,7 +23,7 @@ light(-3,3,-4,3);
 const query = new URLSearchParams(location.search), who = query.get('who');
 const guard = { id: Number(query.get('id')), armored: query.has('armor'), armor: query.get('armor') || 'plate', position: [0,0], heading: 0, health: 100, duck: Number(query.get('duck') ?? 0) };
 const visual = createGuardVisual(color => new THREE.MeshStandardMaterial({color}),
-  { body: 'skinned', look: who ? { mate: mateLook, captive: captiveLook }[who] : guardLook('martelli', guard, 4242) });
+  { body: 'skinned', look: who ? { mate: mateLook, captive: captiveLook }[who] : guardLook('harlow', guard, 4242) });
 scene.add(visual);
 function draw() {
   renderer.setSize(innerWidth, innerHeight, false);

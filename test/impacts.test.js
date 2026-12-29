@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { partitions } from '../src/maps/partitions.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
@@ -28,26 +28,26 @@ test('every effect class has a recipe and every mark cell is in the atlas', () =
 });
 
 test('furniture and decor map to the material they are made of', () => {
-  const index = kind => martelli.props.findIndex(p => p.kind === kind);
-  assert.equal(effectClass(martelli, { kind: 'prop', index: index('sofa') }), 'fabric');
-  assert.equal(effectClass(martelli, { kind: 'prop', index: index('dresser') }), 'wood');
-  assert.equal(effectClass(martelli, { kind: 'prop', index: index('fridge') }), 'metal');
-  assert.equal(effectClass(martelli, { kind: 'prop', index: index('toilet') }), 'ceramic');
-  assert.equal(effectClass(martelli, { kind: 'guard' }), 'flesh');
-  assert.equal(effectClass(martelli, { kind: 'door' }), 'wood');
-  assert.equal(effectClass(martelli, { kind: 'wall', material: 'drywall' }), 'drywall');
-  assert.equal(breakEffect(martelli, { kind: 'prop', index: index('sofa') }), 'fabric');
+  const index = kind => harlow.props.findIndex(p => p.kind === kind);
+  assert.equal(effectClass(harlow, { kind: 'prop', index: index('sofa') }), 'fabric');
+  assert.equal(effectClass(harlow, { kind: 'prop', index: index('dresser') }), 'wood');
+  assert.equal(effectClass(harlow, { kind: 'prop', index: index('fridge') }), 'metal');
+  assert.equal(effectClass(harlow, { kind: 'prop', index: index('toilet') }), 'ceramic');
+  assert.equal(effectClass(harlow, { kind: 'guard' }), 'flesh');
+  assert.equal(effectClass(harlow, { kind: 'door' }), 'wood');
+  assert.equal(effectClass(harlow, { kind: 'wall', material: 'drywall' }), 'drywall');
+  assert.equal(breakEffect(harlow, { kind: 'prop', index: index('sofa') }), 'fabric');
 });
 
 test('a shot through a partition leaves an entry hole on the near face and an exit hole on the far face, not inside the cavity', () => {
-  const state = mission(martelli);
+  const state = mission(harlow);
   equip(state, 'rifle'); state.drawStart = undefined;
   // From the stairwell toward the mudroom-side wall (plan x 510) at Main, head height.
   const [x, z] = point(540, 550);
-  const shot = fireWeapon(state, martelli, defaults, [x, 4.6, z], [-1, 0, 0]);
+  const shot = fireWeapon(state, harlow, defaults, [x, 4.6, z], [-1, 0, 0]);
   const pellet = shot.pellets[0];
   assert.ok(pellet.impacts.filter(i => i.kind === 'wall' && i.material === 'drywall').length >= 2, JSON.stringify(pellet.impacts.map(i => i.material)));
-  const { marks, bursts } = shotMarks(state, martelli, pellet);
+  const { marks, bursts } = shotMarks(state, harlow, pellet);
   // Only the first wall: the bullet goes on through the next one too.
   const firstWall = pellet.impacts[0].distance + 0.4;
   const drywall = marks.filter(m => m.cell === 'drywall' && Math.hypot(m.point[0] - x, m.point[2] - z) < firstWall);
@@ -62,17 +62,17 @@ test('a shot through a partition leaves an entry hole on the near face and an ex
 });
 
 test('a blast leaves a scorch on the floor and on nearby walls', () => {
-  const state = mission(martelli);
-  const marks = blastMarks(state, martelli, [point(470, 470)[0], 3.4, point(470, 470)[1]], 4);
+  const state = mission(harlow);
+  const marks = blastMarks(state, harlow, [point(470, 470)[0], 3.4, point(470, 470)[1]], 4);
   assert.ok(marks.some(m => m.cell === 'scorch' && m.normal[1] === 1));
   assert.ok(marks.every(m => m.cell === 'scorch'));
 });
 
 test('shooting a guard sprays blood on the wall behind them', () => {
-  const state = mission(martelli);
+  const state = mission(harlow);
   const { bloodMarks } = awaitImport;
   const [x, z] = point(540, 550);
-  const marks = bloodMarks(state, martelli, [x, 4.6, z], [-1, 0, 0]);
+  const marks = bloodMarks(state, harlow, [x, 4.6, z], [-1, 0, 0]);
   const wall = marks.find(m => m.owner.kind === 'piece');
   assert.ok(wall, JSON.stringify(marks));
   assert.deepEqual(wall.normal, [1, 0, 0]);

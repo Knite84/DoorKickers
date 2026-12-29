@@ -1,4 +1,4 @@
-// Looks for layout mistakes in one building: npm run map-check -- newhaven
+// Looks for layout mistakes in one building: npm run map-check -- fenwick
 // Lists furniture inside walls, doors, windows or other furniture; guard posts, patrols, captives
 // and ways in that stand in something or on the wrong height; and rooms nobody can walk to.
 // Also draws each floor, with the ground people can reach as blue dots, to views/map-<id>.html.

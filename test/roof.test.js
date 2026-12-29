@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { maps } from '../src/maps/index.js';
 import { buildWallPieces } from '../src/destruction.js';
 import { createMission } from '../src/simulation.js';
 import { roofFor, roofKinds, ridgeHeight, wingOutline, triangleNormal } from '../src/roof.js';
 
-const roof = martelli.roof, triangles = roofFor(martelli);
+const roof = harlow.roof, triangles = roofFor(harlow);
 const covered = (x, z) => roof.wings.some(wing => {
   const [x1, z1, x2, z2] = wingOutline(roof, wing);
   return x >= x1 && x <= x2 && z >= z1 && z <= z2;
 });
 
 test('the roof covers every Main ceiling, with the eave beyond the walls', () => {
-  const main = martelli.ceilings.filter(c => c.level === 1);
+  const main = harlow.ceilings.filter(c => c.level === 1);
   assert.ok(main.length > 0);
   for (const { center: [x, z], size: [w, d] } of main) {
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) {
@@ -23,7 +23,7 @@ test('the roof covers every Main ceiling, with the eave beyond the walls', () =>
 });
 
 test('nothing of the roof dips below the Main wall tops', () => {
-  const wallTop = Math.max(...martelli.walls.filter(w => w.level === 1).map(w => w.elevation + w.height));
+  const wallTop = Math.max(...harlow.walls.filter(w => w.level === 1).map(w => w.elevation + w.height));
   const lowest = Math.min(...triangles.flatMap(t => t.points.map(p => p[1])));
   assert.ok(lowest >= wallTop - 0.02, `roof reaches down to ${lowest}`);
   const highest = Math.max(...triangles.flatMap(t => t.points.map(p => p[1])));
@@ -48,9 +48,9 @@ test('slopes face up, fascia faces out, soffits face down', () => {
 });
 
 test('the roof is drawn only: it never reaches walls, props or the mission', () => {
-  const bare = { ...martelli, roof: undefined };
-  assert.equal(buildWallPieces(martelli).length, buildWallPieces(bare).length);
-  const state = createMission(martelli, { guardCount: 0 });
+  const bare = { ...harlow, roof: undefined };
+  assert.equal(buildWallPieces(harlow).length, buildWallPieces(bare).length);
+  const state = createMission(harlow, { guardCount: 0 });
   assert.equal(state.roof, undefined);
   assert.equal(state.wallPieces.length, buildWallPieces(bare).length);
 });

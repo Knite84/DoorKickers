@@ -505,8 +505,8 @@ for (const [at, reason] of [[586, 'The sectional is pushed against this window. 
   blocked.climbable = false; blocked.climbReason = reason;
 }
 
-export const martelli = {
-  version: 2, id: 'martelli-01', name: 'Martelli House', stamp: 'MARTELLI HOUSE · MAIN + FOUNDATION · LAKE ↑',
+export const harlow = {
+  version: 2, id: 'harlow-01', name: 'Harlow House', stamp: 'HARLOW HOUSE · MAIN + FOUNDATION · LAKE ↑',
   description: 'Enter from the front walk on Main, explore the great room and bedroom wing, then take the return staircase down to Foundation. Retrieve the archive from the utility room behind the mechanical door and return to the front walk. Layout traced from the supplied plans; scale and furnishings are approximate. Plan-up faces the lake, south in the north-up aerial.',
   // The back lawn runs well past the deck stairs (they end at z -12.8) to the shore at z -25.
   bounds: { minX: -16, maxX: 16, minZ: -27, maxZ: streetEdge },
@@ -608,7 +608,7 @@ const fixtureStyles = {
   vanity: { color: 0xffe6c8, strength: 0.72 },
 };
 
-const roomFixtures = defaultRoomLights(martelli).map(fixture => {
+const roomFixtures = defaultRoomLights(harlow).map(fixture => {
   const { name } = fixture.room;
   const kind = /KITCHEN|GREAT ROOM|FAMILY ROOM|BAR|HALL/.test(name) ? 'recessed'
     : /GARAGE|UTILITY|LAUNDRY|GYM/.test(name) ? 'strip' : 'flush';
@@ -621,10 +621,10 @@ const furnitureFixtures = props
     mountedOnFurniture: true,
   })));
 
-martelli.fixtures = [
+harlow.fixtures = [
   ...roomFixtures,
   ...furnitureFixtures,
   { kind: 'porch', position: [point(705, 597)[0], main + 2.1, point(705, 597)[1]], elevation: main },
   { kind: 'porch', position: [point(488, 191)[0], main + 2.1, point(488, 191)[1]], elevation: main },
   { kind: 'porch', position: [point(461, 194)[0], 2.1, point(461, 194)[1]], elevation: 0 },
-].map((fixture, index) => ({ ...fixtureStyles[fixture.kind], ...fixture, id: `martelli-light-${index + 1}`, circuit: 'building' }));
+].map((fixture, index) => ({ ...fixtureStyles[fixture.kind], ...fixture, id: `harlow-light-${index + 1}`, circuit: 'building' }));

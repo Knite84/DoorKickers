@@ -9,7 +9,7 @@ test('Three.js skinning preserves blended vertices and material groups away from
   const palette = getGuardBodyMaterials().map(material => material.clone());
   for (const armored of [false, true]) {
     const guard = { id: 3, armored, position: [8, -6], heading: 1.1, health: 100 };
-    const look = guardLook('martelli', guard, 4242);
+    const look = guardLook('harlow', guard, 4242);
     const data = buildBody(look);
     const group = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }),
       { body: 'skinned', look, bodyMaterial: palette });

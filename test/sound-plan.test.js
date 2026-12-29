@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults, schema } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 import { weapons } from '../src/kit.js';
@@ -8,7 +8,7 @@ import { obstruction, hearing, guardHears, roomReverb, occlusion, gunSounds, ste
 import { surfaceKinds } from '../src/surface-plan.js';
 
 const point = (x, z, y) => { const [px, pz] = [(x - 600) * 0.02, (z - 500) * 0.02]; return [px, y, pz]; };
-const mission = () => createMission(martelli, { ...defaults, guardCount: 0 });
+const mission = () => createMission(harlow, { ...defaults, guardCount: 0 });
 
 test('the rule exists and is on by default', () => assert.equal(schema.sharedHearing.value, true));
 
@@ -28,26 +28,26 @@ test('a partition counts once, and a hole through it lets the sound pass', () =>
   const state = mission();
   // Across the stairwell wall at plan x 510 (Main), head height.
   const a = point(540, 550, 4.8), b = point(480, 550, 4.8);
-  const through = obstruction(state, martelli, a, b);
+  const through = obstruction(state, harlow, a, b);
   const walls = through.obstacles.filter(o => o.kind === 'drywall');
   assert.equal(walls.length, 1, JSON.stringify(through.obstacles));
   assert.equal(through.db, occlusion.drywall.db);
   // Knock out every drywall skin of that wall along the line: the wall stops counting.
   const id = walls[0].id;
   for (const piece of state.wallPieces) if (piece.wall === id && piece.material === 'drywall' && Math.abs(piece.center[1] - 4.8) < 0.3 && Math.abs(piece.center[2] - a[2]) < 0.3) piece.hp = 0;
-  assert.equal(obstruction(state, martelli, a, b).obstacles.filter(o => o.kind === 'drywall').length, 0);
+  assert.equal(obstruction(state, harlow, a, b).obstacles.filter(o => o.kind === 'drywall').length, 0);
 });
 
 test('a closed door muffles and an open one does not', () => {
   const state = mission();
-  const index = martelli.doors.findIndex(d => (d.elevation ?? 0) > 3);
-  const door = martelli.doors[index], alongX = door.size[0] >= door.size[1];
+  const index = harlow.doors.findIndex(d => (d.elevation ?? 0) > 3);
+  const door = harlow.doors[index], alongX = door.size[0] >= door.size[1];
   const y = door.elevation + 1.2;
   const a = alongX ? [door.position[0], y, door.position[1] - 1] : [door.position[0] - 1, y, door.position[1]];
   const b = alongX ? [door.position[0], y, door.position[1] + 1] : [door.position[0] + 1, y, door.position[1]];
-  assert.ok(obstruction(state, martelli, a, b).obstacles.some(o => o.kind === 'door' && o.id === index));
+  assert.ok(obstruction(state, harlow, a, b).obstacles.some(o => o.kind === 'door' && o.id === index));
   state.doors[index] = true;
-  assert.ok(!obstruction(state, martelli, a, b).obstacles.some(o => o.kind === 'door'));
+  assert.ok(!obstruction(state, harlow, a, b).obstacles.some(o => o.kind === 'door'));
 });
 
 test('walls shrink how far a guard hears a suppressed shot, but an unsuppressed one still carries', () => {
@@ -55,15 +55,15 @@ test('walls shrink how far a guard hears a suppressed shot, but an unsuppressed 
   const source = point(540, 550, 4.8);
   // A guard 4 m away behind the stairwell wall.
   const guard = { position: [source[0] - 4, source[2]], elevation: 3.2 };
-  assert.equal(guardHears(state, martelli, defaults, guard, source, 18), true);
+  assert.equal(guardHears(state, harlow, defaults, guard, source, 18), true);
   const suppressedReach = 4.4;   // just past the guard in open air
-  assert.equal(guardHears(state, martelli, { ...defaults, sharedHearing: false }, guard, source, suppressedReach), true);
-  assert.equal(guardHears(state, martelli, defaults, guard, source, suppressedReach), false);
+  assert.equal(guardHears(state, harlow, { ...defaults, sharedHearing: false }, guard, source, suppressedReach), true);
+  assert.equal(guardHears(state, harlow, defaults, guard, source, suppressedReach), false);
 });
 
 test('room reverb follows the room size, and outside is open air', () => {
-  assert.equal(roomReverb(martelli, point(470, 470, 4.8)), 'large');
-  assert.equal(roomReverb(martelli, point(620, -180, 1.6)), 'outdoor');
+  assert.equal(roomReverb(harlow, point(470, 470, 4.8)), 'large');
+  assert.equal(roomReverb(harlow, point(620, -180, 1.6)), 'outdoor');
   for (const name of Object.values(Object.fromEntries(['small', 'medium', 'large', 'outdoor'].map(k => [k, k])))) assert.ok(reverbs[name]);
 });
 

@@ -1,6 +1,7 @@
 import { segmentClear, damageMate, damagePlayer, shatterWindow } from './combat.js';
 import { elevation, playerEye, doorCenter, doorSize, windowCenter, windowSize, propBox, propsOf } from './world.js';
 import { navigationFor, findGuardPath } from './navigation.js';
+import { squaresNear } from './neighborhoods/roaming.js';
 import { rayBox } from './destruction.js';
 import { crossing, pistolBudget } from './furniture-makeup.js';
 import { keptDamage } from './materials.js';
@@ -47,17 +48,27 @@ function peekAt(state,map,position,y,threat) {
   }
   return null;
 }
+// Places to stand near a guard, at their height: on the house's grid, or among the yards around it.
+function standing(state,map,guard,reach) {
+  if (map.outside && !map.outside.inLot(guard.position)) return squaresNear(map.outside,guard.position,reach);
+  const graph=navigationFor(state,map), found=[];
+  for (let id=0; id<graph.blocked.length; id++) {
+    if (skipped(graph,id) || graph.blocked[id] || graph.onStair[id] || Math.abs(graph.heights[id]-elevation(guard))>0.15) continue;
+    const position=graph.point(id);
+    if (distance(position,guard.position)<=reach) found.push({position,elevation:elevation(guard)});
+  }
+  return found;
+}
 export function findWoundedCover(state,map,guard) {
   const graph=navigationFor(state,map), threat=guard.woundThreat, options=[];
   if (!threat) return null;
-  for (let id=0; id<graph.blocked.length; id++) {
-    if (skipped(graph,id) || graph.blocked[id] || graph.onStair[id] || Math.abs(graph.heights[id]-elevation(guard))>0.15) continue;
-    const position=graph.point(id), travel=distance(position,guard.position);
-    if (travel>8 || distance(position,[threat[0],threat[2]])<1.5) continue;
-    if (!hidden(state,map,position,elevation(guard),threat)) continue;
-    const peek=peekAt(state,map,position,elevation(guard),threat);
-    const solid=!coverClear(state,map,threat,[position[0],elevation(guard)+0.85,position[1]],false);
-    options.push({position,elevation:elevation(guard),peek,score:travel+(solid?0:2.5)+(peek?0:3)});
+  for (const {position,elevation:floor} of standing(state,map,guard,8)) {
+    const travel=distance(position,guard.position);
+    if (distance(position,[threat[0],threat[2]])<1.5) continue;
+    if (!hidden(state,map,position,floor,threat)) continue;
+    const peek=peekAt(state,map,position,floor,threat);
+    const solid=!coverClear(state,map,threat,[position[0],floor+0.85,position[1]],false);
+    options.push({position,elevation:floor,peek,score:travel+(solid?0:2.5)+(peek?0:3)});
   }
   options.sort((a,b)=>a.score-b.score);
   for (const candidate of options.slice(0,12)) {
@@ -82,13 +93,11 @@ export function stepWoundedCover(state,map,rules,guard,delta,seen,walk) {
     // With no usable cover, move away along a reachable route instead of charging.
     guard.mode='retreat'; stepLean(guard,delta);
     if (state.elapsed>=(guard.nextFleeAt??0)) {
-      const graph=navigationFor(state,map), dx=guard.position[0]-guard.woundThreat[0], dz=guard.position[1]-guard.woundThreat[2], length=Math.hypot(dx,dz)||1;
+      const dx=guard.position[0]-guard.woundThreat[0], dz=guard.position[1]-guard.woundThreat[2], length=Math.hypot(dx,dz)||1;
       const options=[];
-      for (let id=0;id<graph.blocked.length;id++) {
-        if (skipped(graph,id) || graph.blocked[id] || graph.onStair[id] || Math.abs(graph.heights[id]-elevation(guard))>0.15) continue;
-        const p=graph.point(id), d=distance(p,guard.position);
-        if (d>5 || d<1) continue;
-        options.push({position:p,elevation:elevation(guard),score:(p[0]-guard.position[0])*dx/length+(p[1]-guard.position[1])*dz/length});
+      for (const {position:p,elevation:floor} of standing(state,map,guard,5)) {
+        if (distance(p,guard.position)<1) continue;
+        options.push({position:p,elevation:floor,score:(p[0]-guard.position[0])*dx/length+(p[1]-guard.position[1])*dz/length});
       }
       options.sort((a,b)=>b.score-a.score); guard.fleeTo=null;
       for (const option of options.slice(0,6)) {
@@ -156,6 +165,7 @@ export function fireGuardShot(state,map,rules,guard,round=0) {
   let stop=length+0.4;
   const block=(center,size)=> { const hit=rayBox(origin,direction,center,size,stop); if(hit!==null) stop=Math.min(stop,hit); };
   for (const piece of state.wallPieces) if(piece.hp>0) block(piece.center,piece.size);
+  const met=map.outside?.ray(origin,direction,stop); if(met) stop=Math.min(stop,met.distance);   // the ground, trees and closed houses off the lot
   map.doors.forEach((door,i)=> { if(!state.doors[i]) block(doorCenter(door),doorSize(door)); });
   // Furniture slows their round just as it slows yours, until it runs out.
   const pieces=propsOf(state,map).flatMap((prop,index)=> { const through=propBox(state,map,index)&&crossing(prop,origin,direction,stop); return through?[through]:[]; }).sort((a,b)=>a.enter-b.enter);

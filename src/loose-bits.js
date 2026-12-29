@@ -44,6 +44,7 @@ export function gatherSolids(state, map, low, high, { glass = true } = {}) {
     if (Math.abs(prop.position[0] - (lo[0] + hi[0]) / 2) > (hi[0] - lo[0]) / 2 + prop.size[0] || Math.abs(prop.position[1] - (lo[2] + hi[2]) / 2) > (hi[2] - lo[2]) / 2 + prop.size[1]) continue;
     for (const part of makeup(prop)) if (near(part.center, part.size)) solids.push(part);
   }
+  if (map.outside) solids.push(...map.outside.solids(lo, hi));
   return solids;
 }
 

@@ -77,7 +77,7 @@ export function effectClass(map, hit) {
     case 'guard': return 'flesh';
     case 'glass': case 'light': return 'glass';
     case 'door': return 'wood';
-    case 'ground': return 'dirt';
+    case 'ground': return { house: 'masonry', tree: 'wood' }[hit.met?.kind] ?? 'dirt';
     case 'prop': case 'decor': {
       const prop = (hit.kind === 'prop' ? map.props : map.decor ?? [])[hit.index];
       if (!prop) return 'wood';
@@ -111,6 +111,7 @@ function struck(state, map, impact) {
     const box = impact.kind === 'prop' ? propBox(null, map, impact.index) : decorBox(null, map, impact.index);
     return box ? { ...box, owner: { kind: impact.kind, index: impact.index } } : null;
   }
+  if (impact.met) return { sides: { entry: { point: impact.position, normal: impact.met.normal, distance: impact.distance }, exit: null }, owner: { kind: 'world' } };
   if (impact.kind === 'ground') return { center: [impact.position[0], -0.5, impact.position[2]], size: [2, 1, 2], owner: { kind: 'world' } };
   return null;
 }
@@ -126,7 +127,7 @@ export function shotMarks(state, map, pellet) {
   const faces = hits.map(hit => {
     const box = struck(state, map, hit);
     // Marks on a door are placed where it hangs shut, and src/scene.js swings them with the leaf.
-    const leaf = box?.leaf, sides = box && boxFaces(leaf ? leaf.point(pellet.origin) : pellet.origin, leaf ? leaf.way(direction) : direction, box.center, box.size);
+    const leaf = box?.leaf, sides = box?.sides ?? (box && boxFaces(leaf ? leaf.point(pellet.origin) : pellet.origin, leaf ? leaf.way(direction) : direction, box.center, box.size));
     // Furniture is hit part by part: the way out may be through another one.
     const back = sides && box.back && boxFaces(pellet.origin, direction, box.back.center, box.back.size);
     if (back) sides.exit = back.exit;

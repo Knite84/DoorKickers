@@ -17,9 +17,9 @@ const start = (id, changes = {}, seed = 1) => {
   return { map, rules, state };
 };
 
-test('three missions on Martelli, each asking for something different', () => {
+test('three missions on Harlow, each asking for something different', () => {
   assert.equal(ids.length, 3);
-  assert.deepEqual(ids.map(id => missions[id].map), ['martelli', 'martelli', 'martelli']);
+  assert.deepEqual(ids.map(id => missions[id].map), ['harlow', 'harlow', 'harlow']);
   for (const key of ['objective', 'timeOfDay', 'guardCount']) assert.equal(new Set(ids.map(id => missions[id].rules[key])).size, 3, key);
   assert.equal(nextMission(ids[0]), ids[1]); assert.equal(nextMission(ids[2]), null); assert.equal(nextMission(null), null);
 });
@@ -37,7 +37,7 @@ test('a mission sets its own setup rules and leaves the rest of your choices alo
 });
 
 test('a mission is the same house with its own details, and the plain map stays as it was', () => {
-  const plain = resolveMap('martelli'), before = JSON.stringify([plain.objective, plain.extraction, plain.captives, plain.rounds, plain.entries]);
+  const plain = resolveMap('harlow'), before = JSON.stringify([plain.objective, plain.extraction, plain.captives, plain.rounds, plain.entries]);
   for (const id of ids) {
     const map = missionMap(id);
     assert.equal(missionMap(id), map, 'the same object each time, so the house is not rebuilt for a retry');

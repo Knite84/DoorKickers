@@ -10,10 +10,18 @@ export const missionTypes = {
   archive: { name: 'Retrieve the archive', goals: ['archive'], brief: 'Take the archive, then get out.' },
   rescue: { name: 'Rescue the captive', goals: ['rescue'], brief: 'Find the captive in one of the marked rooms, free them with E, and lead them to extraction. Your own shots and blasts can kill them.' },
   clear: { name: 'Clear the building', goals: ['clear'], brief: 'Put every guard down or make them surrender, then get out.' },
+  // Only for a neighborhood (map.area): never offered elsewhere, never finished, and nobody about.
+  walk: { name: 'Look around', goals: ['walk'], brief: 'Look around for as long as you like. Pause to leave.', walkOnly: true, rules: { guardCount: 0, teammate: 'none', challengeNoKills: false, challengeUnseen: false, challengeMinutes: 0 } },
 };
 // What there is to take: "Archive", or whatever a designed mission calls it.
 export const itemName = state => (state.item ?? 'archive').replace(/^./, letter => letter.toUpperCase());
 export const missionType = rules => missionTypes[rules.objective] ?? missionTypes.archive;
+export const goalsAt = map => Object.entries(missionTypes).filter(([, type]) => map.area || !type.walkOnly);
+// The rules as they apply at a place: it may set some itself (map.rules), and has only its own goals and ways in.
+export function rulesAt(map, rules) {
+  const { entries } = map, offered = goalsAt(map).some(([id]) => id === rules.objective);
+  return { ...rules, ...map.rules, ...(offered ? missionType(rules).rules : { objective: 'archive' }), ...(entries && !entries[rules.entryPoint] ? { entryPoint: Object.keys(entries)[0] } : {}) };
+}
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 // Where a captive can be held: the map's list, less any room on the doorstep of this entry.
@@ -46,12 +54,14 @@ const done = {
   archive: state => !!state.collected,
   rescue: state => isFreed(state.captive),
   clear: state => guardsLeft(state) === 0,
+  walk: () => false,
 };
 export const readyToExtract = state => (state.goals ?? ['archive']).every(goal => done[goal](state));
 
 export function goalText(state, map) {
   const goals = state.goals ?? ['archive'], next = goals.find(goal => !done[goal](state));
   if (!next && state.mate?.called && state.mate.health > 0 && inExit(state, map)) return 'Hold the exit until your teammate is out.';
+  if (next === 'walk') return 'Look around. Pause to leave.';
   if (next === 'archive') return map.objective?.item ? `Take the ${map.objective.item} (${map.objective.label}), then extract.` : `${map.objective?.label ?? 'Archive'}: retrieve it, then extract.`;
   if (next === 'clear') { const left = guardsLeft(state); return `Clear the building: ${left} guard${left === 1 ? '' : 's'} left.`; }
   if (next === 'rescue') return state.captive?.health > 0 ? 'Find the captive and lead them out.' : 'The captive is dead.';

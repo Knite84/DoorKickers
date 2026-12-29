@@ -12,7 +12,7 @@ export function alertState(state) {
     if (guard.health <= 0 || guard.incapacitated || guard.mode === 'surrender' || guard.mode === 'incapacitated' || guard.mode === 'wounded') continue;
     const mode = guard.mode;
     const here = mode === 'pursue' || mode === 'detain' ? 3
-      : mode === 'investigate' || mode === 'search' || mode === 'gather' ? 2
+      : mode === 'investigate' || mode === 'search' || mode === 'gather' || mode === 'return' || mode === 'hold' ? 2
       : (guard.suspicion ?? 0) >= 0.35 ? 1 : 0;
     level = Math.max(level, here);
   }

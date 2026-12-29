@@ -1,26 +1,16 @@
 import { instrumentMain, instrumentStructure } from './perf-transform.mjs';
 import { applyPerfExperiment } from './perf-experiment.mjs';
 import { applyStructureCache } from './perf-structure-cache.mjs';
-import { join } from 'node:path';
 
 // Only a local Vite server configured with this plugin exposes these controls.
-export function perfServerPlugin({ experiment = 'off', gpu = true, baseline = false, sharedScriptRoot = null, structure = 'off' } = {}) {
-  if (!['off', 'measure', 'cache', 'validate'].includes(structure) || (baseline && ['cache', 'validate'].includes(structure))) throw new Error('Invalid structural display profiling mode');
+export function perfServerPlugin({ experiment = 'off', gpu = true, structure = 'off' } = {}) {
+  if (!['off', 'measure', 'cache', 'validate'].includes(structure)) throw new Error('Invalid structural display profiling mode');
   return {
     name: 'local-perf-only',
-    resolveId(id) {
-      if (sharedScriptRoot && ['/scripts/perf-driver.mjs', '/scripts/perf-validation.mjs', '/scripts/perf-structure-cache.mjs'].includes(id)) return join(sharedScriptRoot, id.slice(1));
-      return null;
-    },
     transform(code, id) {
       if (/\/src\/simulation\.js(\?|$)/.test(id)) return `${code}\nexport { playerSupport as perfPlayerSupport };`;
       if (/\/src\/scene\.js(\?|$)/.test(id)) {
         let result = applyPerfExperiment(code, 'scene', experiment);
-        if (baseline) {
-          const anchor = 'renderStats: () => ({';
-          if (result.indexOf(anchor) < 0 || result.indexOf(anchor) !== result.lastIndexOf(anchor)) throw new Error('Baseline shadow inspection anchor missing or ambiguous');
-          result = result.replace(anchor, `${anchor} shadows: { enabled: renderer.shadowMap.enabled, sunCasts: sun.castShadow },`);
-        }
         if (structure !== 'off') result = instrumentStructure(applyStructureCache(result, structure));
         return result === code ? null : result;
       }

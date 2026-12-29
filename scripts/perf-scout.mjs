@@ -20,12 +20,12 @@ const out = createPerfOutput(join(root, 'perf-results'), args[1]);
 const profile = mkdtempSync(join(tmpdir(), 'game-perf-scout-'));
 const jobs = [
   // Driveway candidate, checked against the map's ground and collision geometry.
-  { name: 'newhaven-driveway-wide', map: 'newhaven', position: [-3, 14.9], y: 2.67, yaw: -0.38, pitch: 0 },
-  { name: 'newhaven-driveway-rain', map: 'newhaven', position: [-3, 14.9], y: 2.67, yaw: -0.38, pitch: 0, weather: 'rain', timeOfDay: 'dusk' },
+  { name: 'fenwick-driveway-wide', map: 'fenwick', position: [-3, 14.9], y: 2.67, yaw: -0.38, pitch: 0 },
+  { name: 'fenwick-driveway-rain', map: 'fenwick', position: [-3, 14.9], y: 2.67, yaw: -0.38, pitch: 0, weather: 'rain', timeOfDay: 'dusk' },
   // Great-room patrol post facing an interior wall; action targets remain to be verified.
-  { name: 'newhaven-partition', map: 'newhaven', position: [0.468, -1.95], y: 3.2, yaw: Math.atan2(-4.68, -2.35), pitch: 0 },
+  { name: 'fenwick-partition', map: 'fenwick', position: [0.468, -1.95], y: 3.2, yaw: Math.atan2(-4.68, -2.35), pitch: 0 },
   // Nearby clear-ground candidate, adjusted from scripts/interior-preview.html.
-  { name: 'martelli-room-window', map: 'martelli', position: [-2, -1.5], y: 3.2, yaw: 0, pitch: 0 },
+  { name: 'harlow-room-window', map: 'harlow', position: [-2, -1.5], y: 3.2, yaw: 0, pitch: 0 },
   { name: 'courtyard-entry', map: 'courtyard' },
 ];
 const peek = {
@@ -66,7 +66,7 @@ try {
     await chrome.run(`document.querySelector(${JSON.stringify(selector)}).click()`);
     await sleep(100);
   };
-  for (const job of breachTest ? jobs.filter(job => job.name === 'newhaven-partition') : sweepTest ? jobs.filter(job => job.name !== 'newhaven-partition') : jobs) {
+  for (const job of breachTest ? jobs.filter(job => job.name === 'fenwick-partition') : sweepTest ? jobs.filter(job => job.name !== 'fenwick-partition') : jobs) {
     const errorStart = chrome.errors.length;
     const savedRules = { ...defaults, guardCount: 8, missionSeed: 12345, invulnerable: true, weather: job.weather ?? 'clear', timeOfDay: job.timeOfDay ?? 'day' };
     const script = `localStorage.clear(); localStorage.setItem('stealth-rules-v1', ${JSON.stringify(JSON.stringify(savedRules))}); localStorage.setItem('stealth-graphics-v1', ${JSON.stringify(JSON.stringify({ preset: 'Medium', showStats: false, exposure: 1.2 }))});`;
@@ -91,7 +91,7 @@ try {
       const screenshot = await chrome.send('Page.captureScreenshot', { format: 'png' });
       writePerfFile(out, `${job.name}.png`, Buffer.from(screenshot.data, 'base64'));
       // Exercise the proposed instrumentation without claiming this short scout as a benchmark.
-      const scenario = breachTest ? fixtures.breach : sweepTest ? fixtures[{ 'newhaven-driveway-wide': 'exterior', 'newhaven-driveway-rain': 'rain', 'martelli-room-window': 'interior', 'courtyard-entry': 'control' }[job.name]] : null;
+      const scenario = breachTest ? fixtures.breach : sweepTest ? fixtures[{ 'fenwick-driveway-wide': 'exterior', 'fenwick-driveway-rain': 'rain', 'harlow-room-window': 'interior', 'courtyard-entry': 'control' }[job.name]] : null;
       if (scenario || warmupTest) { console.log(`Warming ${job.name} for 10 seconds before the diagnostic...`); await sleep(10000); }
       const afterWarmup = warmupTest ? await chrome.run('window.perfScout.inspect()') : null;
       await chrome.run(`window.perfCapture.start(${scenario ? JSON.stringify(scenario) : ''})`);

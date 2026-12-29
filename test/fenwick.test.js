@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newhaven as map } from '../src/maps/newhaven.js';
+import { fenwick as map } from '../src/maps/fenwick.js';
 import { resolveMap } from '../src/maps/index.js';
 import { createMission, stepMission, interact, obstacles, intersectsBox } from '../src/simulation.js';
 import { climbWindow } from '../src/window-traversal.js';
@@ -10,7 +10,7 @@ import { removeUnsupportedPieces } from '../src/destruction.js';
 import { defaults } from '../src/rules.js';
 import { inside, propHeight, supportHeight } from '../src/world.js';
 
-// Plan units as in src/maps/newhaven.js.
+// Plan units as in src/maps/fenwick.js.
 const point = (x, z) => [(x - 512) * 0.026, (z - 420) * 0.026];
 const main = 3.2, front = main - 0.54, back = 0.54;
 const rules = { ...defaults, guardCount: 0, awareness: 0, invulnerable: true };
@@ -29,8 +29,8 @@ function walk(state, ...stops) {
 }
 const at = (state, height) => assert.ok(Math.abs(state.playerY - height) < 0.03, `standing at ${state.playerY}, expected ${height}`);
 
-test('New Haven is selectable and both ways in start on open ground', () => {
-  assert.equal(resolveMap('newhaven'), map);
+test('Fenwick House is selectable and both ways in start on open ground', () => {
+  assert.equal(resolveMap('fenwick'), map);
   for (const [entryPoint, height] of [['courtyard', front], ['west gallery', back]]) {
     const state = ready(entryPoint); stepMission(state, map, rules, 0.1, { x: 0, z: 0 }); at(state, height);
     assert.ok(!obstacles(map, state.doors, state.wallPieces, true, state.playerY).some(box => intersectsBox(state.player, state.player, box, 0.28)));

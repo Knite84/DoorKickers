@@ -5,7 +5,7 @@
 // array from buildWallPieces) and must disappear with it. Trim never reaches
 // map.props, map.walls or the mission state, so it cannot change collision,
 // sight lines or the walking grid. Only maps that declare room finishes
-// (map.surfaces, today Martelli) get trim.
+// (map.surfaces, today Harlow) get trim.
 import { piecesInArea } from './spatial.js';
 import { exteriorFaces } from './surface-plan.js';
 import { doorCenter, doorSize, windowCenter, windowSize } from './world.js';

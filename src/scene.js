@@ -10,6 +10,7 @@ import { captiveLook, guardLook, mateLook } from './npc-shape.js';
 import { captivePlaces, readyToExtract } from './objectives.js';
 import { guardDisabled, guardEye } from './npc-body.js';
 import { coverClear } from './guard-tactics.js';
+import { openSight } from './guard-duty.js';
 import { createSceneLighting } from './scene-lighting.js';
 import { lightingProfile } from './lighting.js';
 import { piecesInArea } from './spatial.js';
@@ -40,6 +41,7 @@ import { shoving } from './shove.js';
 import { createBoxBatch, createShapeBatch } from './scene-batches.js';
 import { createRoofMesh } from './roof-mesh.js';
 import { createSiteMesh } from './site-mesh.js';
+import { createNeighborhoodMesh } from './neighborhood-mesh.js';
 import { outskirtHeight } from './site.js';
 import { createRouteVisual } from './route-visual.js';
 import { fitSunShadow, tuneSunShadow } from './scene-shadows.js';
@@ -49,7 +51,10 @@ import { wallVisible, trimVisible } from './structure-visibility.js';
 // Asset boundary: replace these factories with GLB-backed factories later.
 // The simulation only knows positions and collision boxes, never meshes.
 export function createScene(canvas, map, preset = graphicsPresets.Medium) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias });
+  // With a neighborhood around the house there is far more to see, and it needs finer depth far off:
+  // without it, windows across the lake look torn. Where a browser lacks it, it is simply not used.
+  const { outside } = map, sight = outside ? 1000 : 150;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: preset.antialias, reversedDepthBuffer: !!outside });
   let gpuTimer = null, performanceEnabled = false;
   const restoreGpuTimer = () => gpuTimer?.restore();
   canvas.addEventListener('webglcontextrestored', restoreGpuTimer);
@@ -64,7 +69,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const middleX = (map.bounds.minX + map.bounds.maxX) / 2, middleZ = (map.bounds.minZ + map.bounds.maxZ) / 2;
   camera.position.set(middleX, 32, middleZ + 25);
   camera.lookAt(middleX, 0, middleZ - 1);
-  const firstPerson = new THREE.PerspectiveCamera(76, 1, 0.04, 150);
+  const firstPerson = new THREE.PerspectiveCamera(76, 1, 0.04, sight);
   firstPerson.rotation.order = 'YXZ';
   scene.add(firstPerson);
   const mapCamera = new THREE.OrthographicCamera(-17, 17, 14, -14, 0.1, 100);
@@ -89,7 +94,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   canvas.addEventListener('pointermove', pointerMove);
   const structure = buildWallPieces(map);
   const lighting = createSceneLighting(map, structure);
-  const sky = createSceneSky(renderer, scene, lighting.sunDirection, map.scenery?.find(item => item.kind === 'lake'));
+  const sky = createSceneSky(renderer, scene, lighting.sunDirection, outside ? { outline: outside.lake, elevation: 0.03 } : map.scenery?.find(item => item.kind === 'lake'), outside ? 940 : 70);
   // Impact particles, bullet holes, blood, scorch, explosions and fire (src/scene-effects.js).
   const impactEffects = createSceneEffects({ scene, renderer, lighting, map });
   let drawnState = null, muzzleLight = null;
@@ -161,6 +166,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   if (roof) scene.add(roof);
   // Lawn slopes, retaining walls, porch screens and trees (src/site.js).
   const foliage = createFoliage(lighting.decorate);
+  const neighborhood = outside ? createNeighborhoodMesh(map, lighting.decorate, surfaceShading ?? undefined) : null;
+  if (neighborhood) scene.add(neighborhood.group);
   const site = createSiteMesh(map, lighting.decorate, surfaceShading ?? undefined, foliage);
   if (site) scene.add(site.group);
   const windowGlass = lighting.decorate(new THREE.MeshStandardMaterial(map.surfaces
@@ -562,14 +569,14 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     route.computeLineDistances(); scene.add(route); routes.push(route);
   }
   // Original procedural scenery; no downloaded or generated third-party art.
-  const trees = [];
-  for (let i = 0; i < 16; i++) {
+  const trees = [], rows = outside ? 0 : 16;   // a neighborhood has trees of its own
+  for (let i = 0; i < rows; i++) {
     const x = i % 2 ? map.bounds.minX - 1 : map.bounds.maxX + 1;
     const z = -15 + Math.floor(i / 2) * 4;
     trees.push([x, z]);
   }
   // A deeper yard carries the rows on toward its far end.
-  for (let z = -19; z >= map.bounds.minZ + 3; z -= 4) trees.push([map.bounds.maxX + 1, z], [map.bounds.minX - 1, z]);
+  if (rows) for (let z = -19; z >= map.bounds.minZ + 3; z -= 4) trees.push([map.bounds.maxX + 1, z], [map.bounds.minX - 1, z]);
   trees.push(...map.farTrees ?? []);
   const treeGround = trees.map(place => outskirtHeight(map, place));
   const trunks = trees.map(([x, z], i) => ({ position: [x, treeGround[i] + 0.9, z], size: [0.35, 1.8, 0.35] })), near = trees.length - (map.farTrees?.length ?? 0);
@@ -577,16 +584,20 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const farTrunks = map.farTrees ? boxBatch(trunks.slice(near), 0x5a5945).mesh : null; // off the map, so not in overhead views
   const crowns = boundaryCrowns(trees, foliage, treeGround);
   scene.add(crowns);
-  const drops = rainField(map);
-  const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute('position', new THREE.BufferAttribute(drops.positions,3).setUsage(THREE.DynamicDrawUsage));
-  const fade = new Uint8Array(drops.positions.length/6*8);
-  for (let i=0; i<fade.length; i+=8) fade.set([255,255,255,255,255,255,255,0],i);
-  rainGeo.setAttribute('color',new THREE.BufferAttribute(fade,4,true));
-  const rain = new THREE.LineSegments(rainGeo,new THREE.LineBasicMaterial({
-    color:0xc1d9dc, vertexColors:true, transparent:true, depthWrite:false,
-  }));
-  scene.add(rain);
+  // Out in the neighborhood the rain keeps up with the player.
+  const openRain = outside && { bounds: { minX: -18, maxX: 18, minZ: -18, maxZ: 18 } };
+  function rainOver(area) {
+    const drops = rainField(area), geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(drops.positions,3).setUsage(THREE.DynamicDrawUsage));
+    const fade = new Uint8Array(drops.positions.length/6*8);
+    for (let i=0; i<fade.length; i+=8) fade.set([255,255,255,255,255,255,255,0],i);
+    geometry.setAttribute('color',new THREE.BufferAttribute(fade,4,true));
+    const mesh = new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({
+      color:0xc1d9dc, vertexColors:true, transparent:true, depthWrite:false,
+    }));
+    scene.add(mesh); return { drops, geometry, mesh };
+  }
+  const rains = [rainOver(map), ...(openRain ? [rainOver(openRain)] : [])], drops = rains[0].drops;
   let post, finalDt = 0, finalPost = false;
   const frameInfo = { calls: 0, triangles: 0 };
   const renderFinal = () => {
@@ -666,8 +677,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
         for (const material of affected) material.needsUpdate = true;
       }
     }
-    drops.setDensity(preset.rain);
-    rainGeo.setDrawRange(0, drops.count * 2);
+    for (const { drops, geometry } of rains) { drops.setDensity(preset.rain); geometry.setDrawRange(0, drops.count * 2); }
     impactEffects.setParticleDensity(preset.particles ?? 'full');
     // Screen-space occlusion on High covers part of what the baked contact shading does.
     lighting.setContactStrength(preset.occlusion ? 0.45 : 0.75);
@@ -683,8 +693,19 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   };
   canvas.addEventListener('wheel', zoomWheel, { passive: false });
   const feelOffset = new THREE.Vector3();
+  // The overhead views show the house; for someone out in the neighborhood they go along, higher up.
+  let followed = false;
+  function followFromAbove(position) {
+    if (!position && !followed) return;
+    const [x, z] = position ?? [middleX, middleZ];
+    camera.position.set(x, 32, z + 25); mapCamera.position.set(x, 45, z);
+    if (followed !== !!position) { mapCamera.zoom = position ? 0.4 : 1; mapCamera.updateProjectionMatrix(); }
+    followed = !!position;
+  }
   function draw(state, rules, dt, controls = {}) {
     lighting.update(state,rules,mapOpen);
+    const away = !!outside && !outside.inLot(state.player);
+    if (outside) followFromAbove(away ? state.player : null);
     currentCamera = mapOpen ? mapCamera : view === 'first' ? firstPerson : camera;
     firstPerson.position.set(...playerEye(state));
     // Movement feel (src/player-motion.js): drawn only, in first person, never in cover.
@@ -786,6 +807,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     wicks = worldTools.sync(state, overview ? 3 : 1);
     const exposed=playerEye(state);
     player.position.set(state.player[0], state.playerY ?? 0, state.player[1]); player.scale.y = state.playerCover&&!state.playerCover.peeking ? 0.51 : state.crouched&&!state.playerCover ? 0.65 : 1;
+    if (outside) player.scale.x = player.scale.z = mapOpen && away ? 5 : 1;   // easier to find on the wider map
     playerLean.set(exposed[0]-state.player[0],0,exposed[2]-state.player[1]).applyAxisAngle(playerUp,-player.rotation.y);
     player.children[0].position.set(playerLean.x*.5,.85,playerLean.z*.5);
     player.children[0].quaternion.setFromUnitVectors(playerUp,playerLean.clone().setY(1).normalize());
@@ -829,14 +851,16 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     lighting.setDynamicLights([...(muzzleLight ? [muzzleLight] : []), ...impactEffects.lights()].slice(0, 4));
     objective.rotation.y += dt * 0.6;
     extraction.material.opacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;
-    grid.visible = rules.floorPlan && overview; grid.position.y = selectedLevel * 3.2 + 0.08;
+    grid.visible = rules.floorPlan && overview && !away; grid.position.y = selectedLevel * 3.2 + 0.08;
     labels.forEach((l, i) => { l.visible = grid.visible && onLevel(map.rooms[i]); });
-    extraction.visible = onLevel(map.extraction); extractionLabel.visible = grid.visible && onLevel(map.extraction);
+    const leaves = !state.goals?.includes('walk');   // a walk has no exit
+    extraction.visible = leaves && onLevel(map.extraction); extractionLabel.visible = leaves && grid.visible && onLevel(map.extraction);
     scenery.forEach(mesh => { mesh.visible = !overview || selectedLevel === 0 && !banks.includes(mesh); });
     routeVisual.update(controls.run, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     mateRouteVisual.update(controls.mateRun, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     if (roof) roof.visible = !overview && roofShown;
     site?.update(overview, selectedLevel);
+    neighborhood?.update({ overview, away, time: state.timeOfDay ?? rules.timeOfDay ?? 'day' });
     crowns.visible = !overview;
     if (farTrunks) farTrunks.visible = !overview;
     for (let i = 0; i < 8; i++) {
@@ -855,10 +879,10 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       }
       guards[i].userData.update(guard);
       if (!cones[i].visible) continue;
-      const reach = rules.sightRange * sightRangeFactor(guard) + 0.5;
+      const reach = rules.sightRange * sightRangeFactor(guard) * openSight(map, guard) + 0.5;
       const boxes = obstacles(map, state.doors, piecesInArea(state.wallPieces, guard.position[0] - reach, guard.position[0] + reach, guard.position[1] - reach, guard.position[1] + reach), false, elevation(guard), 1.8, [], activeProps(state, map));
-      cones[i].material.color.setHex(guard.stunnedUntil > state.elapsed ? 0xc7d8ec : ({ retreat: 0xf2ae63, cover: 0xf2ae63, peek: 0xff8067, detain: 0xffd278, gather: 0x77cced, pursue: 0xff8067, investigate: 0xd6a0e8, search: 0xd6a0e8 })[guard.mode] ?? (guard.suspicion > 0.2 ? 0xff8067 : 0xeac777));
-      const range = rules.sightRange * (rules.weather === 'fog' ? 0.6 : rules.weather === 'rain' ? 0.85 : 1) * sightRangeFactor(guard), half = sightHalfAngle(guard);
+      cones[i].material.color.setHex(guard.stunnedUntil > state.elapsed ? 0xc7d8ec : ({ retreat: 0xf2ae63, cover: 0xf2ae63, peek: 0xff8067, detain: 0xffd278, gather: 0x77cced, pursue: 0xff8067, return: 0xd6a0e8, hold: 0xd6a0e8, investigate: 0xd6a0e8, search: 0xd6a0e8 })[guard.mode] ?? (guard.suspicion > 0.2 ? 0xff8067 : 0xeac777));
+      const range = rules.sightRange * (rules.weather === 'fog' ? 0.6 : rules.weather === 'rain' ? 0.85 : 1) * sightRangeFactor(guard) * openSight(map, guard), half = sightHalfAngle(guard);
       const points = [];
       for (let ray = 0; ray <= 32; ray++) {
         const angle = guard.heading - half + ray / 32 * half * 2;
@@ -898,15 +922,17 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     ambient.intensity = mapOpen ? 2.5 : (time === 'day' && !filmic ? 1.8 : profile.ambient) * (clearWeather ? 1 : .75);
     renderer.setClearColor(vision==='nightvision'?0x031207:vision==='thermal'?0x040711:time==='day'?0x8eaba9:profile.haze);
     fog.color.setHex(vision==='nightvision'?0x123719:vision==='thermal'?0x070b1a:profile.haze);
-    rain.visible = rules.weather === 'rain' && !overview && vision!=='thermal';
-    if (rain.visible) {
-      rain.material.opacity = time==='day' ? .45 : .22;
+    rains.forEach(({ drops, geometry, mesh }, i) => {
+      mesh.visible = rules.weather === 'rain' && !overview && vision!=='thermal' && (i === 1) === away;
+      if (!mesh.visible) return;
+      if (i === 1) mesh.position.set(state.player[0], 0, state.player[1]);
+      mesh.material.opacity = time==='day' ? .45 : .22;
       drops.advance(dt);
-      const attribute = rainGeo.attributes.position;
+      const attribute = geometry.attributes.position;
       attribute.clearUpdateRanges();
       attribute.addUpdateRange(0, drops.count * 6);
       attribute.needsUpdate = true;
-    }
+    });
     if (filmic && usePost()) post ??= createScenePost(renderer, scene, firstPerson, preset);
     if (controls.prepareOnly) {
       // compileAsync starts every shader at once and lets the card work on them side by side.
@@ -990,6 +1016,8 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       for (const mat of sceneMaterials) { for (const value of Object.values(mat)) if (value?.isTexture) textures.add(value); mat.dispose(); }
       for (const texture of textures) texture.dispose();
       for (const geometry of geometries) geometry.dispose();
+      // The next scene draws on the same canvas and expects its depth the usual way round.
+      if (outside) renderer.state.reset();
       renderer.dispose();
     },
     face: (x, z) => { if (x || z) player.rotation.y = -Math.atan2(z, x); },

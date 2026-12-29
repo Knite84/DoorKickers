@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><title>Martelli · ceilings and window traversal</title>
+<html lang="en"><meta charset="utf-8"><title>Harlow · ceilings and window traversal</title>
 <style>body{margin:0;background:#101a19;color:#e6e9df;font:15px system-ui}canvas{display:block;width:100vw;height:100vh}header{position:absolute;top:18px;left:22px;max-width:800px;padding:16px;background:#142b24ed;z-index:2}h1{font-size:23px;margin:0 0 8px}p{line-height:1.5}button,select{padding:9px 12px;margin:0 6px 6px 0;background:#d8e7c9;color:#17251f;border:0;cursor:pointer}#status{color:#ffc77d}footer{position:absolute;bottom:18px;left:22px;background:#142b24ed;padding:10px}</style>
-<header><h1>Martelli · ceiling and window checks</h1><p>The actual map, collision, broken glass, floor support and first-person camera. Pick an opening, break it and climb in either direction.</p>
+<header><h1>Harlow · ceiling and window checks</h1><p>The actual map, collision, broken glass, floor support and first-person camera. Pick an opening, break it and climb in either direction.</p>
 <label>Window <select id="window"></select></label><button id="minus">Approach − side</button><button id="plus">Approach + side</button><button id="break">Break glass</button><button id="climb">E · Climb / interact</button><button id="up">Look up at ceiling</button><button id="view">Switch view</button><p id="status" role="status"></p></header><canvas tabindex="0"></canvas><footer>IJKL looks around. WASD moves. E climbs. Ceiling panels hide in overhead view; collision remains active.</footer>
 <script type="module">
-import { martelli as map } from '/src/maps/martelli.js';
+import { harlow as map } from '/src/maps/harlow.js';
 import { createMission,stepMission,interact } from '/src/simulation.js';
 import { createScene } from '/src/scene.js';
 import { defaults } from '/src/rules.js';

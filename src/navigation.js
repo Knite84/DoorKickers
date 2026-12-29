@@ -1,5 +1,6 @@
 import { elevation, stairHeight, propHeight, activeProps, propsOf } from './world.js';
 import { damageCount } from './spatial.js';
+import { findRoamingPath } from './neighborhoods/roaming.js';
 
 // A small shared walking grid, rebuilt when damage changes passable geometry.
 // Doors are authorized guard routes and are opened on approach by the AI.
@@ -40,6 +41,11 @@ export function navigationFor(state, map, { radius = 0.28, cell = map.navCell ??
     }
     const moved = through && new Set(propsOf(state, map).filter((_, index) => state.shifted?.[index]));
     for (const prop of activeProps(state, map)) if (!(moved && moved.has(prop)) && elevation(prop) < base + 1.8 && elevation(prop) + propHeight(prop) > base + 0.12) raster(level, prop.position, prop.size, radius, id => { blocked[id] = 1; });
+    // With a neighborhood around it, a lot can be left, so its fences and the water count.
+    if (map.outside) {
+      for (const { from, to } of map.outside.fences) raster(level, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], [Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])], radius + 0.04, id => { blocked[id] = 1; });
+      if (level === 0) for (let id = 0; id < plane; id++) if (point(id)[1] < map.bounds.minZ + 4 && !map.outside.free(point(id))) blocked[id] = 1;
+    }
     (map.windows ?? []).forEach((window, index) => {
       if (state.windowHealth[index] > 0 && Math.abs(elevation(window) - base) < 0.5) raster(level, window.position, window.size, radius, id => { blocked[id] = 1; });
     });
@@ -135,6 +141,7 @@ export function findGuardPath(state, map, start, startY, target, targetY, throug
     }
     return best < 0 && standing ? nearest(position, y) : best;
   }
+  if (map.outside && !(map.outside.inLot(start) && map.outside.inLot(target))) return findRoamingPath(map.outside, start, startY, target, targetY, { graph: g, nearest, visitNeighbors, Heap });
   const source = nearest(start, startY, true), goal = nearest(target, targetY);
   if (source < 0 || goal < 0) return [];
   const finishX = cellX(goal), finishZ = cellZ(goal), heuristic = id => Math.hypot(cellX(id) - finishX, cellZ(id) - finishZ) + Math.abs(heights[id] - heights[goal]) * 2;

@@ -1,13 +1,13 @@
 // Full-viewport screens: the steps into a mission, briefing, pause, debrief and loading.
 // They are plain DOM inside #screens and know nothing about the simulation;
 // main.js gives them data and handles the callbacks.
-import { drawPlan, drawRoute, routeColors } from './plan-view.js';
+import { drawArea, drawPlan, drawRoute, routeColors } from './plan-view.js';
 import { attachRouteEditor, routeBar } from './route-editor.js';
 import { hereNow, mateNow, planningState, routeLegs, routeLength, routeStart } from './route.js';
 import { missionResult, summarize } from './debrief.js';
 import { recordResult } from './records.js';
 import { weaponSpec, weaponKey } from './kit.js';
-import { missionType, missionTypes, objectiveMarks } from './objectives.js';
+import { goalsAt, missionType, missionTypes, objectiveMarks } from './objectives.js';
 import { difficulties, difficultyOf, difficultyRules, ruleText, schema } from './rules.js';
 import { missions, missionMap, missionsAt, nextMission } from './missions.js';
 import { flowSteps } from './flow-steps.js';
@@ -21,6 +21,10 @@ const options = (list, chosen) => list.map(([value, text]) => `<option value="${
 const pick = (rule, label, list, chosen, more = '') => `<select data-rule="${rule}" aria-label="${label}"${more}>${options(list, chosen)}</select>`;
 const entryName = (id, place) => place.label ?? (id === 'courtyard' ? 'Courtyard approach' : 'West Gallery infiltration');
 const weathers = ['clear', 'rain', 'fog'].map(id => [id, capital(id)]);
+// Chosen on more than one screen, so each is written once.
+const pickTime = rules => pick('timeOfDay', 'Time of day', ['day', 'dusk', 'night'].map(id => [id, capital(id)]), rules.timeOfDay);
+const pickWeather = rules => pick('weather', 'Weather', weathers, rules.weather);
+const pickWayIn = (map, rules, label = 'Way in') => pick('entryPoint', label, Object.entries(map.entries ?? {}).map(([id, place]) => [id, entryName(id, place)]), rules.entryPoint);
 // The floor a plan should open on: where the goal is, or where you come in.
 const floorOf = (map, place) => Math.max(0, (map.levels ?? [{ elevation: 0 }]).findIndex(level => level.elevation >= (place?.elevation ?? 0) - 0.01));
 
@@ -74,6 +78,24 @@ export function createScreens(root, callbacks) {
     return screen;
   }
 
+  // The neighborhood map, where a click on a mark starts you there.
+  const areaPlan = map => `<canvas class="area-plan" width="700" height="780" aria-label="Map of ${esc(map.name)}. Click a mark to start there."></canvas>`;
+  function wireArea(canvas, map, rules) {
+    const ctx = canvas.getContext('2d'), spots = ctx ? drawArea(ctx, map, canvas.width, canvas.height, {}, rules.entryPoint) : [];
+    const under = event => { const box = canvas.getBoundingClientRect(), k = canvas.width / box.width, x = (event.clientX - box.left) * k, y = (event.clientY - box.top) * k; return spots.find(spot => Math.hypot(spot.x - x, spot.y - y) < 22); };
+    canvas.addEventListener('pointermove', event => { canvas.style.cursor = under(event) ? 'pointer' : ''; });
+    canvas.addEventListener('click', event => { const spot = under(event); if (spot) callbacks.changeMission('entryPoint', spot.id); });
+  }
+  // Planning a walk: where to start, by the list or on the map itself, and the light and weather.
+  function walkPlan(map, rules) {
+    const screen = mount('briefing', `<div class="screen-card setup-card">${flowSteps('plan')}<h2>Take a walk: ${esc(map.name)}</h2>
+      <div class="briefing-grid"><div class="paper-plan">${areaPlan(map)}</div>
+      <div class="setup-fields is-single"><p>Walk the streets and the shore, and go into ${esc(map.house)}. The other houses are closed, and nobody is on guard.</p><label>Start at${pickWayIn(map, rules, 'Start at')}</label><label>Time of day${pickTime(rules)}</label><label>Weather${pickWeather(rules)}</label></div></div>
+      <div class="screen-actions row"><button class="secondary" data-action="setup">Back</button><button class="primary" data-action="planning" data-autofocus>Choose kit</button></div></div>`);
+    wireArea(screen.querySelector('canvas'), map, rules);
+    for (const control of screen.querySelectorAll('[data-rule]')) control.addEventListener('change', () => { const key = control.dataset.rule; callbacks.changeMission(key, control.value); root.querySelector(`[data-rule="${key}"]`)?.focus(); });
+  }
+
   const api = {
     current: () => current,
     covers: () => covers,   // whether the open screen hides the building behind it
@@ -84,12 +106,13 @@ export function createScreens(root, callbacks) {
     // those are done. `note` is said above them.
     buildings({ list, chosen, note = '' }) {
       const screen = mount('buildings', `<div class="screen-table is-wide"><header>${flowSteps('location')}<h2>Choose location</h2>${note ? `<p class="screen-note" role="status">${esc(note)}</p>` : ''}</header>
-        <div class="mission-list building-list">${list.map(({ id, map, about, missions, done }) => `<button class="mission-pick" data-building="${id}"${id === chosen ? ' data-autofocus' : ''}><canvas width="640" height="480" aria-hidden="true"></canvas><strong>${esc(map.name)}</strong><span>${esc(about)}</span><small>${(map.levels?.length ?? 1) > 1 ? `${map.levels.length} floors` : '1 floor'}</small><b>${missions ? `${missions} missions${done ? `, ${done} done` : ''}, or your own` : 'Set up your own mission'}</b></button>`).join('')}</div>
+        <div class="mission-list building-list">${list.map(({ id, map, about, missions, done }) => `<button class="mission-pick" data-building="${id}"${id === chosen ? ' data-autofocus' : ''}><canvas width="640" height="480" aria-hidden="true"></canvas><strong>${esc(map.name)}</strong><span>${esc(about)}</span><small>${map.area ? `${map.area.lots.length} houses, one open` : (map.levels?.length ?? 1) > 1 ? `${map.levels.length} floors` : '1 floor'}</small><b>${missions ? `${missions} missions${done ? `, ${done} done` : ''}, or your own` : map.area ? 'Your own mission, or a walk' : 'Set up your own mission'}</b></button>`).join('')}</div>
         <div class="mission-more is-back"><button class="secondary" data-action="settings">Settings</button></div></div>`);
       for (const button of screen.querySelectorAll('[data-building]')) {
         const { map } = list.find(item => item.id === button.dataset.building), canvas = button.querySelector('canvas'), ctx = canvas.getContext('2d');
         button.addEventListener('click', () => callbacks.chooseBuilding(button.dataset.building));
-        if (ctx) drawPlan(ctx, map, floorOf(map, map.entries?.courtyard), canvas.width, canvas.height, ink, []);
+        if (ctx && map.area) drawArea(ctx, map, canvas.width, canvas.height, { label: null });
+        else if (ctx) drawPlan(ctx, map, floorOf(map, map.entries?.courtyard), canvas.width, canvas.height, ink, []);
       }
     },
 
@@ -118,13 +141,13 @@ export function createScreens(root, callbacks) {
       const field = (label, control) => `<label>${label}${control}</label>`;
       const screen = mount('setup', `<div class="screen-card setup-card">${flowSteps('objective')}<h2>Choose objective: ${esc(map.name)}</h2>
         <div class="briefing-grid"><div class="paper-plan"><canvas width="720" height="540" aria-hidden="true"></canvas><p>${esc(goal === 'archive' ? map.description ?? missionTypes.archive.brief : missionTypes[goal].brief)}</p></div>
-        <div class="setup-fields">${field('Goal', pick('objective', 'Goal', Object.entries(missionTypes).map(([id, type]) => [id, type.name]), goal, ' data-autofocus'))}
-          ${field('Time of day', pick('timeOfDay', 'Time of day', ['day', 'dusk', 'night'].map(id => [id, capital(id)]), rules.timeOfDay))}
-          ${field('Guards', pick('guardCount', 'Guards', upTo(8), rules.guardCount))}${field('How many wear armor', pick('armoredGuards', 'How many wear armor', upTo(rules.guardCount), Math.min(rules.armoredGuards, rules.guardCount)))}
+        <div class="setup-fields">${field('Goal', pick('objective', 'Goal', goalsAt(map).map(([id, type]) => [id, type.name]), goal, ' data-autofocus'))}
+          ${field('Time of day', pickTime(rules))}
+          ${goal === 'walk' ? '</div></div>' : `${field('Guards', pick('guardCount', 'Guards', upTo(8), rules.guardCount))}${field('How many wear armor', pick('armoredGuards', 'How many wear armor', upTo(rules.guardCount), Math.min(rules.armoredGuards, rules.guardCount)))}
           ${field('Their armor', pick('armorType', 'Their armor', [['mixed', 'Mixed'], ['vest', 'Vests that stop handguns'], ['plate', 'Plates that stop most rifles']], rules.armorType, rules.armoredGuards && rules.guardCount ? '' : ' disabled'))}${field('Their guns', pick('guardGuns', 'Their guns', [['mixed', 'Mixed'], ['pistols', 'Pistols'], ['smgs', 'Submachine guns']], rules.guardGuns, rules.guardCount ? '' : ' disabled'))}</div></div>
-        ${difficultyBar(rules)}
+        ${difficultyBar(rules)}`}
         <div class="screen-actions row"><button class="secondary" data-action="${missionsAt(id).length ? 'missions' : 'start'}">Back</button><button class="primary" data-action="briefing">Plan operation</button></div></div>`);
-      wireDifficulty(screen, rules);
+      if (goal !== 'walk') wireDifficulty(screen, rules);
       const canvas = screen.querySelector('canvas'), ctx = canvas.getContext('2d');
       if (ctx) drawPlan(ctx, map, floorOf(map, marks[0] ?? map.entries?.[rules.entryPoint]), canvas.width, canvas.height, ink, marks, rules.entryPoint);
       for (const control of screen.querySelectorAll('[data-rule]')) control.addEventListener('change', () => {
@@ -137,6 +160,7 @@ export function createScreens(root, callbacks) {
     // `best` is the personal-best entry for this map, goal and guard count, if there is one.
     // `route` and `mateRoute` are the drawn points; every change goes to callbacks.changeRoute.
     briefing({ map, rules, loadout, weapons, best = null, keepFloor = false, route = [], mateRoute = [] }) {
+      if (rules.objective === 'walk') return walkPlan(map, rules);
       const levels = map.levels ?? [{ name: 'Ground floor', elevation: 0 }];
       // A designed mission opens on the floor its goal is on; otherwise, the floor you enter.
       const opens = (map.mission && objectiveMarks(map, rules)[0]) ?? map.entries?.[rules.entryPoint];
@@ -155,17 +179,18 @@ export function createScreens(root, callbacks) {
       const held = marks.length > 1 ? `Held in one of: ${marks.map(mark => mark.label).join(', ')}` : marks[0]?.label ?? '';
       const screen = mount('briefing', `<div class="screen-card briefing-card">${flowSteps('plan')}<h2>Plan operation: ${esc(mission?.name ?? map.name)}</h2>
         <p class="brief">${esc(mission ? mission.brief : goalId === 'archive' ? map.description ?? 'Retrieve the archive and extract. Doors and destructible partitions are alternative routes through the same guarded building.' : goal.brief)}</p>
-        <div class="briefing-grid"><div class="plan-box"><div class="plan-floors" role="group" aria-label="Floor">${levels.map((level, i) => `<button data-floor="${i}" aria-pressed="${i === floor}">${esc(level.name)}</button>`).join('')}</div><canvas width="800" height="560" aria-label="Floor plan of ${esc(map.name)}. Click to draw a route."></canvas>${team ? `<div class="plan-floors route-people" role="group" aria-label="Whose route">${[['player', 'Your route'], ['mate', "Teammate's route"]].map(([id, name]) => `<button data-person="${id}" aria-pressed="${id === drawing}">${name}</button>`).join('')}</div>` : ''}${routeBar}
-          <ul class="plan-key"><li><i style="--k:#f3bb7c"></i>Your way in</li><li><i class="ring" style="--k:#f3bb7c"></i>Where to look</li><li><i class="ring" style="--k:#8fe3a8"></i>The way out</li><li><i style="--k:${routeColors.plan}"></i>Your route</li>${team ? `<li><i style="--k:${routeColors.mate}"></i>Your teammate's</li>` : ''}<li><i class="bar" style="--k:#e5c98a"></i>Door</li><li><i class="bar" style="--k:#7fc2d0"></i>Window</li></ul></div>
+        <div class="briefing-grid">${map.area ? '<div>' : ''}<div class="plan-box"><div class="plan-floors" role="group" aria-label="Floor">${levels.map((level, i) => `<button data-floor="${i}" aria-pressed="${i === floor}">${esc(level.name)}</button>`).join('')}</div><canvas width="800" height="560" aria-label="Floor plan of ${esc(map.name)}. Click to draw a route."></canvas>${team ? `<div class="plan-floors route-people" role="group" aria-label="Whose route">${[['player', 'Your route'], ['mate', "Teammate's route"]].map(([id, name]) => `<button data-person="${id}" aria-pressed="${id === drawing}">${name}</button>`).join('')}</div>` : ''}${routeBar}
+          <ul class="plan-key"><li><i style="--k:#f3bb7c"></i>Your way in</li><li><i class="ring" style="--k:#f3bb7c"></i>Where to look</li><li><i class="ring" style="--k:#8fe3a8"></i>The way out</li><li><i style="--k:${routeColors.plan}"></i>Your route</li>${team ? `<li><i style="--k:${routeColors.mate}"></i>Your teammate's</li>` : ''}<li><i class="bar" style="--k:#e5c98a"></i>Door</li><li><i class="bar" style="--k:#7fc2d0"></i>Window</li></ul></div>${map.area ? `<div class="paper-plan">${areaPlan(map)}</div></div>` : ''}
         <div>${mission ? `<h3>What we know</h3><ul class="intel">${mission.intel.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}<dl class="fact-list">${fact('Goal', esc(mission ? mission.goal : goal.name), held)}
         ${fact('Guards', `${rules.guardCount}${armored ? `, ${armored} in ${armor}` : ', no armor'}`, !rules.guardCount ? '' : { pistols: 'They carry pistols.', smgs: 'They carry submachine guns.' }[rules.guardGuns] ?? 'Pistols, and some may carry submachine guns.')}${fact('Time', esc(capital(rules.timeOfDay)))}
-        ${fact('Weather', pick('weather', 'Weather', weathers, rules.weather))}${fact('Way in', pick('entryPoint', 'Way in', Object.entries(map.entries ?? {}).map(([id, place]) => [id, entryName(id, place)]), rules.entryPoint))}
-        ${fact('Team', pick('teammate', 'Team', [['none', 'On your own'], ['quiet', 'A teammate who holds fire'], ['armed', 'A teammate who shoots on sight']], rules.teammate), team ? `${rules.teammate === 'quiet' ? 'They shoot once you do, or once somebody is found.' : 'Gunfire brings guards.'} They carry a sidearm set up like yours, and stop at marked points until your go.` : '')}
+        ${fact('Weather', pickWeather(rules))}${fact('Way in', pickWayIn(map, rules), map.area ? 'Click a mark on the neighborhood map to start there. You leave the same way.' : '')}
+        ${map.rules?.teammate ? fact('Team', 'On your own') : fact('Team', pick('teammate', 'Team', [['none', 'On your own'], ['quiet', 'A teammate who holds fire'], ['armed', 'A teammate who shoots on sight']], rules.teammate), team ? `${rules.teammate === 'quiet' ? 'They shoot once you do, or once somebody is found.' : 'Gunfire brings guards.'} They carry a sidearm set up like yours, and stop at marked points until your go.` : '')}
         ${fact('Challenges', `<label><input type="checkbox" data-rule="challengeNoKills"${rules.challengeNoKills ? ' checked' : ''}>Kill nobody</label><label><input type="checkbox" data-rule="challengeUnseen"${rules.challengeUnseen ? ' checked' : ''}>Never identified</label><label>Time limit ${pick('challengeMinutes', 'Time limit', limits.map(minutes => [minutes, minutes ? `${minutes} min${minutes === mission?.par ? ' (suggested)' : ''}` : 'None']), rules.challengeMinutes)}</label>`, '', ' class="challenge-picks"')}
         ${fact('Intel and support', `<label>Funds ${pick('budget', 'Support funds', funds, rules.budget)}</label><label><input type="checkbox" data-rule="showVision"${rules.showVision ? ' checked' : ''}>What guards can see</label><label><input type="checkbox" data-rule="showRoutes"${rules.showRoutes ? ' checked' : ''}>Patrol routes</label><label><input type="checkbox" data-rule="fullIntel"${rules.fullIntel ? ' checked' : ''}>Every guard, live</label>`, 'For the map. Funds buy intel pulses.', ' class="challenge-picks"')}
         ${fact('Your best', best ? esc(best) : 'Not finished yet')}${fact('Carrying', esc(carried.join(', ') || 'Nothing'))}</dl></div></div>
         <div class="screen-actions row"><button class="secondary" data-action="${mission ? 'missions' : 'setup'}">Back</button><button class="primary" data-action="planning" data-autofocus>Choose kit</button></div></div>`);
-      const canvas = screen.querySelector('canvas'), ctx = canvas.getContext('2d');
+      if (map.area) wireArea(screen.querySelector('.area-plan'), map, rules);
+      const canvas = screen.querySelector('.plan-box canvas'), ctx = canvas.getContext('2d');
       // The other person's route stays in view behind the one being drawn.
       const other = !team ? null : drawing === 'player' ? { owner: 'mate', points: mateRoute } : { owner: 'player', points: route };
       if (other) other.legs = other.points.length ? routeLegs(planningState(map), map, routeStart(map, rules.entryPoint, other.owner), other.points) : [];
@@ -188,9 +213,9 @@ export function createScreens(root, callbacks) {
       draw();
     },
 
-    pause({ map, elapsed, seed }) {
+    pause({ map, elapsed, seed, walk = false }) {
       mount('pause', `<div class="screen-card narrow"><h2>Paused</h2><p>${esc(map.mission?.name ?? map.name)} · ${elapsed}${seed ? `<br>Seed ${esc(seed)}` : ''}</p>
-        <div class="screen-actions"><button class="primary" data-action="resume" data-autofocus>Resume</button><button class="secondary" data-action="loadout">Your kit</button><button class="secondary" data-action="settings">Settings</button><button class="secondary" data-action="abort">Abort mission</button></div></div>`, { light: true });
+        <div class="screen-actions"><button class="primary" data-action="resume" data-autofocus>Resume</button><button class="secondary" data-action="loadout">Your kit</button><button class="secondary" data-action="settings">Settings</button><button class="secondary" data-action="abort">${walk ? 'End the walk' : 'Abort mission'}</button></div></div>`, { light: true });
     },
 
     // `results` comes from recordResult (src/records.js), for finished missions only.

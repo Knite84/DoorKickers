@@ -36,7 +36,7 @@ Turn on **Show performance** to see recent drawn FPS, frame-time percentiles and
 
 ## Play
 
-**Floorplan map:** choose **Start a mission → Martelli House → Custom mission**, to play the layout traced from the images in `references/`. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. The photos guide the front approach and lakeside orientation; dimensions and furnishings are approximate. See [reference notes](references/README.md).
+**Floorplan map:** choose **Harlow House → Custom mission** on the first screen. Start outside on **Main**, descend the central return stairs to **Foundation**, retrieve the storage archive, and return to the front walk. You can also go outside: the side yards slope down to the lake-level walk-out, and the rear deck has stairs to the patio. **M** opens the map and **F** cycles floors. Dimensions and furnishings are approximate.
 
 Player health is the large bordered panel at the bottom left, with a thick bar and a numeric value out of 100. It turns amber at 50 health and red at 25, with explicit low-health warnings.
 
@@ -108,7 +108,7 @@ Guards visually discover incapacitated teammates (including stunned guards) and 
 
 ### Missions
 
-**Start a mission** asks for the building first, then what to do there, then your kit. The Martelli House has three designed missions; every building can have a custom one:
+The game asks for the building first, then what to do there, then your kit. The Harlow House has three designed missions; every building can have a custom one:
 
 1. **The Ledger** (dusk, 3 guards): take a ledger from the bedroom wing.
 2. **The Guest** (night, 4 guards): bring a captive out of the lower level to the lakeside lawn.
@@ -161,21 +161,23 @@ Each named gun fires a real cartridge. `src/calibers.js` holds one published loa
 
 Set **Guards (0–8)** for a custom mission on the Choose objective screen. The selected count applies when you deploy and is saved with the sandbox rules. The current maps each supply eight patrol routes.
 
-**Meridian Lodge** adds two stories, twelve rooms plus stair halls, central and cross hallways, glass windows, locked doors, and an upstairs archive. Choose it on the first screen after **Start a mission**. **West stair hall · inside** starts beside the stairs; **Front approach · locked entry** starts outside. Walk up the west stairs, turn east along the north landing, and enter the upper central hall to reach the locked archive. F opens the tactical map and switches its displayed floor; M returns to play. The ordinary guard count is preserved, with guards distributed across stories.
+**Meridian Lodge** adds two stories, twelve rooms plus stair halls, central and cross hallways, glass windows, locked doors, and an upstairs archive. Choose it on the first screen. **West stair hall · inside** starts beside the stairs; **Front approach · locked entry** starts outside. Walk up the west stairs, turn east along the north landing, and enter the upper central hall to reach the locked archive. F opens the tactical map and switches its displayed floor; M returns to play. The ordinary guard count is preserved, with guards distributed across stories.
 
-**New Haven** is a ranch house over a walk-out basement, laid out from a home builder's published floorplan. Choose it on the first screen after **Start a mission**. Start on the front walk and climb to the foyer, or start in the back yard and go down through the sunken patio under the deck. The archive is in storage on **Foundation**.
+**Fenwick House** is a ranch house over a walk-out basement. Choose it on the first screen. Start on the front walk and climb to the foyer, or start in the back yard and go down through the sunken patio under the deck. The archive is in storage on **Foundation**.
+
+**Larkwater** is a lake neighborhood with Harlow House in it. Choose it on the first screen, then a goal, as for any building. On the plan screen, pick where to start from the list or by clicking a mark on the neighborhood map; you leave the same way. If guards see you outside, some come after you and the rest hold the house. The ones who went turn back after a while and stand watch. The other houses are closed, and a teammate cannot come along yet. For a stroll with nobody about, choose **Goal → Look around**, and pause to leave.
 
 **C toggles crouching. Ctrl holds creeping.** Both use the creep-speed setting. Crouching lowers the camera and collision body, allows low breaches, reduces suspicion gain to half of walking, and reduces detection range to 80%. Creeping reduces suspicion gain to a quarter of walking and range to 65%; you can creep while crouched. Running cannot override either posture. Standing is refused if there is not enough headroom.
 
 Shoot a pane or strike it within reach with an axe or crowbar to shatter it. Grenades, flashbangs, and Molotovs can be thrown through intact glass: the pane shatters and the item keeps flying. Glass alone does not trigger the item's explosion, flash, or fire. Walls, closed doors, and the window sill/frame still obstruct throws. Intact glass permits vision, blocks character movement, and does not protect against blasts. After breaking a window, approach and press **E** to climb through the opening. Upper-story windows can lead to a fall. Windows and their actual wall openings exist on both floors.
 
-Buildings now have physical ceiling panels, including roof caps and lower-floor ceilings with open stair shafts. They block sight, shots and body clearance, and can be breached. Ceiling panels hide in overhead/tactical cutaways so rooms remain visible. E selects the nearest visible door/window with a facing preference; window traversal checks lateral alignment, clearance above the sill, the entire vault path and a safe standing/crouched landing. Upper windows warn when the ground outside is lower. Martelli's stairwell window has no level landing and directs you to the nearby front door. The [Martelli window preview](http://127.0.0.1:5179/scripts/window-preview.html) lets you inspect each opening and the real ceilings. The primary-bath window (over the tub deck) and the great-room east window (behind the sectional) are not climbable either. The other 13 windows are checked in both directions, standing/crouched and slightly off center; level landings are also tested repeatedly with physics running.
+Buildings now have physical ceiling panels, including roof caps and lower-floor ceilings with open stair shafts. They block sight, shots and body clearance, and can be breached. Ceiling panels hide in overhead/tactical cutaways so rooms remain visible. E selects the nearest visible door/window with a facing preference; window traversal checks lateral alignment, clearance above the sill, the entire vault path and a safe standing/crouched landing. Upper windows warn when the ground outside is lower. Harlow's stairwell window has no level landing and directs you to the nearby front door. The [Harlow window preview](http://127.0.0.1:5179/scripts/window-preview.html) lets you inspect each opening and the real ceilings. The primary-bath window (over the tub deck) and the great-room east window (behind the sectional) are not climbable either. The other 13 windows are checked in both directions, standing/crouched and slightly off center; level landings are also tested repeatedly with physics running.
 
 Equip **Door picking gun** in Tab inventory, close inventory, aim at a nearby locked door, then left-click. This reusable placeholder immediately unlocks and opens the door without damage or a noise alert. E opens unlocked doors normally. Existing saved kits gain the new tool automatically.
 
 The upper floor has independently damageable particleboard sheet panels (24 health) over much larger trusses (80 health), compared with 1-health drywall and 4-health wall studs. Floors stop sight, shots, movement, and blasts between stories until breached. A floor opening removes foot support, so characters fall through when neither a panel nor a truss remains underfoot. Explosives can now breach exterior masonry on every map; bullets, axes, and crowbars cannot directly damage it. The normal destruction toggle controls walls and floors. Damage and support checking remain abstract game rules rather than a structural simulation.
 
-After **Start a mission**, choose **The quiet house** or **The long house**. The long house adds three successive drywall-and-timber partitions, an inspection corridor around their south ends, and the regular archive retrieval objective with guards. Map selection persists separately from rules and applies when you deploy.
+On the first screen, choose **The quiet house** or **The long house**. The long house adds three successive drywall-and-timber partitions, an inspection corridor around their south ends, and the regular archive retrieval objective with guards. Map selection persists separately from rules and applies when you deploy.
 
 For a direct comparison, choose **The long house** as the location, then **Way in → West Gallery · face three partitions** on the Plan operation screen. You start facing east through all three walls. Select your firearm and projectile, deploy, and shoot. The message reports how many interior walls were hit; press M for the top-down map or walk around the south ends to inspect the exit-side damage. Tab changes ammunition in the field. Use **Sandbox rules → New deployment** between comparisons to restore intact walls. You can set patrol speed to zero for repeatable guard positions; guards and other settings remain configurable.
 
@@ -233,7 +235,7 @@ Wooden doors have 120 durability by default. Bullet hits accumulate damage, dark
 
 Art is procedural geometry created in this project. The rendering factories are the replacement boundary for future GLB assets; collision and mission data stay independent. No external models, fonts, textures, or sound files are included. No new dependencies were needed for the first-person/destruction milestone.
 
-See `docs/DESIGN.md` for the vision, map-import path, and next milestones. Dependency licensing is recorded in `THIRD_PARTY_NOTICES.md`; original project code is not assigned an open-source license yet. A public GitHub repository can be created now; choose a license for your own game code before inviting reuse.
+See `docs/DESIGN.md` for the vision, map-import path, and next milestones. Dependency licensing is recorded in `THIRD_PARTY_NOTICES.md`; original project code is not assigned an open-source license yet. Choose a license for your own game code before inviting reuse.
 
 ## Current limits
 

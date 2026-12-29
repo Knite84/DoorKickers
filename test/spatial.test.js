@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { lodge } from '../src/maps/lodge.js';
 import { buildWallPieces, rayBox } from '../src/destruction.js';
 import { piecesAlong, piecesInArea } from '../src/spatial.js';
@@ -8,7 +8,7 @@ import { piecesAlong, piecesInArea } from '../src/spatial.js';
 // A fixed pseudo-random stream keeps the comparison repeatable.
 function stream(seed) { return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296; }
 
-for (const [name, map] of [['Martelli', martelli], ['Lodge', lodge]]) {
+for (const [name, map] of [['Harlow', harlow], ['Lodge', lodge]]) {
   test(`${name}: the nearby-piece lookup never misses a piece a full scan would hit`, () => {
     const pieces = buildWallPieces(map), random = stream(7), { minX, maxX, minZ, maxZ } = map.bounds;
     const spot = () => [minX + random() * (maxX - minX), random() * 6.4, minZ + random() * (maxZ - minZ)];

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bakeContactField, contactDistance, contactGrid } from '../src/contact-shading.js';
 import { buildWallPieces } from '../src/destruction.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 
 const room = {
   bounds: { minX: -3, maxX: 3, minZ: -3, maxZ: 3 },
@@ -38,10 +38,10 @@ test('destroyed pieces, stairs, slabs and flat decor leave no contact shading', 
   assert.ok(bytes.every(value => value === 255));
 });
 
-test('each Martelli floor bakes separately and the field follows the walls', () => {
-  const pieces = buildWallPieces(martelli), grid = contactGrid(martelli);
+test('each Harlow floor bakes separately and the field follows the walls', () => {
+  const pieces = buildWallPieces(harlow), grid = contactGrid(harlow);
   const start = performance.now();
-  const bytes = bakeContactField(martelli, pieces, martelli.props, grid);
+  const bytes = bakeContactField(harlow, pieces, harlow.props, grid);
   const elapsed = performance.now() - start;
   assert.equal(bytes.length, grid.width * grid.depth * 2 * 2);
   // Main floor, against the kitchen/great-room return wall at plan x 452.

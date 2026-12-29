@@ -62,7 +62,7 @@ test('without a route they come with you; follow leaves a route and go returns t
 });
 
 test('they walk routes through real doors and stairs, opening what is shut and picking what is locked', () => {
-  for (const [id, spots] of [['martelli', [[[6, -5], 1], [[5.7, 3.3], 0]]], ['lodge', [[[5, 5], 0], [[-6, 5], 1]]]]) {
+  for (const [id, spots] of [['harlow', [[[6, -5], 1], [[5.7, 3.3], 0]]], ['lodge', [[[5, 5], 0], [[-6, 5], 1]]]]) {
     const map = resolveMap(id), options = { ...rules, entryPoint: 'courtyard' }, points = spots.map(([at, level]) => placePoint(map, at, level, 3)), state = ready(map, options, points);
     const legs = routeLegs(planningState(map), map, routeStart(map, 'courtyard', 'mate'), points); assert.ok(legs.every(leg => !leg.blocked));
     assert.deepEqual(legs[0].path[0].position, state.mate.position, 'the drawn line starts where they stand');

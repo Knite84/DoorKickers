@@ -17,7 +17,7 @@ function mission(id) {
   return { map, rules, state, guard, spot };
 }
 
-for (const id of ['martelli', 'lodge']) {
+for (const id of ['harlow', 'lodge']) {
   test(`${id}: a footstep upstairs sends the guard upstairs, not to the ground floor`, () => {
     const { map, rules, state, guard, spot } = mission(id);
     assert.equal(hearFootstep(state, map, rules, [spot[0], upstairs, spot[1]], 'run', 'floor'), 1);

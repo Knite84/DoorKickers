@@ -1,4 +1,4 @@
-# Proposal: Martelli site terrain and deck (step 4.3)
+# Proposal: Harlow site terrain and deck (step 4.3)
 
 Drafted 2026-11-12 for the owner's go-ahead.
 
@@ -42,7 +42,7 @@ On each side of the house:
 
 **This adds an outdoor route between floors.** A slope lets a player walk from the front yard to the lake-side walk-out door without the stairs. Guards could use it too. The plan requires your approval for that. If approved I would update:
 - the guard routes and posts that should cover it;
-- the walking routes in `test/martelli.test.js` and the reachability expectations in `test/clearance.test.js`, saying why each one changed.
+- the walking routes in `test/harlow.test.js` and the reachability expectations in `test/clearance.test.js`, saying why each one changed.
 
 **Alternative: retaining walls only.** Replace the cliff with two terraces about 1.6 m apart on each side, no slope. Falls get shorter and nothing becomes walkable uphill, so no new route and no route tests change. It looks more like a series of drops than a hillside.
 
@@ -62,7 +62,7 @@ On each side of the house:
 
 ## What I need from you
 
-1. **Which side yards slope, and which only step down?** Per side: walkable slope (recommended on at least one side, so the lake side can be reached from outside), retaining walls only, or as the real house is.
+1. **Which side yards slope, and which only step down?** Per side: walkable slope (recommended on at least one side, so the lake side can be reached from outside), retaining walls only, or as the source plans show.
 2. **Is the 2 m level strip along the house walls right?** Without it, the kitchen's south window would land on the slope, and from outside you could no longer reach it to climb in.
 3. **Do the deck stairs go in?** They add a second outdoor route.
 4. **Should tree trunks give cover?** The other option is drawn only.

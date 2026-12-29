@@ -19,11 +19,16 @@ export function footing(state, map, person) {
 export function walkTo(person, target, speed, state, map, delta, movePlayer, openDoors) {
   if (speed <= 0 || gap(person.position, target.position) < (target.precise ? 0.045 : 0.25) && Math.abs(elevation(person) - target.elevation) < 0.3) return;
   const signature = navigationFor(state, map).signature;
-  if (state.elapsed >= (person.nextPathAt ?? 0) || person.routeSignature !== signature || !person.route || gap(person.routeGoal ?? target.position, target.position) > 0.8) {
+  // The way between a house and the streets around it is long to work out and changes little.
+  const long = !!map.outside && map.outside.inLot(person.position) !== map.outside.inLot(target.position) && gap(person.position, target.position) > 6;
+  // One of those a step at most; the others wait for the next.
+  const wait = long && state.longPathAt === state.elapsed;
+  if (!wait && (state.elapsed >= (person.nextPathAt ?? 0) || person.routeSignature !== signature || !person.route || gap(person.routeGoal ?? target.position, target.position) > (long ? 6 : 0.8))) {
+    if (long) state.longPathAt = state.elapsed;
     person.route = findGuardPath(state, map, person.position, elevation(person), target.position, target.elevation);
     // Shut in by furniture someone moved: go straight at it and push past.
     if (state.shifted && !person.route.arrives) person.route = findGuardPath(state, map, person.position, elevation(person), target.position, target.elevation, true);
-    person.routeGoal = [...target.position]; person.routeSignature = signature; person.nextPathAt = state.elapsed + 1;
+    person.routeGoal = [...target.position]; person.routeSignature = signature; person.nextPathAt = state.elapsed + (long ? 8 : 1);
   }
   // A waypoint counts as passed from a little way off, but stepping off a ramp has to be finished:
   // turning early leads back down it, to where the ledge is too high.

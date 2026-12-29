@@ -7,6 +7,7 @@ import { segmentClear } from './combat.js';
 import { defaults } from './rules.js';
 import { elevation } from './world.js';
 import { findGuardPath, navigationFor } from './navigation.js';
+import { currentKeys } from './saved-names.js';
 
 export const routeNotes = {
   move: { label: 'Move here' },
@@ -170,7 +171,7 @@ export function validateRoute(input, map) {
 }
 const browserStorage = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 export function loadRoutes(storage = browserStorage()) {
-  try { const saved = JSON.parse(storage.getItem(KEY)); return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {}; } catch { return {}; }
+  try { const saved = JSON.parse(storage.getItem(KEY)); return saved && typeof saved === 'object' && !Array.isArray(saved) ? currentKeys(saved) : {}; } catch { return {}; }
 }
 export function saveRoutes(routes, storage = browserStorage()) {
   try { storage.setItem(KEY, JSON.stringify(routes)); } catch { /* Routes are optional. */ }

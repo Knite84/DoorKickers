@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { compareCapturedRuns, comparePairedRuns, pairedRunPlan } from '../scripts/perf-comparison.mjs';
-import { baselineRevision } from '../scripts/perf-baseline-source.mjs';
+import { comparePairedRuns, pairedRunPlan } from '../scripts/perf-comparison.mjs';
 
 const make = values => ['A', 'B', 'B', 'A', 'A', 'B'].map((variant, i) => ({ variant, p95: values[i] }));
 
@@ -28,29 +27,4 @@ test('unstable spread is inconclusive and regressions use the prescribed toleran
   assert.equal(noisy.improvementFraction, null);
   const regression = comparePairedRuns(make([20, 21.5, 21.5, 20, 20, 21.5]));
   assert.equal(regression.exceedsFixedPresetRegression, true);
-});
-
-test('raw comparisons require matching setup and a saved baseline in alternating order', () => {
-  const sources = ['baseline', 'current', 'current', 'baseline', 'baseline', 'current'];
-  const records = sources.map(source => ({ valid: true, scenario: 'exterior', fixture: { id: 'v1' },
-    metadata: { source, gpu: 'off', experiment: 'off', diagnostic: false, applicationRevision: source === 'baseline' ? baselineRevision : 'candidate',
-      harness: 'h', revision: 'harness-revision', fixtureVersion: 'v1', options: { preset: 'Medium', target: 'off', seconds: 60 }, cpu: 'CPU', os: 'OS', memoryBytes: 1 },
-    before: { viewport: { width: 1920 }, context: { renderer: 'GPU' }, userAgent: 'browser', graphics: { preset: 'Medium' } },
-    initial: { rules: {}, guards: [] }, cpu: { jsMs: source === 'baseline' ? 3 : 3.05 }, statistics: { p95: 10 } }));
-  assert.equal(compareCapturedRuns(records).instrumentationOverheadPass, true);
-  for (const r of records.filter(r => r.metadata.source === 'current')) {
-    Object.assign(r.before.graphics, { targetFps: 0, overrides: {} });
-  }
-  assert.equal(compareCapturedRuns(records).instrumentationOverheadPass, true);
-  records[1].before.graphics.targetFps = 30;
-  assert.throws(() => compareCapturedRuns(records), /does not match/);
-  records[1].before.graphics.targetFps = 0;
-  records[1].before.graphics.overrides = { shadowSize: 0 };
-  assert.throws(() => compareCapturedRuns(records), /does not match/);
-  records[1].before.graphics.overrides = {};
-  records[1].metadata.structure = 'cache';
-  assert.throws(() => compareCapturedRuns(records), /does not match/);
-  records[1].metadata.structure = 'off';
-  records[1].before.viewport.width = 1280;
-  assert.throws(() => compareCapturedRuns(records), /does not match/);
 });

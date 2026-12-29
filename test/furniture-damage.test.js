@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
 import { partitions } from '../src/maps/partitions.js';
 import { lodge } from '../src/maps/lodge.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission, stepMission } from '../src/simulation.js';
 import { equip } from '../src/kit.js';
@@ -44,17 +44,17 @@ function secondsToBreak(source) {
   return state.elapsed;
 }
 
-test('everything but counters and kitchen appliances breaks on Martelli', () => {
-  const state = createMission(martelli, rules);
+test('everything but counters and kitchen appliances breaks on Harlow', () => {
+  const state = createMission(harlow, rules);
   // The outdoor planters are legacy props (foliage concealment), not kit furniture, so they stay solid.
   const unbreakable = new Set(['island', 'cabinets', 'barCounter', 'fridge', 'planter', 'table', 'crate']);
-  martelli.props.forEach((prop, index) => {
+  harlow.props.forEach((prop, index) => {
     assert.equal(Number.isFinite(state.propHealth[index]), !unbreakable.has(prop.kind), `${prop.kind} #${index}`);
   });
   const classes = kind => furnitureClass({ kind, variant: undefined, size: [1, 1] });
   for (const kind of ['laundryMachine', 'furnace', 'waterHeater', 'fireplace']) assert.equal(classes(kind), 'heavy');
-  for (const kind of ['wallTV', 'mirror', 'rug', 'yogaMat', 'ceilingFan']) assert.ok(martelli.decor.some(d => d.kind === kind) || kind === 'ceilingFan' || kind === 'yogaMat' || kind === 'mirror');
-  martelli.decor.filter(d => d.kind !== 'arch').forEach((d, index) => assert.ok(Number.isFinite(state.decorHealth[martelli.decor.indexOf(d)]), `${d.kind} decor #${index}`));
+  for (const kind of ['wallTV', 'mirror', 'rug', 'yogaMat', 'ceilingFan']) assert.ok(harlow.decor.some(d => d.kind === kind) || kind === 'ceilingFan' || kind === 'yogaMat' || kind === 'mirror');
+  harlow.decor.filter(d => d.kind !== 'arch').forEach((d, index) => assert.ok(Number.isFinite(state.decorHealth[harlow.decor.indexOf(d)]), `${d.kind} decor #${index}`));
 });
 
 test('other maps keep their furniture indestructible', () => {

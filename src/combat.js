@@ -95,6 +95,7 @@ export function hearFootstep(state, map, rules, position, gait, surface) {
 export function segmentClear(state, map, a, b, ignoreWall = -1, { glass = true } = {}) {
   const distance = Math.hypot(...b.map((v, i) => v - a[i]));
   if (distance < 0.001) return true;
+  if (map.outside?.hides(a, b)) return false;
   const direction = b.map((v, i) => (v - a[i]) / distance);
   for (const piece of piecesAlong(state.wallPieces, a, b)) {
     if (piece.hp <= 0 || piece.wall === ignoreWall) continue;

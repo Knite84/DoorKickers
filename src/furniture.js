@@ -4,7 +4,7 @@
 // `size` is the footprint along the world axes, exactly like every other prop, so
 // collision code never needs to know about facing. `facing` says which way the
 // front of the piece points on the floorplan: 'down' (default, +z), 'up' (-z,
-// the lake side on Martelli), 'left' (-x) or 'right' (+x). The back sits against
+// the lake side on Harlow), 'left' (-x) or 'right' (+x). The back sits against
 // the wall behind it.
 //
 // Collision stays one box per piece: the footprint times `furnitureHeight`.

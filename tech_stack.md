@@ -53,6 +53,7 @@ The build currently produces a JavaScript chunk above Vite's size-warning thresh
 | `src/hud.js`, `src/hud-model.js`, `src/hud-pictures.js`, `src/hud.css` | In-mission HUD: drawing, the tested rules for what shows and when, small pictures of the kit made from its models, styles (with the tactical map's panel) |
 | `src/scene.js` | Three.js scene/cameras, instanced structure, procedural actors/items/scenery, effects, floor cutaways, resource disposal |
 | `src/simulation.js` | Mission lifecycle, player movement/collision, crouch, vision helpers, interaction, collection/extraction |
+| `src/neighborhoods/`, `src/neighborhood-mesh.js` | The neighborhood around a house: layout data and checks, ground, walls and shots off the lot (`outside.js`), and its drawing |
 | `src/world.js` | Elevation, eye/body dimensions, door/window bounds, stair height, remaining floor support |
 | `src/player-cover.js` | Nearby cover attachment, safe pop-up/edge peeks, immediate tuck-back, clearance and destroyed-cover validation |
 | `src/window-traversal.js`, `src/maps/ceilings.js` | Visible interaction selection, collision-checked window vaults, polygon ceiling coverage and stair-shaft cutouts |
@@ -94,8 +95,8 @@ Four authored maps are registered in `src/maps/index.js`:
 - **The quiet house:** original residence and courtyard retrieval mission.
 - **The long house:** three successive interior partitions with a side inspection corridor for penetration comparisons.
 - **Meridian Lodge:** two stories, twelve rooms plus hallways, a west stairwell, windows, locked entries and an upstairs archive.
-- **Martelli House:** a two-storey lake house traced from local floorplans. It has furnished rooms, a roof, sloped side yards, a deck with stairs, and a lower-level archive. Authoring notes: [docs/MARTELLI_REFERENCE.md](docs/MARTELLI_REFERENCE.md).
-- **New Haven:** a ranch house over a walk-out basement, drawn from a builder's published plan (`src/maps/newhaven.js`; one plan unit is 2.6 cm). It has finishes, trim and a dressed site like Martelli. Yard levels are 0.54 m steps, so the navigation grid can climb them.
+- **Harlow House:** a two-storey lake house traced from local floorplans. It has furnished rooms, a roof, sloped side yards, a deck with stairs, and a lower-level archive. Authoring notes: [docs/HARLOW_REFERENCE.md](docs/HARLOW_REFERENCE.md).
+- **Fenwick House:** a ranch house over a walk-out basement, drawn from a reference plan (`src/maps/fenwick.js`; one plan unit is 2.6 cm). It has finishes, trim and a dressed site like Harlow. Yard levels are 0.54 m steps, so the navigation grid can climb them.
 
 Map/gameplay positions use `[x, z]` in metres. Three-dimensional positions use `[x, y, z]`, with Y up. Player height is stored separately in `playerY`; map doors, props, rooms, objectives and guards can have an `elevation`. Lodge stories are at 0 and 3.2 m.
 
@@ -170,7 +171,7 @@ The browser origin owns this storage. There is no synchronization, cloud backup,
 
 ## Tests and verification
 
-On 2026-11-12, 264 Node tests passed (`npm test`, about 6 seconds). They cover simulation, input chords, kit validation/migration, separate magazines, scoped/head hits, multi-layer penetration, blast cover, doors, wall support, lodge reachability, crouch, floor breaches, windows, picking, M134 movement restrictions, guard communication/navigation/detention, knife behavior, articulated injuries/ragdolls, glass-breaking tools/throwables, framing/body resistance, and repeatable equipment restocking. Newer tests cover the Martelli map (walking routes, reachability, windows, furniture clearance), lighting and contact shading, surface finishes, trim, stair dressing, roof and site geometry, the HUD and settings models, and weapon slots.
+On 2026-11-12, 264 Node tests passed (`npm test`, about 6 seconds). They cover simulation, input chords, kit validation/migration, separate magazines, scoped/head hits, multi-layer penetration, blast cover, doors, wall support, lodge reachability, crouch, floor breaches, windows, picking, M134 movement restrictions, guard communication/navigation/detention, knife behavior, articulated injuries/ragdolls, glass-breaking tools/throwables, framing/body resistance, and repeatable equipment restocking. Newer tests cover the Harlow map (walking routes, reachability, windows, furniture clearance), lighting and contact shading, surface finishes, trim, stair dressing, roof and site geometry, the HUD and settings models, and weapon slots.
 
 Melee targeting includes intact window bounds so axe/crowbar hits shatter the nearest pane and other tools cannot act through it. Each throwable movement step sweeps window intersections in distance order, verifies solid cover to each impact, and shatters reachable panes before resolving ordinary solid collision. Grenades, flashbangs, and Molotovs retain their velocity and fuse through glass; only solid impact/landing triggers early Molotov ignition. `test/window-equipment.test.js` includes actual lodge windows on both stories, multiple panes per step, range/cooldown, and glass behind solid cover.
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 import { equip } from '../src/kit.js';
@@ -82,5 +82,5 @@ test('damage left follows the budget left; weights are sensible', () => {
   assert.equal(keptDamage(4, 0), 1); assert.equal(keptDamage(4, 4), 0); assert.ok(Math.abs(keptDamage(4, 3) - 0.5) < 1e-9);
   const kg = (kind, variant) => furnitureWeight(piece(kind, variant, [0, 0]));
   assert.ok(kg('chair', 'dining') < 15 && kg('nightstand') < 40 && kg('dresser') > 50 && kg('laundryMachine') > 60 && kg('fireplace') > 1000);
-  for (const prop of martelli.props) { const weight = furnitureWeight(prop); assert.ok(Number.isFinite(weight) && weight > 0, `${prop.kind} ${weight}`); }
+  for (const prop of harlow.props) { const weight = furnitureWeight(prop); assert.ok(Number.isFinite(weight) && weight > 0, `${prop.kind} ${weight}`); }
 });

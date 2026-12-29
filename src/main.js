@@ -33,7 +33,7 @@ import { createSettingsMenu } from './settings-menu.js';
 import { createScreens } from './screens.js';
 import { kitCanOpen } from './flow-steps.js';
 import { createTimeline, missionResult, observeMission } from './debrief.js';
-import { assistedBy, challengeStatus, interactionTarget, missionType } from './objectives.js';
+import { assistedBy, challengeStatus, interactionTarget, missionType, rulesAt } from './objectives.js';
 import { loadRecords, measures, recordKey, recordResult, saveRecords } from './records.js';
 import { missions, missionMap, missionRules, missionsAt, nextMission } from './missions.js';
 import { finishRun, followRoute, loadRoutes, mateNow, routeKey, routeNotes, saveRoutes, skipPoint, startRun, trackRun, validateRoute } from './route.js';
@@ -97,17 +97,17 @@ const timelineHolder = { current: createTimeline() };
 const screenActions = {};
 const screens = createScreens($('#screens'), new Proxy({}, { get: (_, name) => (...args) => screenActions[name]?.(...args) }));
 // The building chosen first, where every mission being planned takes place.
-let plannedMap = 'martelli';
+let plannedMap = 'harlow';
 try { const saved = localStorage.getItem('stealth-map-v1'); if (Object.hasOwn(maps, saved)) plannedMap = saved; } catch { /* Optional storage. */ }
 // The mission being planned: one of the designed ones (src/missions.js), or null for a custom one.
 let plannedMission = Object.keys(missions)[0];
 try { const saved = localStorage.getItem('stealth-mission-v1'); if (saved === 'custom') plannedMission = null; else if (Object.hasOwn(missions, saved)) plannedMission = saved; } catch { /* Optional storage. */ }
 if (plannedMission) plannedMap = missions[plannedMission].map;
-const planned = () => ({ mission: plannedMission, map: plannedMission ? missionMap(plannedMission) : resolveMap(plannedMap), rules: missionRules(rules, plannedMission) });
+const planned = () => { const place = plannedMission ? missionMap(plannedMission) : resolveMap(plannedMap), set = rulesAt(place, missionRules(rules, plannedMission)); return { mission: plannedMission, map: place.from?.(set.entryPoint) ?? place, rules: set }; };
 let map = planned().map;
 function updateMapLabels() {
   $('#mission-name').textContent = map.mission?.name ?? map.name;
-  $('#map-up').textContent = map.id === 'martelli-01' ? 'South, the lake' : 'North';
+  $('#map-up').textContent = map.id === 'harlow-01' ? 'South, the lake' : 'North';
   const floors = map.levels ?? [{ name: 'Ground floor', elevation: 0 }];
   $('#map-floor').replaceChildren(...floors.map((floor, index) => new Option(floor.name, String(index))));
   $('#map-floor').disabled = floors.length < 2;
@@ -493,7 +493,7 @@ async function deploy({ again = false } = {}) {
     progress.finish(); await new Promise(resolve => setTimeout(resolve, 250));
     state.status = 'active'; screens.hide();
     // The HUD opens with the goal; only say what it does not.
-    message(map.mission ? '' : state.goals.includes('archive') ? map.description ?? '' : missionType({ objective: state.goals[0] }).brief, briefingSeconds);
+    message(map.mission || state.goals.includes('walk') ? '' : state.goals.includes('archive') ? map.description ?? '' : missionType({ objective: state.goals[0] }).brief, briefingSeconds);
     $('#world').focus();
   } finally { deploying = preparing = false; }
 }
@@ -542,7 +542,7 @@ function showBuildings(note = webglFailed ? '3D rendering is unavailable. This p
 const bestAt = id => bestFor({ map: missionMap(id), rules: missionRules(rules, id) });
 function showMissions() {
   const list = missionsAt(plannedMap).map(id => ({ id, ...missions[id], best: bestAt(id) }));
-  screens.missions({ map: resolveMap(plannedMap), list, custom: `${missionType(rules).name.toLowerCase()} · ${rules.guardCount} guards`, planned: plannedMission, rules });
+  screens.missions({ map: resolveMap(plannedMap), list, custom: `${missionType(rulesAt(resolveMap(plannedMap), rules)).name.toLowerCase()} · ${rules.guardCount} guards`, planned: plannedMission, rules });
 }
 // Settings and the planning screen can change what these show.
 function refreshScreen() {
@@ -552,7 +552,7 @@ function refreshScreen() {
   if (screens.current() === 'setup') showSetup();
 }
 // Your own mission: what for, and against whom. The designed ones set all this themselves.
-function showSetup() { screens.setup({ id: plannedMap, map: planned().map, rules }); }
+function showSetup() { const plan = planned(); screens.setup({ id: plannedMap, map: plan.map, rules: rulesAt(plan.map, rules) }); }
 function keepBuilding(id) {
   plannedMap = id;
   try { localStorage.setItem('stealth-map-v1', id); } catch { /* Optional storage. */ }
@@ -568,7 +568,7 @@ function chooseMission(id) {
   try { localStorage.setItem('stealth-mission-v1', plannedMission ?? 'custom'); } catch { /* Optional storage. */ }
   if (plannedMission) { keepBuilding(missions[plannedMission].map); showBriefing(); } else showSetup();
 }
-function showPause() { screens.pause({ map, elapsed: formatClock(state.elapsed), seed: state.missionSeed }); }
+function showPause() { screens.pause({ map, elapsed: formatClock(state.elapsed), seed: state.missionSeed, walk: state.goals.includes('walk') }); }
 function resume() {
   if (state.status !== 'paused' || mapOpen || menuVisible) return;
   screens.hide(); state.status = 'active'; captureMouse();
@@ -589,7 +589,7 @@ const settingsMenu = createSettingsMenu({
 Object.assign(screenActions, {
   start: () => showBuildings(), chooseBuilding, missions: showMissions, choose: chooseMission, setup: showSetup, briefing: () => showBriefing(), changeSetup: (key, value) => { rules[key] = value; syncRules(); saveRules(); showSetup(); }, changeDifficulty: next => { Object.assign(rules, next); saveRules(); }, changeRoute, redraw: () => showBriefing({ keepFloor: true }), next: () => chooseMission(nextMission(map.mission?.id)), changeMission: (key, value) => { rules[key] = value; syncRules(); saveRules(); showBriefing({ keepFloor: true }); }, settings: () => settingsMenu.open(), planning: () => kitMenu.open('planning'), deploy: () => deploy(), retry: () => deploy({ again: true }), resume,
   loadout: () => kitMenu.open('inventory'),
-  abort: () => { releaseMouse(); state.status = 'planning'; showBuildings('Mission aborted.'); },
+  abort: () => { releaseMouse(); state.status = 'planning'; showBuildings(state.goals.includes('walk') ? '' : 'Mission aborted.'); },
 });
 $('#scan').addEventListener('click', () => {
   if (!mapOpen || state.status !== 'paused' || state.scanUntil > state.elapsed) return;
@@ -817,7 +817,7 @@ function frame(now) {
   hud.capture(!screens.current() && view === 'first' && !captureFailed && !mapOpen && !menuVisible && !scoped && ['active', 'paused'].includes(state.status) && document.pointerLockElement !== canvas, { key: 'Click', label: 'to aim' });
   hud.draw({
     state, rules, map, settings: playerSettings, first: view === 'first', busy, mapOpen, aimed, hold: !busy && held.has(bindings.showHud), gait,
-    floor: map.levels?.reduce((nearest, floor) => Math.abs(floor.elevation - state.playerY) < Math.abs(nearest.elevation - state.playerY) ? floor : nearest).name,
+    floor: map.outside && !map.outside.inLot(state.player) ? map.outside.placeName(state.player) : map.levels?.reduce((nearest, floor) => Math.abs(floor.elevation - state.playerY) < Math.abs(nearest.elevation - state.playerY) ? floor : nearest).name,
   }, dt);
   // Aiming down the sights uses the gun's own sights, so the crosshair steps aside.
   const striking = state.rifleStrike && state.elapsed < state.meleeUntil;

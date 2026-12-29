@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createSceneEffects } from '../src/scene-effects.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 
@@ -13,7 +13,7 @@ function fixture() {
   const renderer = { domElement: { height: 720 } };
   globalThis.document = { createElement: () => ({ getContext: () => context }) };
   try {
-    const effects = createSceneEffects({ scene, renderer, map: martelli, lighting: { decorate: m => m } });
+    const effects = createSceneEffects({ scene, renderer, map: harlow, lighting: { decorate: m => m } });
     const [chips, casings, dust, glows] = scene.children;
     const live = cloud => cloud.geometry.attributes.size.array.filter(v => v > 0).length;
     return { effects, update: (state = {}, dt = 0) => effects.update(dt, camera, state, () => true),
@@ -43,7 +43,7 @@ test('half density rounds up per impact, preserves glass and flashes and resets 
 });
 
 test('density preserves random sequence and all physical landing events including casing audio', () => {
-  const state = createMission(martelli, { ...defaults, guardCount: 0 });
+  const state = createMission(harlow, { ...defaults, guardCount: 0 });
   function run(density) {
     const { effects, update, counts } = fixture();
     const original = Math.random;

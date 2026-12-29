@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission, interact, stepMission } from '../src/simulation.js';
 import { STEP, createClock, drawBetween, remember } from '../src/steady.js';
@@ -29,10 +29,10 @@ const doorway = { ...open, walls: [{ center: [2, -5.5], size: [0.2, 9] }, { cent
 
 test('the same play gives the same result at 30, 60 and 144 frames a second', () => {
   const play = fps => {
-    const state = createMission(martelli, { ...defaults, missionSeed: 7 }), clock = createClock(); state.status = 'active';
+    const state = createMission(harlow, { ...defaults, missionSeed: 7 }), clock = createClock(); state.status = 'active';
     throwIt(state, [state.player[0], 1.5, state.player[1]], [3, 3, -6]);
     let steps = 0;
-    for (let frame = 0; steps < 240; frame++) for (let due = clock.steps(1 / fps); due > 0 && steps < 240; due--, steps++) stepMission(state, martelli, { ...defaults, missionSeed: 7 }, STEP, { x: 0.3, z: -1, running: steps > 60 });
+    for (let frame = 0; steps < 240; frame++) for (let due = clock.steps(1 / fps); due > 0 && steps < 240; due--, steps++) stepMission(state, harlow, { ...defaults, missionSeed: 7 }, STEP, { x: 0.3, z: -1, running: steps > 60 });
     return JSON.stringify([state.player, state.playerY, state.elapsed, state.health, state.guards.map(guard => [guard.position, guard.heading, guard.suspicion]), state.wallPieces.filter(p => p.hp < p.maxHp).length]);
   };
   const at60 = play(60);
@@ -198,12 +198,12 @@ test('a captive waits at a door that is held shut', () => {
   assert.ok(time > 1 && time < 10, `${time}s`);
 });
 test('guards open a wide garage door wherever they reach it, and climb off the drive', () => {
-  const state = createMission(martelli, { ...rules, sightRange: 1 }), guard = state.guards[0], door = martelli.doors[2]; state.status = 'active';
-  const index = martelli.props.findIndex(prop => prop.kind === 'chair');
+  const state = createMission(harlow, { ...rules, sightRange: 1 }), guard = state.guards[0], door = harlow.doors[2]; state.status = 'active';
+  const index = harlow.props.findIndex(prop => prop.kind === 'chair');
   // The inner door is blocked, so the way round is through the garage and up the drive.
-  state.props = [...martelli.props]; state.props[index] = { ...martelli.props[index], elevation: door.elevation, position: [...door.position] }; state.doors[2] = true; state.propMoved = 1;
-  state.player = [martelli.bounds.minX + 0.5, martelli.bounds.minZ + 0.5];
+  state.props = [...harlow.props]; state.props[index] = { ...harlow.props[index], elevation: door.elevation, position: [...door.position] }; state.doors[2] = true; state.propMoved = 1;
+  state.player = [harlow.bounds.minX + 0.5, harlow.bounds.minZ + 0.5];
   Object.assign(guard, { position: [1.54, 0.4], elevation: door.elevation, routine: undefined, path: [[1.54, 4], [1.54, 4]], waypoint: 0, patrolElevation: door.elevation });
-  let time = 0; while (Math.hypot(guard.position[0] - 1.54, guard.position[1] - 4) > 0.6 && time < 90) { stepMission(state, martelli, { ...rules, patrolSpeed: defaults.patrolSpeed, sightRange: 1 }, STEP, still); time += STEP; }
-  assert.ok(time < 90, `guard at ${guard.position}`); assert.ok(state.doors[martelli.doors.findIndex(entry => entry.garage)]);
+  let time = 0; while (Math.hypot(guard.position[0] - 1.54, guard.position[1] - 4) > 0.6 && time < 90) { stepMission(state, harlow, { ...rules, patrolSpeed: defaults.patrolSpeed, sightRange: 1 }, STEP, still); time += STEP; }
+  assert.ok(time < 90, `guard at ${guard.position}`); assert.ok(state.doors[harlow.doors.findIndex(entry => entry.garage)]);
 });

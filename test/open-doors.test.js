@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { courtyard } from '../src/maps/courtyard.js';
-import { martelli } from '../src/maps/martelli.js';
-import { newhaven } from '../src/maps/newhaven.js';
+import { harlow } from '../src/maps/harlow.js';
+import { fenwick } from '../src/maps/fenwick.js';
 import { defaults } from '../src/rules.js';
 import { createMission, movePlayer } from '../src/simulation.js';
 import { openDoor, stepDoors } from '../src/door-motion.js';
@@ -68,7 +68,7 @@ test('holes are kept where the leaf hangs shut, and debris flies where it stands
 });
 
 test('every door keeps the same hinge whoever opens it, so its handle can stay at the other end', () => {
-  for (const map of [martelli, newhaven]) {
+  for (const map of [harlow, fenwick]) {
     const state = createMission(map, rules);
     map.doors.forEach((door, index) => {
       const { alongX } = doorFrame(door), by = side => alongX ? [door.position[0], door.position[1] + side] : [door.position[0] + side, door.position[1]];

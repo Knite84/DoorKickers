@@ -1,6 +1,8 @@
 // Personal bests. Each measure keeps its own, and nothing adds them up: how you choose to
 // play is up to you. Results only compare with the same map, goal and number of guards;
 // missions with a teammate, and play that takes the guards out of the game (assistedBy in objectives.js), have lists of their own.
+import { currentKeys } from './saved-names.js';
+
 const KEY = 'stealth-bests-v1';
 const alerts = ['Never noticed', 'Suspected', 'Searched for', 'Hunted'];
 export const measures = [   // lower is better for every one
@@ -29,7 +31,7 @@ const browserStorage = () => { try { return globalThis.localStorage ?? null; } c
 export function loadRecords(storage = browserStorage()) {
   try {
     const saved = JSON.parse(storage.getItem(KEY));
-    return saved && typeof saved === 'object' && !Array.isArray(saved) ? Object.fromEntries(Object.entries(saved).filter(([, entry]) => entry && typeof entry === 'object')) : {};
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? currentKeys(Object.fromEntries(Object.entries(saved).filter(([, entry]) => entry && typeof entry === 'object'))) : {};
   } catch { return {}; }
 }
 export function saveRecords(records, storage = browserStorage()) {

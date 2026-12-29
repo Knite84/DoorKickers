@@ -13,7 +13,6 @@ import { createPerfOutput, writePerfFile } from './perf-output.mjs';
 import { perfServerPlugin } from './perf-server-plugin.mjs';
 import { summarizeDraws, summarizeStructure, medianRuns } from './perf-summary.mjs';
 import { adaptiveSizes, validateCapture, validateSweep, warmupDamageChanged, isSoftwareOrUnknownRenderer } from './perf-validation.mjs';
-import { baselineDependencyAliases, baselineRevision, createBaselineSource } from './perf-baseline-source.mjs';
 
 const options = parsePerfOptions(process.argv.slice(2));
 const experiment = process.env.DOOR_KICKERS_PERF_EXPERIMENT ?? 'off';
@@ -24,13 +23,9 @@ if (!['off', 'measure', 'cache', 'validate'].includes(structure)) throw new Erro
 const dpr = Number(process.env.DOOR_KICKERS_PERF_DPR ?? 1);
 if (![1, 2].includes(dpr)) throw new Error('Use DPR 1 or 2');
 const targetFps = options.target === 'off' ? 0 : Number(options.target);
-const source = process.env.DOOR_KICKERS_PERF_SOURCE ?? 'current';
-if (source === 'baseline' && (targetFps || options.preset === 'Performance' || experiment !== 'off')) throw new Error('The saved baseline only supports original fixed presets without experiments.');
 if (targetFps && experiment !== 'off') throw new Error('Run classification experiments at fixed resolution.');
 const gpu = process.env.DOOR_KICKERS_PERF_GPU ?? 'on';
-if (!['current', 'baseline'].includes(source) || !['on', 'off'].includes(gpu)) throw new Error('Invalid source or GPU timing choice');
-if (source === 'baseline' && gpu !== 'off') throw new Error('The saved baseline requires GPU timing off for matched instrumentation.');
-if (source === 'baseline' && ['cache', 'validate'].includes(structure)) throw new Error('Structural cache experiments use the current source only.');
+if (!['on', 'off'].includes(gpu)) throw new Error('Invalid GPU timing choice');
 if (structure !== 'off' && (targetFps || experiment !== 'off')) throw new Error('Profile structural display at a fixed preset without other experiments.');
 // Explicitly marked diagnostics can exercise the workflow and visibility
 // validation. They are always invalid as performance benchmark results.
@@ -38,7 +33,7 @@ const diagnostic = process.env.DOOR_KICKERS_PERF_DIAGNOSTIC === '1';
 const diagnosticReason = perfDiagnosticReason(options, { diagnostic, structure });
 const root = join(import.meta.dirname, '..');
 if (!diagnostic) {
-  const measurementFiles = ['package.json', 'scripts/score/chrome.mjs', 'scripts/score/close-chrome.mjs', 'scripts/perf-suite.mjs', 'scripts/perf-suite-cli.mjs', 'scripts/perf-ab-check.mjs', 'scripts/perf-baseline-source.mjs', 'scripts/perf-check.mjs', 'scripts/perf-classify.mjs', 'scripts/perf-comparison.mjs', 'scripts/perf-driver.mjs', 'scripts/perf-experiment.mjs', 'scripts/perf-fixtures.mjs', 'scripts/perf-options.mjs', 'scripts/perf-output.mjs', 'scripts/perf-schedule.mjs', 'scripts/perf-server-plugin.mjs', 'scripts/perf-structure-cache.mjs', 'scripts/perf-structure-check.mjs', 'scripts/perf-summary.mjs', 'scripts/perf-transform.mjs', 'scripts/perf-validation.mjs'];
+  const measurementFiles = ['package.json', 'scripts/score/chrome.mjs', 'scripts/score/close-chrome.mjs', 'scripts/perf-check.mjs', 'scripts/perf-classify.mjs', 'scripts/perf-comparison.mjs', 'scripts/perf-driver.mjs', 'scripts/perf-experiment.mjs', 'scripts/perf-fixtures.mjs', 'scripts/perf-options.mjs', 'scripts/perf-output.mjs', 'scripts/perf-schedule.mjs', 'scripts/perf-server-plugin.mjs', 'scripts/perf-structure-cache.mjs', 'scripts/perf-structure-check.mjs', 'scripts/perf-summary.mjs', 'scripts/perf-transform.mjs', 'scripts/perf-validation.mjs'];
   try {
     execFileSync('git', ['ls-files', '--error-unmatch', '--', ...measurementFiles], { cwd: root, stdio: 'ignore' });
     const changed = execFileSync('git', ['status', '--porcelain', '--', ...measurementFiles], { cwd: root, encoding: 'utf8' }).trim();
@@ -51,17 +46,15 @@ const profile = mkdtempSync(join(tmpdir(), 'game-perf-check-'));
 const scenarios = options.scenario === 'all' ? Object.keys(fixtures) : [options.scenario];
 const revision = (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch { return 'unknown'; } })();
 const dirty = (() => { try { return Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim()); } catch { return null; } })();
-const metadata = { dpr, harness: 'perf-check-v0', fixtureVersion, revision, applicationRevision: source === 'baseline' ? baselineRevision : revision, source, gpu, dirty, diagnostic, experiment, structure, options, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model ?? 'unknown',
+const metadata = { dpr, harness: 'perf-check-v0', fixtureVersion, revision, applicationRevision: revision, source: 'current', gpu, dirty, diagnostic, experiment, structure, options, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model ?? 'unknown',
   memoryBytes: totalmem(), freeMemoryBytes: freemem(), driver: 'unknown', power: 'unknown', displayRefresh: 'unknown', started: new Date().toISOString() };
 const summary = [];
 const placements = new Map();
-let server, chrome, baselineSource;
+let server, chrome;
 try {
-  if (source === 'baseline') baselineSource = createBaselineSource(root);
-  const sourceRoot = baselineSource?.source ?? root;
-  server = await createServer({ root: sourceRoot, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] },
-    resolve: { alias: baselineDependencyAliases(root) }, plugins: [perfServerPlugin({ experiment, gpu: gpu === 'on', baseline: source === 'baseline', sharedScriptRoot: root, structure })],
-    server: { host: '127.0.0.1', port: 5193, strictPort: true, watch: null, fs: { allow: [sourceRoot, root] } } });
+  server = await createServer({ root, logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] },
+    plugins: [perfServerPlugin({ experiment, gpu: gpu === 'on', structure })],
+    server: { host: '127.0.0.1', port: 5193, strictPort: true, watch: null } });
   await server.listen();
   chrome = await openChrome(profile, { headless: false });
   await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: dpr, mobile: false });
@@ -193,7 +186,7 @@ try {
   } finally {
     try { await chrome?.close(); } finally {
       try { await server?.close(); } finally {
-        try { baselineSource?.dispose(); } finally { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+        rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       }
     }
   }

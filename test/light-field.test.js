@@ -24,7 +24,7 @@ test('every building can be sent to the light worker', () => {
 });
 
 test('the light worked out in the background is the light worked out in the page', () => {
-  for (const map of [maps.courtyard, maps.newhaven]) {
+  for (const map of [maps.courtyard, maps.fenwick]) {
     const state = createMission(map, { ...defaults, timeOfDay: 'dusk', missionSeed: 5 }), bake = createLightBaker();
     bake({ map: structuredClone(lightMap(map)) }); bake({ pieces: pieces(state) });
     const first = bake(message(state));

@@ -12,7 +12,7 @@ const material = new MeshStandardMaterial({vertexColors:true});
 const meshes = prop => furnitureMeshes(prop,()=>material);
 const accents = prop => furnitureBoxes(prop,furnitureDetail).filter(b=>b.shape==='tabletop');
 
-for (const map of [maps.martelli, maps.newhaven]) {
+for (const map of [maps.harlow, maps.fenwick]) {
   test(map.id+' decor rests on its supporting furniture within its edges', () => {
     const seen = new Set();
     for (const prop of map.props.filter(p=>['nightstand','diningTable','coffeeTable','island'].includes(p.kind))) {

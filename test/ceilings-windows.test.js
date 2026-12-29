@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { maps } from '../src/maps/index.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { courtyard } from '../src/maps/courtyard.js';
 import { createMission, interact, obstacles, intersectsBox, stepMission, movePlayer } from '../src/simulation.js';
 import { buildWallPieces, rayBox, removeUnsupportedPieces } from '../src/destruction.js';
@@ -29,40 +29,40 @@ test('short facade pieces keep their authored direction instead of protruding ac
   assert.ok(pieces.every(p=>Math.abs(p.center[0]-1)<1e-9));
   assert.ok(pieces.every(p=>Math.abs(p.center[2]-2)+p.size[2]/2<=.040001));
 });
-test('all 13 climbable Martelli windows work both ways, crouched and standing, without landing in walls',()=>{
+test('all 13 climbable Harlow windows work both ways, crouched and standing, without landing in walls',()=>{
   let count=0;
-  for(const [index,window] of martelli.windows.entries()){
+  for(const [index,window] of harlow.windows.entries()){
     if(window.climbable===false)continue;
     count++;
     for(const side of [-1,1])for(const crouched of [false,true])for(const tangent of [-.12,.12]){
-      const state=ready(martelli),axis=window.size[0]<window.size[1]?0:1;
+      const state=ready(harlow),axis=window.size[0]<window.size[1]?0:1;
       state.windowHealth[index]=0;state.player=[...window.position];state.player[axis]+=side*.65;state.player[1-axis]+=tangent;
       state.playerY=window.elevation;state.crouched=crouched;state.facing=axis===0?[-side,0]:[0,-side];
-      assert.ok(clear(state,martelli),`invalid source window ${index}`);
+      assert.ok(clear(state,harlow),`invalid source window ${index}`);
       const sourceSide=Math.sign(state.player[axis]-window.position[axis]);
-      assert.match(interact(state,martelli),/climbed/i,`window ${index}, side ${side}, crouched ${crouched}`);
+      assert.match(interact(state,harlow),/climbed/i,`window ${index}, side ${side}, crouched ${crouched}`);
       assert.equal(Math.sign(state.player[axis]-window.position[axis]),-sourceSide);
-      assert.ok(clear(state,martelli),`blocked landing window ${index}`);
+      assert.ok(clear(state,harlow),`blocked landing window ${index}`);
       state.facing=axis===0?[side,0]:[0,side];
-      assert.match(interact(state,martelli),/climbed/i,`return through window ${index}`);
-      assert.ok(clear(state,martelli));
+      assert.match(interact(state,harlow),/climbed/i,`return through window ${index}`);
+      assert.ok(clear(state,harlow));
     }
   }
   assert.equal(count,13);
 });
 test('windows with supported ground on both sides remain usable after physics ticks',()=>{
-  for(const [index,window] of martelli.windows.entries()){
+  for(const [index,window] of harlow.windows.entries()){
     if(window.climbable===false)continue;
-    const state=ready(martelli),axis=window.size[0]<window.size[1]?0:1;
+    const state=ready(harlow),axis=window.size[0]<window.size[1]?0:1;
     const sides=[-1,1].map(side=>{const p=[...window.position];p[axis]+=side*.65;return p;});
-    if(sides.some(p=>Math.abs(supportHeight(state,martelli,p,window.elevation+.15)-window.elevation)>.15))continue;
+    if(sides.some(p=>Math.abs(supportHeight(state,harlow,p,window.elevation+.15)-window.elevation)>.15))continue;
     state.windowHealth[index]=0;state.player=sides[0];state.playerY=window.elevation;
     for(let cycle=0;cycle<8;cycle++){
       state.facing=axis===0?[Math.sign(window.position[axis]-state.player[axis]),0]:[0,Math.sign(window.position[axis]-state.player[axis])];
-      assert.match(interact(state,martelli),/climbed/i);
-      for(let step=0;step<3;step++)stepMission(state,martelli,rules,.025,{x:0,z:0});
+      assert.match(interact(state,harlow),/climbed/i);
+      for(let step=0;step<3;step++)stepMission(state,harlow,rules,.025,{x:0,z:0});
       assert.ok(Math.abs(state.playerY-window.elevation)<.02,`floor mismatch window ${index}`);
-      assert.ok(clear(state,martelli));
+      assert.ok(clear(state,harlow));
     }
   }
 });
@@ -81,18 +81,18 @@ test('intact panes, obstructed headroom, unsafe stairwell landings and real drop
   const state=ready(paneMap);state.player=[-.65,0];state.facing=[1,0];assert.match(interact(state,paneMap),/intact/i);
   const low={...paneMap,ceilings:[{center:[0,0],size:[4,4],elevation:1.5,level:0}]},under=ready(low);under.player=[-.65,0];under.facing=[1,0];under.crouched=true;under.windowHealth[0]=0;
   assert.match(interact(under,low),/blocked/i);
-  const stair=martelli.windows.findIndex(w=>/stairwell/i.test(w.climbReason??'')),window=martelli.windows[stair],stairs=ready(martelli);
+  const stair=harlow.windows.findIndex(w=>/stairwell/i.test(w.climbReason??'')),window=harlow.windows[stair],stairs=ready(harlow);
   stairs.player=[window.position[0],window.position[1]+.65];stairs.playerY=window.elevation;stairs.facing=[0,-1];stairs.windowHealth[stair]=0;
-  assert.match(interact(stairs,martelli),/no level landing/i);
-  const index=martelli.windows.findIndex(w=>w.elevation===3.2&&w.position[1]<-8),high=martelli.windows[index],drop=ready(martelli);
+  assert.match(interact(stairs,harlow),/no level landing/i);
+  const index=harlow.windows.findIndex(w=>w.elevation===3.2&&w.position[1]<-8),high=harlow.windows[index],drop=ready(harlow);
   drop.player=[high.position[0],high.position[1]+.65];drop.playerY=3.2;drop.facing=[0,-1];drop.windowHealth[index]=0;
-  assert.match(interact(drop,martelli),/drop/i);
+  assert.match(interact(drop,harlow),/drop/i);
 });
-test('Martelli cellar storage has no yard blocks embedded inside its usable footprint',()=>{
-  const state=ready(martelli);
+test('Harlow cellar storage has no yard blocks embedded inside its usable footprint',()=>{
+  const state=ready(harlow);
   for(const [x,z] of [[1100,550],[930,755],[960,750],[1160,610]]){
     const p=[(x-600)*.02,(z-500)*.02];
-    assert.ok(!obstacles(martelli,state.doors,state.wallPieces,true,0).some(b=>intersectsBox(p,p,b,.25)),`embedded yard or wall at ${x},${z}`);
-    assert.notDeepEqual(movePlayer(p,[.03,0],martelli,state.doors,false,state.wallPieces),p);
+    assert.ok(!obstacles(harlow,state.doors,state.wallPieces,true,0).some(b=>intersectsBox(p,p,b,.25)),`embedded yard or wall at ${x},${z}`);
+    assert.notDeepEqual(movePlayer(p,[.03,0],harlow,state.doors,false,state.wallPieces),p);
   }
 });

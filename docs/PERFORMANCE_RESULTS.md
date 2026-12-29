@@ -1,5 +1,7 @@
 # Lower-spec performance results
 
+Commit ids in this file refer to the project's earlier repository and cannot be looked up here. The automatic comparison with an old commit (`perf-suite` and `perf-ab-check`) was retired on 2026-12-29 because it needed that history. The recorded results stand.
+
 Updated 2026-12-26. See the [plan](LOW_SPEC_PERFORMANCE_PLAN.md), [per-run data](PERFORMANCE_RUNS.md) and [archived development journal](PERFORMANCE_HISTORY.md). Raw JSON, screenshots and CSV files stay in the local ignored `perf-results/` directory.
 
 ## Current handoff - candidate 9e7f63e
@@ -40,7 +42,7 @@ Node equivalence checks cover original versus candidate matrices for all five bu
 
 ### Desktop structural comparison — completed
 
-`perf-results/phase4-structure-exterior/report.json`, app and harness `9e7f63e`, New Haven exterior, Medium fixed at 1632 x 918, DPR 1, GPU timer off, RTX 4070 SUPER. Six valid 60-second captures in A/B, B/A, A/B order, all with zero intervals over 100 ms. The raw data remains intact; see [per-run summary](PERFORMANCE_RUNS.md#phase-4-structural-visibility).
+`perf-results/phase4-structure-exterior/report.json`, app and harness `9e7f63e`, Fenwick House exterior, Medium fixed at 1632 x 918, DPR 1, GPU timer off, RTX 4070 SUPER. Six valid 60-second captures in A/B, B/A, A/B order, all with zero intervals over 100 ms. The raw data remains intact; see [per-run summary](PERFORMANCE_RUNS.md#phase-4-structural-visibility).
 
 | Metric (median of three runs per mode) | Original | Cache candidate |
 |---|---:|---:|
@@ -81,7 +83,7 @@ try {
 
 ## Decisions for Phases 0 and 1
 
-- **Phase 0 desktop baseline complete.** Keep `d4e4861` as the measurement baseline. Low and Medium each have three valid 60-second captures for every scene, including the replacement Medium interior run. Retain the original invalid capture. The old shutdown stalls occurred after data export. Bounded Chrome cleanup subsequently worked in smoke checks.
+- **Phase 0 desktop baseline complete.** The baseline was `d4e4861`. Low and Medium each have three valid 60-second captures for every scene, including the replacement Medium interior run. Retain the original invalid capture. The old shutdown stalls occurred after data export. Bounded Chrome cleanup subsequently worked in smoke checks.
 - **Phase 1 desktop timing gates passed.** Keep the instrumentation from `462170b`. Rechecking the saved JSON with `compareCapturedRuns` confirmed 15 successful comparisons across all fixed presets and scenes. No need to repeat this matrix for those revisions. The plan still requires visual, lifecycle and hardware checks.
 - **Bottleneck mixed or unknown.** Proceed with independent controls. The desktop results support a shadow option but cannot predict a speedup on integrated graphics. Keep the existing default Medium. No spatial batching experiment is justified by these measurements.
 - **Hardware acceptance pending.** Test the proposed 30 FPS target on a plugged-in Windows integrated GPU at 1920 x 1080 CSS, DPR 1 and 60 Hz, with eight guards. Use the three-run thresholds in section 1 of the plan. Report the 60 FPS stretch target separately.
@@ -138,14 +140,6 @@ Reducing the pixel count to 48.9% left submission time essentially unchanged. Di
 
 The archived checks report 696 passing Node tests, a successful build with the existing chunk warning, `play-check` across five buildings and three missions, and a Low/Medium pause-resume `stats-check`. A 3,088.5 ms hitch in one short Low diagnostic remains unexplained. Keep long frames in benchmark results.
 
-Run `npm test`, `npm run build`, `npm run play-check` and `npm run stats-check` for integration checks. For a future committed candidate, use a fresh label. Keep Chrome focused during collection. These examples run a targeted comparison, resume that same comparison after interruption, or launch the entire fixed-preset suite respectively.
-
-```powershell
-npm run perf-suite -- --label candidate-exterior --preset Medium --scenario exterior
-npm run perf-suite -- --label candidate-exterior --preset Medium --scenario exterior --resume
-npm run perf-suite -- --label candidate-fixed
-```
-
-Resume only on the same revision and machine. Preserve the numbered reports in the label directory. For an individual fixed-preset capture group use `npm run perf-check -- --preset Medium --target off --label candidate-medium`.
+Run `npm test`, `npm run build`, `npm run play-check` and `npm run stats-check` for integration checks. For a future committed candidate, capture a fixed-preset group under a fresh label with `npm run perf-check -- --preset Medium --target off --label candidate-medium`. Keep Chrome focused during collection. To compare two versions, capture each one on the same machine and compare the reports by hand.
 
 Remaining acceptance checks include matched native-buffer images, manual gameplay through stairs and doorways, interruption and context restoration, resource counts across repeated preset and map switches, a separate DPR 2 run and the new preset and adaptive scenarios in section 9. Recheck changed render paths against the baseline when the candidate is ready.

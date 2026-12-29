@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 import { stepBits, wakeBits, looseBits } from '../src/loose-bits.js';
 import { propHeight } from '../src/world.js';
 
 const point = (x, z) => [(x - 600) * 0.02, (z - 500) * 0.02];
-const state = createMission(martelli, { ...defaults, guardCount: 0 });
-const run = (bits, seconds) => { const landings = []; for (let t = 0; t < seconds; t += 1 / 60) landings.push(...stepBits(bits, state, martelli, 1 / 60)); return landings; };
+const state = createMission(harlow, { ...defaults, guardCount: 0 });
+const run = (bits, seconds) => { const landings = []; for (let t = 0; t < seconds; t += 1 / 60) landings.push(...stepBits(bits, state, harlow, 1 / 60)); return landings; };
 const bit = (position, velocity, radius = 0.01, kind = 'debris') => ({ position: [...position], velocity: [...velocity], radius, life: 5, kind, resting: false });
 
 test('a dropped bit lands on the Main floor, rests there, and reports its audible landings', () => {
@@ -29,8 +29,8 @@ test('a fast chip thrown at a drywall partition bounces back instead of passing 
 });
 
 test('a bit dropped over furniture comes to rest on top of it', () => {
-  const index = martelli.props.findIndex(p => p.kind === 'diningTable');
-  const prop = martelli.props[index];
+  const index = harlow.props.findIndex(p => p.kind === 'diningTable');
+  const prop = harlow.props[index];
   const b = bit([prop.position[0], (prop.elevation ?? 0) + 2, prop.position[1]], [0, 0, 0]);
   run([b], 2);
   assert.ok(b.resting);

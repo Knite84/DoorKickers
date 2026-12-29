@@ -1,6 +1,7 @@
 // A top-down floor plan of a map for the briefing screen, drawn on a 2D canvas.
 // planBounds / planFit are pure and tested; drawPlan and drawRoute only need a canvas-like context.
 import { onFloor, routeNotes } from './route.js';
+import { houseOutline } from './neighborhoods/layout.js';
 
 export function planBounds(map, level = null) {
   const levelOf = e => Math.round((e ?? 0) / 3.2);
@@ -25,11 +26,13 @@ export function planFit(bounds, width, height, margin = 16) {
 
 const levelOf = e => Math.round((e ?? 0) / 3.2);
 
+// A way in from a street of the neighborhood is too far off for the plan of the house.
+export const onPlan = (map, { position: [x, z] }) => !map.area || x >= map.bounds.minX && x <= map.bounds.maxX && z >= map.bounds.minZ && z <= map.bounds.maxZ;
 // The house plus the ways in and out on this floor, which are usually outside it.
 export function siteBounds(map, level) {
   const bounds = planBounds(map, level);
   for (const place of [...Object.values(map.entries ?? {}), map.extraction]) {
-    if (!place?.position || levelOf(place.elevation) !== level) continue;
+    if (!place?.position || levelOf(place.elevation) !== level || !onPlan(map, place)) continue;
     const [x, z] = place.position;
     bounds.minX = Math.min(bounds.minX, x - 1); bounds.maxX = Math.max(bounds.maxX, x + 1); bounds.minZ = Math.min(bounds.minZ, z - 1); bounds.maxZ = Math.max(bounds.maxZ, z + 1);
   }
@@ -73,13 +76,13 @@ export function drawPlan(ctx, map, level, width, height, colors = {}, marks = ma
   ctx.font = '600 12px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c.label ?? c.wall;
   if (c.label) for (const { lines, x, z } of roomNames((map.rooms ?? []).filter(room => levelOf(room.elevation) === level), fit)) lines.forEach((line, i) => ctx.fillText(line, x, z + 4 + (i - (lines.length - 1) / 2) * 13));
   const exit = map.extraction;
-  if (exit && levelOf(exit.elevation) === level) {
+  if (exit && levelOf(exit.elevation) === level && onPlan(map, exit)) {
     ctx.strokeStyle = c.exit; ctx.lineWidth = 2; ctx.beginPath();
     ctx.arc(fit.x(exit.position[0]), fit.z(exit.position[1]), Math.max(9, exit.radius * fit.scale), 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = c.exit; if (c.label) ctx.fillText('EXIT', fit.x(exit.position[0]) + 30, fit.z(exit.position[1]) + 3);
   }
   for (const [id, entry] of Object.entries(map.entries ?? {})) {
-    if (!entry.position || levelOf(entry.elevation) !== level) continue;
+    if (!entry.position || levelOf(entry.elevation) !== level || !onPlan(map, entry)) continue;
     ctx.fillStyle = c.mark; ctx.beginPath(); ctx.arc(fit.x(entry.position[0]), fit.z(entry.position[1]), !entryPoint || id === entryPoint ? 6 : 3, 0, Math.PI * 2); ctx.fill();
   }
   for (const mark of marks) if (levelOf(mark.elevation) === level) {
@@ -87,6 +90,38 @@ export function drawPlan(ctx, map, level, width, height, colors = {}, marks = ma
     ctx.arc(fit.x(mark.position[0]), fit.z(mark.position[1]), 7, 0, Math.PI * 2); ctx.stroke();
   }
   return fit;
+}
+
+// A whole neighborhood from above (map.area): woods, water, streets and houses, the full house marked,
+// and the ways in. Returns where each way in was drawn: { id, x, y }.
+export function drawArea(ctx, map, width, height, colors = {}, entryPoint = null) {
+  const c = { land: '#e4dcc4', wood: '#c3cba4', water: '#a9c8cf', road: '#fbf7ea', verge: '#c9bda0', house: '#8d7f6c', full: '#c2541f', mark: '#c2541f', chosen: '#7a2f0c', label: '#3a3026', ...colors };
+  const { area, origin } = map, fit = planFit(area.bounds, width, height, 6);
+  const trace = (points, closed) => { ctx.beginPath(); points.forEach(([x, z], i) => { if (i) ctx.lineTo(fit.x(x), fit.z(z)); else ctx.moveTo(fit.x(x), fit.z(z)); }); if (closed) ctx.closePath(); };
+  const { minX, maxX, minZ, maxZ } = area.bounds;
+  ctx.clearRect(0, 0, width, height); ctx.save();
+  trace([[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]], true); ctx.fillStyle = c.land; ctx.fill(); ctx.clip();
+  ctx.fillStyle = c.wood; for (const wood of area.woods) { trace(wood.points, true); ctx.fill(); }
+  ctx.fillStyle = c.water; for (const body of area.water) { trace(body.points, true); ctx.fill(); }
+  ctx.fillStyle = c.wood; for (const island of area.islands) { trace(island.points, true); ctx.fill(); }
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [colour, more] of [[c.verge, 4], [c.road, 0]]) for (const road of area.roads) {
+    ctx.strokeStyle = ctx.fillStyle = colour; ctx.lineWidth = (road.width + more) * fit.scale; trace(road.points); ctx.stroke();
+    if (road.court) { const [x, z] = road.points.at(-1); ctx.beginPath(); ctx.arc(fit.x(x), fit.z(z), (road.court + more / 2) * fit.scale, 0, Math.PI * 2); ctx.fill(); }
+  }
+  for (const lot of area.lots) { ctx.fillStyle = lot.position[0] === origin[0] && lot.position[2] === origin[1] ? c.full : c.house; trace(houseOutline(lot), true); ctx.fill(); }
+  ctx.restore();
+  const spots = Object.entries(map.entries).map(([id, { position: [x, z] }]) => ({ id, x: fit.x(x + origin[0]), y: fit.z(z + origin[1]) }));
+  for (const { id, x, y } of spots) {
+    ctx.fillStyle = id === entryPoint ? c.chosen : c.mark; ctx.strokeStyle = '#fff8e8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, id === entryPoint ? 10 : 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  if (c.label) {
+    ctx.fillStyle = c.label; ctx.textAlign = 'center'; ctx.font = '600 15px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(area.name, fit.x(170), fit.z(30));
+    ctx.font = '600 13px "Segoe UI", system-ui, sans-serif'; ctx.fillText(map.house, fit.x(origin[0]), fit.z(origin[1] - 14));
+  }
+  return spots;
 }
 
 // The drawn route over a plan, and the way really taken (`track`). `fit` comes from drawPlan.

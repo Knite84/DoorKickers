@@ -22,7 +22,7 @@ Read [HANDOFF.md](HANDOFF.md) first for the state of the repo and the working ag
   - A ◐ step does not block the next step. Checks that need the owner's machine, such as frame timing, are collected in the handoff.
 - Steps marked **Propose first** are open-ended. Show the owner a short proposal, with a preview page or screenshot where possible, and wait for a go-ahead before building.
 - Keep `npm test` green (264 passing on 2026-11-12). Add tests for anything that is pure data or geometry. Change layout tests only on purpose, and say why in the step's notes.
-- **Verify every visual step in the browser** on the Martelli map. Follow **Verification** below.
+- **Verify every visual step in the browser** on the Harlow map. Follow **Verification** below.
 - When a step lands, record it in two places:
   - **This plan:** update its row in the status table and add a short **Built** note under the step: what changed, what was seen, what is open, and before and after screenshot links.
   - **The handoff:** add one line under "Where things stand", replacing any outdated line.
@@ -65,7 +65,7 @@ These are traps that have already cost time. Follow them on every rendering chan
 - **Where to look:**
   - Use `scripts/interior-preview.html` for interiors. It runs the real renderer from fixed viewpoints, with quality, time of day and contact-shading controls.
   - Use `scripts/furniture-preview.html` for single pieces and the cut-away house.
-  - In the game, deploy on Martelli and check the overhead view (**V**) and the tactical map (**M**).
+  - In the game, deploy on Harlow and check the overhead view (**V**) and the tactical map (**M**).
 - **Every visual step:**
   - Check first person, overhead, tactical, night vision and thermal, at Low and High.
   - Read the console for errors after each reload.
@@ -103,7 +103,7 @@ These are traps that have already cost time. Follow them on every rendering chan
 | 5.3 | Weapon handling feel | ◐ | Built 2026-11-12; owner to feel the climb, recovery, draw times, ADS and flash in play and tune the `handling` table. Not felt in play: any of the timing (automation browser runs at about one frame a second); frame time | Opus, then Sonnet for tuning |
 | 5.4 | Weapon model refinement | ◐ | All models rebuilt 2026-12-22 (`IMPROVEMENT_PLAN.md`, effort 9), compare in `scripts/weapon-preview.html`. Tools and throwables rebuilt the same day, compare in `scripts/tool-preview.html`. Pistols built 2026-11-13: five real models to choose from (see the Built note). Owner to look at them in `scripts/pistol-preview.html` and in play, and feel the handling differences. Not checked: aiming down each pistol's sights in play. Rifle, shotgun, sniper and minigun still wait on the owner's picks | Opus |
 | 6.1 | Impact effects and decals | ◐ | Built 2026-11-12; owner to judge in play: amount of dust and debris, hole size, blood marks, explosion and fire look. Not seen in play: a live firefight, a real grenade or Molotov, the overhead and tactical views with marks, frame time | Sonnet for tuning |
-| 6.2 | Loose physics: casings, debris, doors, chairs | ◐ | Built 2026-11-12: loose bits with contacts. Since 2026-12-22 doors have a leaf that moves and furniture can be pushed or tipped (`IMPROVEMENT_PLAN.md`, effort 11). Owner to check in play: door hinge sides against the real house, how far casings fly and how long they lie, tipping chairs. Not seen in play: doors opened by guards, frame time | Sonnet for tuning |
+| 6.2 | Loose physics: casings, debris, doors, chairs | ◐ | Built 2026-11-12: loose bits with contacts. Since 2026-12-22 doors have a leaf that moves and furniture can be pushed or tipped (`IMPROVEMENT_PLAN.md`, effort 11). Owner to check in play: door hinge sides against the source plans, how far casings fly and how long they lie, tipping chairs. Not seen in play: doors opened by guards, frame time | Sonnet for tuning |
 | 6.3 | Movement feel | ◐ | Built 2026-11-12; owner to feel it in play. Mantling stays out, as a separate proposal | Sonnet (mantling: Opus) |
 | 6.4 | Sound | ◐ | Stages A, B and C built 2026-11-12; owner to listen and tune. Not heard by Claude: any of it. Not tried in play: a real firefight, guards behind walls reacting to suppressed shots | Sonnet for tuning |
 | 6.5 | Destructible furniture | ◐ | Built 2026-11-12, awaiting owner check and tuning. See the **Built** note in the step. Not seen in play: the real firefight feel, frame time | Sonnet |
@@ -140,15 +140,15 @@ Its game code is several times the size of ours. Expect this plan to take many s
 
 Fix this first. Better lighting will not matter if the house cannot be walked.
 
-Background: the player collides with furniture using a 0.28 m radius allowance (`movePlayer` in `src/simulation.js`), so any gap of 0.56 m or less is impassable. Guards path on a 0.2 m grid (`navCell` in `src/maps/martelli.js`).
+Background: the player collides with furniture using a 0.28 m radius allowance (`movePlayer` in `src/simulation.js`), so any gap of 0.56 m or less is impassable. Guards path on a 0.2 m grid (`navCell` in `src/maps/harlow.js`).
 
 ### 0.1 Fix the two reported pinch points
 
-**Family room sectional (lower level).** The sectional's back run occupies plan x 465–515, z 250–420 (`sectional('L', point(540,335), …)` at `src/maps/martelli.js:249`). The brick pier at the north end of the wet-bar arch is at plan x 433 (z 373–393) with its face at about x 437. The gap is about 0.56 m, exactly the blocked width. The bar counter ends at x 429 beside it.
+**Family room sectional (lower level).** The sectional's back run occupies plan x 465–515, z 250–420 (`sectional('L', point(540,335), …)` at `src/maps/harlow.js:249`). The brick pier at the north end of the wet-bar arch is at plan x 433 (z 373–393) with its face at about x 437. The gap is about 0.56 m, exactly the blocked width. The bar counter ends at x 429 beside it.
 - Recommended fix: move the sectional about 0.4 m east (centre x 540 → 560). That gives roughly 0.96 m at the pier and still leaves about 1.2 m between the return and the media console.
 - The owner described the blocking piece as the part extending toward the stairs. Confirm in the browser which gap they mean before moving anything; if it is a different gap, measure it the same way.
 
-**Dining set (main floor).** The six chairs sit entirely outside the table edge (`src/maps/martelli.js:300-302`), so the set occupies 3.0 m × 2.0 m. The east chair ends at plan x 445, 0.14 m from the kitchen/great-room line at x 452.
+**Dining set (main floor).** The six chairs sit entirely outside the table edge (`src/maps/harlow.js:300-302`), so the set occupies 3.0 m × 2.0 m. The east chair ends at plan x 445, 0.14 m from the kitchen/great-room line at x 452.
 - Fix: tuck each chair about 0.3 m under the table edge. The set becomes about 2.4 m × 1.4 m. Overlapping collision boxes between a chair and the table are fine.
 - Chairs stay fixed for now. Pushable chairs are an optional part of step 6.2.
 
@@ -158,15 +158,15 @@ Done when: the owner can walk both routes in the browser, `npm test` passes (mov
 
 - Add a pure function (suggested: `src/clearance.js`) that, for a map, lists every gap between a prop and a wall or another prop that is wider than "flush" (about 0.1 m) and narrower than a minimum walkway.
 - Minimum walkway: **0.9 m** on main routes (door to door through a room), **0.7 m** elsewhere. Flush-to-wall furniture is exempt.
-- Add a reachability test: every room centre on Martelli is reachable from every entry by an agent 0.35 m in radius, reusing the walking grid in `src/navigation.js`.
-- Run the audit on Martelli, list the pinch points for the owner, and fix the ones they agree are wrong. The owner knows the real house; ask rather than guess where a tight spot is true to life.
+- Add a reachability test: every room centre on Harlow is reachable from every entry by an agent 0.35 m in radius, reusing the walking grid in `src/navigation.js`.
+- Run the audit on Harlow, list the pinch points for the owner, and fix the ones they agree are wrong. Ask the owner rather than guess where a tight spot is intended.
 - Add an overlay to `scripts/furniture-preview.html` that draws pinch points in red.
 
-Done when: the audit reports no unapproved pinch points on Martelli and the reachability test is in the suite.
+Done when: the audit reports no unapproved pinch points on Harlow and the reachability test is in the suite.
 
-#### Martelli audit for review
+#### Harlow audit for review
 
-In the furniture preview, select either Martelli floor, then **Show clearance gaps** and **Overhead view**. Bright red marks widths under 0.70 m. Muted red marks 0.70 m to under 0.90 m and needs review only where the gap is part of a main route. The overlay shows all 86 measured spans, including furniture groupings and fixture gaps. The table lists candidates where someone might expect to walk through. [Main without overlay](martelli-clearance-before.jpg) · [Main with overlay](martelli-clearance-after.jpg) · [Foundation with overlay](martelli-clearance-foundation.jpg)
+In the furniture preview, select either Harlow floor, then **Show clearance gaps** and **Overhead view**. Bright red marks widths under 0.70 m. Muted red marks 0.70 m to under 0.90 m and needs review only where the gap is part of a main route. The overlay shows all 86 measured spans, including furniture groupings and fixture gaps. The table lists candidates where someone might expect to walk through.
 
 | Floor | Gap | Width | Review |
 |---|---|---:|---|
@@ -191,13 +191,13 @@ Small in code, the largest single visual jump, and everything later is judged th
 
 - Add a toggleable readout of frame time, draw calls and triangle count (`renderer.info`).
 - Add a **Low / Medium / High** quality setting, saved in its own `localStorage` key, controlling resolution scale, shadow resolution, anti-aliasing and each post-processing effect as it arrives.
-- Record baseline numbers on Martelli with eight guards. GPU cost has never been measured (see the sluggishness notes in the handoff).
+- Record baseline numbers on Harlow with eight guards. GPU cost has never been measured (see the sluggishness notes in the handoff).
 
 Done when: the readout works in all camera views and switching preset changes resolution scale live.
 
 **Verification.** Open **Settings → Graphics** (before step 7.3: Sandbox rules → Graphics) to choose a preset or enable the readout. Medium is the default. Resolution and shadow size change live. Crossing between Low and either higher preset changes WebGL anti-aliasing on page reload. The readout averages frame intervals over roughly half a second and reports the latest frame's draw calls, triangles and buffer dimensions.
 
-Chrome on Martelli, with eight guards deployed and the sidebar closed:
+Chrome on Harlow, with eight guards deployed and the sidebar closed:
 
 | Preset and view | Render buffer | Draw calls | Triangles |
 |---|---:|---:|---:|
@@ -205,7 +205,7 @@ Chrome on Martelli, with eight guards deployed and the sidebar closed:
 | Medium, overhead | 1475 × 1040 | 1564 | 206,274 |
 | Low, first person at spawn | 1128 × 795 | 2735 | 272,518 |
 
-Guard movement makes the first-person counters vary slightly. The tactical map also displayed stats and confirmed eight guards. Chrome throttled the automation tab to roughly one frame per second, so the numbers above are render counters only. A foreground 1080p frame-time baseline is still needed to judge the 60 fps budget. [Medium screenshot](martelli-graphics-before.jpg) · [Low screenshot](martelli-graphics-after.jpg)
+Guard movement makes the first-person counters vary slightly. The tactical map also displayed stats and confirmed eight guards. Chrome throttled the automation tab to roughly one frame per second, so the numbers above are render counters only. A foreground 1080p frame-time baseline is still needed to judge the 60 fps budget.
 
 ### 1.2 Tone mapping, exposure and colour
 
@@ -215,7 +215,7 @@ Guard movement makes the first-person counters vary slightly. The tactical map a
 
 Done when: before/after screenshots show a clear improvement with no blown-out windows, and night vision, thermal and the tactical map look as intended.
 
-**Built.** Normal first person uses AgX tone mapping and a saved exposure slider, now under Settings → Graphics. Clear daylight uses a softer sun and slightly brighter ambient light. Chrome confirmed the slider and camera and vision transitions. [Before](martelli-tone-before.jpg) · [After](martelli-tone-after.jpg). The screenshots show the exterior spawn. Interior window highlights and shadow detail still need a walkthrough.
+**Built.** Normal first person uses AgX tone mapping and a saved exposure slider, now under Settings → Graphics. Clear daylight uses a softer sun and slightly brighter ambient light. Chrome confirmed the slider and camera and vision transitions. Interior window highlights and shadow detail still need a walkthrough.
 
 ### 1.3 Sky and reflections
 
@@ -225,7 +225,7 @@ Done when: before/after screenshots show a clear improvement with no blown-out w
 
 Done when: glass, tile and metal show believable reflections and outdoor ambient light matches the sky.
 
-**Built.** Normal first person has a procedural sky with weather and night palettes and a reflection map generated when the palette changes. The sky adds one draw per normal first-person frame. Chrome showed the clear and rain palettes and switched through both goggles and the overhead and tactical views. [Flat sky](martelli-tone-after.jpg) · [Procedural sky](martelli-sky.jpg). Interior material reflections and foreground timing remain to be checked.
+**Built.** Normal first person has a procedural sky with weather and night palettes and a reflection map generated when the palette changes. The sky adds one draw per normal first-person frame. Chrome showed the clear and rain palettes and switched through both goggles and the overhead and tactical views. Interior material reflections and foreground timing remain to be checked.
 
 ### 1.4 Post-processing stack
 
@@ -236,7 +236,7 @@ Done when: glass, tile and metal show believable reflections and outdoor ambient
 
 Done when: corners and furniture bases show soft contact shadows, bright sources glow slightly, edges are clean, and High holds 60 fps at 1080p.
 
-**Built.** Medium adds bloom and SMAA in normal first person. High also adds half-resolution contact shadows. Low, overhead, tactical, night vision, and thermal use direct rendering. Chrome verified preset switching and those view transitions. [Before](martelli-sky.jpg) · [High](martelli-post.jpg). The exterior comparison shows the render paths. Interior contact shadows, per-effect timing, and the 1080p 60 fps target still need a foreground check.
+**Built.** Medium adds bloom and SMAA in normal first person. High also adds half-resolution contact shadows. Low, overhead, tactical, night vision, and thermal use direct rendering. Chrome verified preset switching and those view transitions. Interior contact shadows, per-effect timing, and the 1080p 60 fps target still need a foreground check.
 
 ### 1.5 Shadow quality
 
@@ -245,7 +245,7 @@ Done when: corners and furniture bases show soft contact shadows, bright sources
 
 Done when: sun shadows through windows are sharp-edged at contact, soft further away, with no shimmering while walking.
 
-**Built.** Each map uses its structure to set a fixed light-space frustum. The quality presets tune filtering and bias to the shadow texel size. The geometry test covers all maps. Chrome showed the Martelli exterior and switched through the camera and vision modes. [Before](martelli-post.jpg) · [After](martelli-shadows.jpg). The filter uses a fixed radius per preset. Distance-dependent penumbra and an interior shimmer check remain open.
+**Built.** Each map uses its structure to set a fixed light-space frustum. The quality presets tune filtering and bias to the shadow texel size. The geometry test covers all maps. Chrome showed the Harlow exterior and switched through the camera and vision modes. The filter uses a fixed radius per preset. Distance-dependent penumbra and an interior shimmer check remain open.
 
 ---
 
@@ -278,9 +278,9 @@ The [room preview](../scripts/lighting-volume-preview.html) shows a warm lamp an
 - Each fitting has a position, colour, strength and a circuit, so the existing power-cut rule can switch them.
 - Lit fittings glow (emissive material, picked up by bloom).
 
-Done when: every Martelli room has fittings placed from the reference photos and they respond to a power cut.
+Done when: every Harlow room has fittings placed from the reference photos and they respond to a power cut.
 
-**Built.** Ceiling fittings, table lamps, vanity lights and porch lights share the building circuit. Chrome verified the tactical power cut and camera and vision transitions. [Power on](martelli-fixtures-on.jpg) · [Power cut](martelli-fixtures-off.jpg). Ceiling styles and porch placements are room-based approximations and still need a photo comparison.
+**Built.** Ceiling fittings, table lamps, vanity lights and porch lights share the building circuit. Chrome verified the tactical power cut and camera and vision transitions. Ceiling styles and porch placements are room-based approximations and still need a photo comparison.
 
 ### 2.3 Baked indoor light volume
 
@@ -290,7 +290,7 @@ Done when: every Martelli room has fittings placed from the reference photos and
 
 Done when: rooms have visible light falloff from windows and lamps, interiors with the lights off are properly dark, and blowing a hole in an exterior wall lets daylight in.
 
-**Built.** Martelli checks doors and surviving structure when baking light. After the first capture, geometry and fixture changes rebake the columns that could receive affected light. The bounds are conservative and cover both floors. Updates publish together for rendering and guard sight, and power cuts apply immediately. The mission card shows “Capturing light…” during the initial live bake. An interior comparison and foreground timing remain open. [Browser smoke test](martelli-live-light.jpg)
+**Built.** Harlow checks doors and surviving structure when baking light. After the first capture, geometry and fixture changes rebake the columns that could receive affected light. The bounds are conservative and cover both floors. Updates publish together for rendering and guard sight, and power cuts apply immediately. The mission card shows “Capturing light…” during the initial live bake. An interior comparison and foreground timing remain open.
 
 ### 2.4 Sun patches, time of day and weather
 
@@ -299,7 +299,7 @@ Done when: rooms have visible light falloff from windows and lamps, interiors wi
 
 Done when: the same mission reads clearly differently at day, dusk and night, and guards' sight follows.
 
-**Built.** Day, Dusk and Night are available in mission planning. Dusk lowers and warms the sun, changes the sky and exposure, and turns on porch lights when the building has power. Fog and rain dim the light and have their own sky colors. Guard sight uses the time-of-day light weights when its darkness check applies. Chrome verified dusk and the camera and vision transitions. [Martelli at dusk](martelli-dusk.jpg)
+**Built.** Day, Dusk and Night are available in mission planning. Dusk lowers and warms the sun, changes the sky and exposure, and turns on porch lights when the building has power. Fog and rain dim the light and have their own sky colors. Guard sight uses the time-of-day light weights when its darkness check applies. Chrome verified dusk and the camera and vision transitions.
 
 ---
 
@@ -313,24 +313,24 @@ Done when: the same mission reads clearly differently at day, dusk and night, an
 
 Done when: tile grout, plank joints, carpet pile and siding laps catch light as relief, not as flat print.
 
-**Built.** Plank joints and grout use the same layout as the color texture. Carpet pile, paint and siding use relief derived from their generated patterns. The furniture preview’s Finishes view has a moving light and a relief toggle. Chrome verified the swatches, in-game exterior, and camera and vision transitions. [Color only](martelli-finishes-before.jpg) · [With relief](martelli-finishes-after.jpg)
+**Built.** Plank joints and grout use the same layout as the color texture. Carpet pile, paint and siding use relief derived from their generated patterns. The furniture preview’s Finishes view has a moving light and a relief toggle. Chrome verified the swatches, in-game exterior, and camera and vision transitions.
 
 ### 3.2 Furniture materials
 
 - Give `src/furniture.js` boxes a material name instead of a flat colour (wood grains, fabric, leather, painted cabinet, stone counter, stainless, white ceramic, glass, mirror).
 - Add those finishes to the texture generator and apply them in `src/furniture-mesh.js`. Keep draw calls low by batching per material.
 
-Done when: every furniture piece on the preview page is textured and the Martelli frame time is within budget.
+Done when: every furniture piece on the preview page is textured and the Harlow frame time is within budget.
 
-**Built.** Wood, woven fabric, leather, stone, painted cabinets, brushed metal, ceramic, glass, and mirrors use different materials. Opaque parts share batches by material, shape and floor. Martelli’s 996 furniture parts produce 112 render objects before culling. Chrome verified the furniture preview and game camera and vision transitions. Foreground frame time is still unverified. [Kitchen cabinet preview](martelli-furniture-materials.jpg)
+**Built.** Wood, woven fabric, leather, stone, painted cabinets, brushed metal, ceramic, glass, and mirrors use different materials. Opaque parts share batches by material, shape and floor. Harlow’s 996 furniture parts produce 112 render objects before culling. Chrome verified the furniture preview and game camera and vision transitions. Foreground frame time is still unverified.
 
 ### 3.3 Doors, ceilings, glass and exterior
 
 - White two-panel doors with bronze levers, ceiling texture, window glass with reflection and slight tint, mirrors, grass and ground outside.
 
-Done when: no flat untextured surface remains in a walk-through of Martelli.
+Done when: no flat untextured surface remains in a walk-through of Harlow.
 
-**Built.** Martelli has white two-panel doors with bronze levers, textured ceilings, procedural grass, and lightly tinted window glass. Glass and furniture mirrors use the sky reflection map. Chrome verified the exterior and camera and vision transitions. An interior walkthrough remains open. [Before](martelli-dusk.jpg) · [After](martelli-architectural-finishes.jpg) **Correction (2026-11-12):** every panelled door actually rendered black, because the door geometry had no vertex colours (see Rendering conventions, item 2). The earlier screenshot check missed it. `src/door-visual.js` now adds the attribute. **Later the same day:** the two garage doors lost their levers (`garage: true` on the door), and Martelli doors were lowered to 2.03 m (garage doors 2.13 m) under a breakable wall header. Door panels and the handle height scale with the door. A test in `test/martelli.test.js` checks each door's height and header.
+**Built.** Harlow has white two-panel doors with bronze levers, textured ceilings, procedural grass, and lightly tinted window glass. Glass and furniture mirrors use the sky reflection map. Chrome verified the exterior and camera and vision transitions. An interior walkthrough remains open. **Correction (2026-11-12):** every panelled door actually rendered black, because the door geometry had no vertex colours (see Rendering conventions, item 2). The earlier screenshot check missed it. `src/door-visual.js` now adds the attribute. **Later the same day:** the two garage doors lost their levers (`garage: true` on the door), and Harlow doors were lowered to 2.03 m (garage doors 2.13 m) under a breakable wall header. Door panels and the handle height scale with the door. A test in `test/harlow.test.js` checks each door's height and header.
 
 ### 3.4 Baked contact shading and softened edges
 
@@ -340,23 +340,23 @@ Done when: no flat untextured surface remains in a walk-through of Martelli.
 Done when: furniture no longer reads as stacked boxes at arm's length.
 
 **Built (2026-11-12).**
-- **Contact shading** (`src/contact-shading.js`, tested in `test/contact-shading.test.js`). The structure is thousands of shared instanced boxes, so vertex colours cannot carry per-place shading. Each floor instead gets a 10 cm plan field with two distances: to anything standing on the floor (walls and furniture 0.3 m or taller), and to full-height walls. The lighting patch in `src/scene-lighting.js` turns these into darkening where floors meet walls and furniture, and indoors where walls meet the ceiling (2.4 m Foundation, 2.8 m Main). It dims ambient and electric light only, never direct sun, and the tactical map skips it. Strength is 0.75 on Low and Medium and 0.45 on High, where GTAO also applies. Martelli bakes in about 30 ms. Breaking pieces rebakes the field at most every 0.25 s.
+- **Contact shading** (`src/contact-shading.js`, tested in `test/contact-shading.test.js`). The structure is thousands of shared instanced boxes, so vertex colours cannot carry per-place shading. Each floor instead gets a 10 cm plan field with two distances: to anything standing on the floor (walls and furniture 0.3 m or taller), and to full-height walls. The lighting patch in `src/scene-lighting.js` turns these into darkening where floors meet walls and furniture, and indoors where walls meet the ceiling (2.4 m Foundation, 2.8 m Main). It dims ambient and electric light only, never direct sun, and the tactical map skips it. Strength is 0.75 on Low and Medium and 0.45 on High, where GTAO also applies. Harlow bakes in about 30 ms. Breaking pieces rebakes the field at most every 0.25 s.
 - **Softened edges** (`src/furniture-mesh.js`). Upholstery has rounded edges: fabric 4.5 cm and leather 4 cm. Hard finishes have narrow bevels: ceramic 2.5 cm, plastic 1.2 cm, wood 8 mm, painted cabinets and stone 6 mm, metal 4 mm. A vertex patch rebuilds every corner at its true radius after scaling, so corners no longer stretch with a part's size. Parts thinner than 5 cm, glass and mirrors keep plain boxes. Shadows use the unpatched shape, which has 2 % unit rounding.
 - **New preview page `scripts/interior-preview.html`.** It runs the game's renderer from fixed interior viewpoints, with quality, time of day, contact shading and a frame-time readout. Use it for the open interior walkthroughs and foreground timing.
-- In Chrome, the great room on Medium uses 582 draws and 318k triangles. High uses 805 draws and 474k triangles in the family room. Night vision and thermal render correctly. Frame time was throttled in the automation tab and is still unmeasured. [Contact off](martelli-contact-before.jpg) · [Contact on](martelli-contact-after.jpg) · [Rounded edges](martelli-rounded-edges.jpg)
+- In Chrome, the great room on Medium uses 582 draws and 318k triangles. High uses 805 draws and 474k triangles in the family room. Night vision and thermal render correctly. Frame time was throttled in the automation tab and is still unmeasured.
 
 ---
 
 ## Phase 4: Trim and architecture (hold lifted)
 
-Trim is drawn-only unless noted. It must never change collision, sight lines or the walking grid, and a test should assert that. Read **Rendering conventions** items 1–3 and 8 first. Maps without `surfaces` (every map except Martelli) get no trim, so they stay unchanged.
+Trim is drawn-only unless noted. It must never change collision, sight lines or the walking grid, and a test should assert that. Read **Rendering conventions** items 1–3 and 8 first. Maps without `surfaces` (every map except Harlow) get no trim, so they stay unchanged.
 
 ### 4.1 Baseboards, casings and door frames
 
 Goal: tall white baseboards along interior wall faces, wide white casings around doors and windows, and door frames, all from the existing wall and opening data. Trim on a piece disappears when that piece is destroyed.
 
 **Data you have:**
-- `map.walls` holds axis-aligned wall segments `{ center, size, elevation, height, axis, exterior }`. They are already split at openings: see `segment()` in `src/maps/martelli.js`. Rails are walls with `height: 1`.
+- `map.walls` holds axis-aligned wall segments `{ center, size, elevation, height, axis, exterior }`. They are already split at openings: see `segment()` in `src/maps/harlow.js`. Rails are walls with `height: 1`.
 - `map.doors` holds `{ position, size, elevation }`, and `map.windows` holds `{ position, size, elevation, sill, height }`. Use `doorCenter`/`doorSize` and `windowCenter`/`windowSize` from `src/world.js` for 3D boxes.
 - The breakable pieces come from `buildWallPieces(map)` (`src/destruction.js`). Each piece has `center` and `size` (3D), `wall` (the index into `map.walls`), `level` and `hp`.
   - The bottom row of a wall's pieces is where its baseboard attaches.
@@ -376,26 +376,26 @@ Goal: tall white baseboards along interior wall faces, wide white casings around
 **Tests (`test/trim.test.js`):**
 - Every trim box references an existing piece and sits within 0.05 m of that piece's face.
 - No trim box intrudes into a door's clear opening.
-- Trim is not added to `map.props`, `map.walls` or the mission state. Assert that `createMission(martelli)` has the same piece count and the same `segmentClear` results for a few fixed rays as before.
-- Every Martelli room with a surface finish gets at least one baseboard.
+- Trim is not added to `map.props`, `map.walls` or the mission state. Assert that `createMission(harlow)` has the same piece count and the same `segmentClear` results for a few fixed rays as before.
+- Every Harlow room with a surface finish gets at least one baseboard.
 - Courtyard, partitions and lodge produce no trim.
 
 **Done when:**
-- Every Martelli room has trim.
+- Every Harlow room has trim.
 - Destroying a wall piece removes its trim, checked on the interior preview page by setting pieces' `hp` to 0 as the 3.4 check did.
 - Draw calls rise by no more than 4.
 - There are before and after interior screenshots.
 
 **Built (2026-11-12).**
-- `src/trim.js` (pure, tested in `test/trim.test.js`) returns 874 boxes for Martelli: 669 baseboards, 147 casings and 58 door-frame linings. Maps without `map.surfaces` get none.
+- `src/trim.js` (pure, tested in `test/trim.test.js`) returns 874 boxes for Harlow: 669 baseboards, 147 casings and 58 door-frame linings. Maps without `map.surfaces` get none.
 - Baseboards sit on the bottom row of drywall skins and, on exterior walls, on the inside face of the masonry pieces. Rails (height 1) and walls above a floor level, such as the strip over a window, are skipped. Runs are clipped where a wall ends inside a door leaf.
-- Door casings were floor-to-ceiling jambs when this step landed, because doors were full wall height. Since Martelli doors were lowered to 2.03 m under a header (later on 2026-11-12), each door gets jambs that rise to meet a head casing across the top. Martelli now has 923 trim boxes: 669 baseboards, 196 casings and 58 door-frame linings. Windows get jambs, a head and a sill apron. Each door also gets a thin lining over the wall ends beside the opening. Exterior walls are trimmed on the inside face only.
+- Door casings were floor-to-ceiling jambs when this step landed, because doors were full wall height. Since Harlow doors were lowered to 2.03 m under a header (later on 2026-11-12), each door gets jambs that rise to meet a head casing across the top. Harlow now has 923 trim boxes: 669 baseboards, 196 casings and 58 door-frame linings. Windows get jambs, a head and a sill apron. Each door also gets a thin lining over the wall ends beside the opening. Exterior walls are trimmed on the inside face only.
 - `src/scene.js` draws one `InstancedMesh` per kind (3 extra draws) and hides each box with the wall-piece rule, so trim goes with its piece and follows the overhead and tactical floor rules. Trim does not cast shadows. `scene.setTrim(on)` and a **Trim** checkbox on `scripts/interior-preview.html` give the on/off comparison.
 - Seen on the interior preview in Chrome (Medium): the primary bedroom window casing, a baseboard under the lake window, and baseboards disappearing when their pieces are set to `hp = 0`. No console errors. `npm test`: 246 passing.
 - **Not seen or open:** Low and High, night vision, thermal and the overhead and tactical views were not re-checked for trim. Frame time is unmeasured. No before and after screenshot files were saved. Contact shading dims the base of walls, so baseboards read as soft grey rather than bright white at the floor line.
 - **Existing window frames kept.** The grey frames in `windowFrames` stay inside the reveal, behind the new casings. Say if the casings should replace them.
-- **Free wall ends (2026-11-12, follow-up):** the orange ends were wall ends that stop in open space or at corners where one wall overshoots the other or meets one that starts higher (the garage). `freeEndReturns` in `src/trim.js` gives each such row a return, deciding per row along both drywall skin lines; railing walls do not hide an end, and a passage hides only the ends of its own wall line. A test in `test/trim.test.js` samples every timber face in Martelli and finds none showing. Seen: the stub near the passage and the garage corner. The passage test now counts only passage returns.
-- **Passages (2026-11-12, owner's answers):** none of the six plain passages (`gap()`) has casings in the real house, and the great-room opening stays plain. So `segment()` in `src/maps/martelli.js` now records them in `map.passages` (same shape as a door, never collision), and `passageReturns` in `src/trim.js` covers each wall end with a thin white drywall return, one box per wall-piece row (`return` kind, 84 boxes). The top trim the real openings have is left out for now. Seen on the interior preview: the white returns at one passage. Orange timber ends are still visible further down that hall; their cause was not traced. Casing counts and collision are unchanged (`test/trim.test.js`).
+- **Free wall ends (2026-11-12, follow-up):** the orange ends were wall ends that stop in open space or at corners where one wall overshoots the other or meets one that starts higher (the garage). `freeEndReturns` in `src/trim.js` gives each such row a return, deciding per row along both drywall skin lines; railing walls do not hide an end, and a passage hides only the ends of its own wall line. A test in `test/trim.test.js` samples every timber face in Harlow and finds none showing. Seen: the stub near the passage and the garage corner. The passage test now counts only passage returns.
+- **Passages (2026-11-12, owner's answers):** none of the six plain passages (`gap()`) has casings, and the great-room opening stays plain. So `segment()` in `src/maps/harlow.js` now records them in `map.passages` (same shape as a door, never collision), and `passageReturns` in `src/trim.js` covers each wall end with a thin white drywall return, one box per wall-piece row (`return` kind, 84 boxes). The top trim over the openings is left out for now. Seen on the interior preview: the white returns at one passage. Orange timber ends are still visible further down that hall; their cause was not traced. Casing counts and collision are unchanged (`test/trim.test.js`).
 
 ### 4.2 Stairs, railings and fireplaces
 
@@ -408,7 +408,7 @@ Goal: tall white baseboards along interior wall faces, wide white casings around
 - **Open:** Low and High, night vision, thermal, overhead and tactical views, and frame time were not checked. Upper flight is not carpeted (the photos only show the lower one).
 
 **Data:**
-- The stair guard rails are `rail()` walls. In `src/maps/martelli.js` they are on z 565 and z 620, from 510 to 590, and on x 510 from 510 to 565.
+- The stair guard rails are `rail()` walls. In `src/maps/harlow.js` they are on z 565 and z 620, from 510 to 590, and on x 510 from 510 to 565.
 - Stair treads are pieces with `stair: true`.
 - The wet-bar arch is the 92-pixel gap in `v(fx(440), …)`.
 - The arched alcove is the 46-pixel gap in `h(518, 425, 510, …)` on Foundation.
@@ -421,7 +421,7 @@ Goal: tall white baseboards along interior wall faces, wide white casings around
 - A brick arch header over the wet-bar gap, and an arch over the alcove, both drawn-only.
 
 **Tests:**
-- Rails still stop movement and leave sight open: the existing test in `test/martelli.test.js` must pass untouched.
+- Rails still stop movement and leave sight open: the existing test in `test/harlow.test.js` must pass untouched.
 - New kit options get cases in `test/furniture.test.js`.
 
 **Done when:** the stair head and both fireplaces read as finished in the interior preview, with screenshots, and no collision test changed.
@@ -433,12 +433,12 @@ Goal: tall white baseboards along interior wall faces, wide white casings around
   - A vaulted great-room ceiling or a primary-bedroom tray ceiling would change ceiling collision, which shots and sight use. **Propose first** for those.
 - **Deck.**
   - Screens, a picket rail, posts, and exterior stairs with a landing, plus a covered patio below.
-  - **Deck stairs add an outdoor route between floors. Confirm with the owner first, then update guard routes, `test/martelli.test.js` and the reachability expectations in `test/clearance.test.js`.**
+  - **Deck stairs add an outdoor route between floors. Confirm with the owner first, then update guard routes, `test/harlow.test.js` and the reachability expectations in `test/clearance.test.js`.**
 - **Site.** Sloped side yards with retaining walls, a driveway, and simple trees and shrubs. **Propose first** for the terrain: it changes foot support and window drops.
 
 **Roof built (2026-11-12).**
 - `src/roof.js` (pure, tested in `test/roof.test.js`) turns `map.roof` into triangles: each wing, a wall-line rectangle, becomes a hip roof at one eave height and pitch, with fascia and a flat soffit. Overlapping wings intersect like real hips. `src/roof-mesh.js` draws it as two meshes (shingles with a shingle texture painted in code, and white trim): 4 extra draw calls with shadows.
-- Martelli has six wings in `src/maps/martelli.js`: the main block, the primary bump-out and bay, the Bedroom 3 corner, Bedroom 2 and the shared bath, the garage, and the entry with its eave over the front door. The eave is 6.4 m, the soffit sits on the 6.0 m wall tops, the pitch is 5 in 12 and the overhang 0.45 m. All of these are guesses for the owner.
+- Harlow has six wings in `src/maps/harlow.js`: the main block, the primary bump-out and bay, the Bedroom 3 corner, Bedroom 2 and the shared bath, the garage, and the entry with its eave over the front door. The eave is 6.4 m, the soffit sits on the 6.0 m wall tops, the pitch is 5 in 12 and the overhang 0.45 m. All of these are guesses for the owner.
 - The roof is not in `map.walls`, `map.props` or the mission state. It hides in the overhead and tactical views. It is double-sided, so a destroyed ceiling shows its underside rather than sky.
 - `lighting.decorate(material, heat, { outdoor: true })` is new: the roof sits inside the house footprint, where the baked light field says "indoor", and would otherwise render dark. The soffit is level with the Main ceiling's underside, so the trim material uses a polygon offset to let the ceiling win; without it the great-room ceiling showed streaks.
 - `scripts/interior-preview.html` has a **Roof** checkbox and five exterior views (front walk, driveway, lake side, and two raised corners; a view's `y` lifts the eye).
@@ -447,8 +447,8 @@ Goal: tall white baseboards along interior wall faces, wide white casings around
 
 **Roof reworked, site and deck built (2026-11-12, after the owner's answers).**
 - **Roof:** the owner pointed at the aerial photo. The wings now follow its main ridges: the main block stops at the primary bedroom (x 965), the primary bath and Bedroom 3 get their own front-to-back ridge, and the deck has a hipped roof running toward the lake. Eight wings in all. Shape is still approximate.
-- **Compass:** the owner noticed north and south were reversed. Plan up on Martelli is the lake, which faces south, but the HUD compass read N there. `headingDegrees(facing, planUp)` in `src/hud-model.js` now takes `map.planUpHeading` (180 on Martelli). The sun still comes from plan down, the real north, which the owner may want fixed too.
-- **Slopes** (`map.slopes`): both side yards fall from the front grade (3.2 m) to the lake grade (0 m) at plan z 40, beside a level strip at Main grade along each side wall (`STRIP` in `src/maps/martelli.js`, 2 m). A slope is a ramp like a stair: `stairHeight` in `src/world.js` reads `map.slopes` too, so foot support, guard height and the walking grid needed no other change. `src/destruction.js` puts solid earth steps (`slope: true`, `stair: true`) just under the surface for shots and sight. The scene hides them and `src/site.js` draws a smooth lawn.
+- **Compass:** the owner noticed north and south were reversed. Plan up on Harlow is the lake, which faces south, but the HUD compass read N there. `headingDegrees(facing, planUp)` in `src/hud-model.js` now takes `map.planUpHeading` (180 on Harlow). The sun still comes from plan down, the real north, which the owner may want fixed too.
+- **Slopes** (`map.slopes`): both side yards fall from the front grade (3.2 m) to the lake grade (0 m) at plan z 40, beside a level strip at Main grade along each side wall (`STRIP` in `src/maps/harlow.js`, 2 m). A slope is a ramp like a stair: `stairHeight` in `src/world.js` reads `map.slopes` too, so foot support, guard height and the walking grid needed no other change. `src/destruction.js` puts solid earth steps (`slope: true`, `stair: true`) just under the surface for shots and sight. The scene hides them and `src/site.js` draws a smooth lawn.
 - **Retaining walls** (`map.retainingWalls`): stucco with a brick cap, drawn only, along each strip edge and continuing each side wall's line toward the lake, as in the photos. The earth slabs behind them collide.
 - **Deck:** posts under and above the deck (solid floor slabs with `material: 'post'` and an explicit `level`), three picket rails (`rail()` walls, drawn by the stair railing code), screens (drawn only, see-through), and a U-shaped stair: a flight down from the deck's lake edge at the east corner to a landing at 1.6 m, then back to the patio. The deck stairs use the stair mechanism with `material: 'deck'`.
 - **Trees** (`map.trees`): three, from the aerial (west slope, front lawn, beside the front walk). Each trunk is a solid, indestructible wall piece (`tree: true`) that stops movement, shots and sight; det cord leaves trunks and slope earth alone. Canopies are drawn only and hidden in the overhead views.
@@ -472,15 +472,15 @@ Goal: tall white baseboards along interior wall faces, wide white casings around
 
 ### 4.4 Known map gaps
 
-Work through "Known gaps" in [MARTELLI_REFERENCE.md](MARTELLI_REFERENCE.md#known-gaps), one item at a time, asking the owner about anything the photos leave open. Each item changes collision or window counts, so update the affected tests on purpose and record why.
+Work through "Known gaps" in [HARLOW_REFERENCE.md](HARLOW_REFERENCE.md#known-gaps), one item at a time, asking the owner about anything the photos leave open. Each item changes collision or window counts, so update the affected tests on purpose and record why.
 - **Great-room window wall.** It needs more windows to match the near-continuous glass. The sectional now backs onto this wall, so ask the owner which new windows should be climbable. The 13-window count, the light field and the 0.2 audit all change.
 - **Garage.** The floor should be about four steps below Main, with a rear side door and two overhead doors. Build walls and stairs only.
 - **Under-stair cubby.** It stays closed unless the owner says otherwise.
 
 **Built (2026-11-12), awaiting owner check.** Owner's answers: three large great-room windows, all climbable; garage steps at the mudroom door; garage doors and side door already right.
-- **Great room:** `src/maps/martelli.js` has three lake windows. The sectional and the end table block the middle and east ones, so those two are `climbable: false` with a reason. Making all three climbable means moving that furniture, which the owner should decide. The 13 climbable-window test still holds.
+- **Great room:** `src/maps/harlow.js` has three lake windows. The sectional and the end table block the middle and east ones, so those two are `climbable: false` with a reason. Making all three climbable means moving that furniture, which the owner should decide. The 13 climbable-window test still holds.
 - **Garage:** floor 0.72 m below Main (a solid concrete slab in five overlapping rectangles that follow the garage outline), walls from that floor up to 6.0 m (new `raise` option on a door lifts its leaf off the wall base), two 4-step flights with flat landings (new `steps` field on `map.stairs`), and two paved driveway ramps (`paving: true` slopes, drawn as concrete by `src/site.js`). The old lower walls under the garage were removed, since they would poke through the new floor. The Main floor strips skip the garage outline.
-- **Routes changed on purpose:** the garage floor is now a half-level (like the deck landing), reached by the two flights and the two ramps. `test/martelli.test.js` walks driveway to garage to mudroom and out the side door. `test/clearance.test.js` still passes unchanged, with the GARAGE room's elevation set to the garage floor.
+- **Routes changed on purpose:** the garage floor is now a half-level (like the deck landing), reached by the two flights and the two ramps. `test/harlow.test.js` walks driveway to garage to mudroom and out the side door. `test/clearance.test.js` still passes unchanged, with the GARAGE room's elevation set to the garage floor.
 - Seen in Chrome at Medium: the garage interior from its middle (steps up to the mudroom door) and the front from above (walls to the roof, ramp in front of the doors). **Not checked:** garage lighting at night, Low and High, thermal, frame time, the side-door steps, and guards walking through (the 'garage' post now stands on the lower floor).
 - Known small things: a 3 cm ledge where the Foundation family-room wall meets the garage wall at plan x 248; the driveway curbs now start past the ramps.
 
@@ -504,11 +504,11 @@ Done when: guards read as people at 3 m, hit capsules still line up with the vis
 - **Hit zones slimmed** (`bodySegments` in `src/npc-body.js`, a gameplay change): head 0.2 to 0.125 m, chest 0.2 to 0.175, stomach 0.23 to 0.165, upper and lower arm 0.095/0.08 to 0.058/0.048, thigh and shin 0.12/0.1 to 0.085/0.065. Guards, and headshots, are harder to hit. No existing test needed changing.
 - **Bodies as data** (`src/npc-shape.js`, tested in `test/npc-shape.test.js`): 11 bones, each spanning two of the 16 simulation joints; every frame a bone carries its rest span onto the current one, so walking, aiming, wounds, surrender and ragdolls carry over. One mesh per guard (about 2,000 to 3,000 triangles, vertex colours): torso wider than deep, shoulders bridging to the arms, tapered limbs bending at elbows and knees, hands, boots, head with nose and ears or a balaclava with an eye opening, and gear (plate carrier or soft vest with pouches, helmet or cap with brim, belt). Tests: weights sum to one, the rest pose is unchanged, bones meet their joints exactly, every face points outward, the solid body stays within 4 cm of the hit capsules standing, walking and aiming (4 cm because the top of the shoulder sits in the seam between the chest and arm zones), and the torso and head fill most of their zone.
 - **Updated 2026-12-22:** unarmored guards wear the suit (`src/guard-suit.js`) and everyone else is dressed by `src/guard-gear.js`; see `IMPROVEMENT_PLAN.md`, effort 10. The outfits in the next point are gone.
-- **Outfits** (`guardLook`, `mapGuardMix`): Martelli is 65% private security, Lodge 70% tactical, others even. Private security: dark polos or jackets, short or long sleeves, caps or bare heads, sometimes a soft vest, bare faces. Tactical: green, coyote or black, helmets or caps, a plate carrier, gloves, and often a balaclava. Armoured guards always wear plates. Chosen from the mission seed and the guard's number.
+- **Outfits** (`guardLook`, `mapGuardMix`): Harlow is 65% private security, Lodge 70% tactical, others even. Private security: dark polos or jackets, short or long sleeves, caps or bare heads, sometimes a soft vest, bare faces. Tactical: green, coyote or black, helmets or caps, a plate carrier, gloves, and often a balaclava. Armoured guards always wear plates. Chosen from the mission seed and the guard's number.
 - **Drawing** (`src/npc-visual.js`): `createGuardVisual(material, { body: 'skinned', look, bodyMaterial })` builds a SkinnedMesh with flat bones; the pistol is now the 5.2 pistol model. `body: 'capsules'` (still the default, so the game is unchanged) draws the old capsules, which are the hit zones.
 - **Preview** (`scripts/npc-preview.html`): eight guards for a chosen map and seed, hit reactions, aim, surrender, turntable, and a "Body with hit zones" overlay. The preview's fake mission also gained the player, door and window fields the wound and ragdoll code needs (it had stopped working).
 - **Seen in Chrome:** outfits at 3 m and from afar, hit reactions (limp, arm, stomach curl, chest fall, head-shot ragdoll), the aim pose with the hit zones overlaid. A first build had every tube wound inside out (dark holes, inverted lighting); a test now checks every part's faces point outward.
-- **In the game (owner approved, 2026-11-12):** `scene.js` rebuilds each guard's body when the mission or guard changes (`rebuildGuard`), from the mission seed (or one random seed per deployment when the seed rule is 0), with one shared vertex-colour material that is warm in thermal. Seen in Chrome: two guards in their outfits in first person, both glowing as people in thermal, the overhead view, no console errors. **Not seen:** night vision on the new bodies (the toggle did not switch on in the automation browser), Martelli guards up close in play, frame time with eight guards.
+- **In the game (owner approved, 2026-11-12):** `scene.js` rebuilds each guard's body when the mission or guard changes (`rebuildGuard`), from the mission seed (or one random seed per deployment when the seed rule is 0), with one shared vertex-colour material that is warm in thermal. Seen in Chrome: two guards in their outfits in first person, both glowing as people in thermal, the overhead view, no console errors. **Not seen:** night vision on the new bodies (the toggle did not switch on in the automation browser), Harlow guards up close in play, frame time with eight guards.
 
 ### 5.2 First-person weapon and hands
 
@@ -751,13 +751,13 @@ The owner asked on 2026-11-12 for furniture that can be destroyed. Today every p
 - **Readers switched:** shots and tool strikes, blasts, fire, movement, standing, the walking grid, guard and player cover, guard shots, window landings, ragdolls and contact shading. Guards treat smashed furniture as damage evidence.
 - **Drawing:** a broken piece is hidden inside its instanced batch, damage darkens it, and a low pile stands in its place (`syncFurniture` in `src/scene.js`). Seen on screen in the interior preview: hiding, darkening and piles. Not seen: pieces drawn as single meshes (glass, fixtures, lamps) do not darken, they only vanish.
 - **Choices to confirm:**
-  - Only kit furniture breaks. The legacy `planter`, `table` and `crate` props stay solid on every map, including the Martelli planters outside.
+  - Only kit furniture breaks. The legacy `planter`, `table` and `crate` props stay solid on every map, including the Harlow planters outside.
   - Axe and crowbar now strike furniture in front of them, so a wall behind a table is out of reach until the table breaks.
   - Current times to break a dresser, from the test: blast instant, fire 1.4 s, shotgun 2.4 s, rifle 5 s, pistol 18 s, axe 46 s, crowbar 64 s. Likely too slow for the axe and crowbar. Tune the `sources` and `raw` numbers.
   - Soft furniture (sofas, beds, armchairs, benches, rugs, mats) and the player: a guard's shot passes through a sofa you hide behind, and the HUD says CONCEALMENT.
   - No sound or bullet-hole decals yet (6.1 and 6.4).
 
-**Done when:** almost everything in Martelli breaks in the owner's order of damage sources, debris gives crouch-height concealment, what is drawn always matches what collides, and the tests above pass. Knocking light furniture over (6.2) is separate; this step only breaks it.
+**Done when:** almost everything in Harlow breaks in the owner's order of damage sources, debris gives crouch-height concealment, what is drawn always matches what collides, and the tests above pass. Knocking light furniture over (6.2) is separate; this step only breaks it.
 
 Done when (phase): a firefight in the great room leaves marks, debris and brass, and can be followed by ear.
 
@@ -804,7 +804,7 @@ Start from: `src/style.css`, the HUD markup built in `src/main.js`, and the dial
 - **Flow:** menu, briefing (floor plan drawn by `src/plan-view.js`, objective, entry, guards, conditions, kit, floor tabs), optional Loadout & planning (the existing kit dialog, unchanged), then Deploy with a staged loading screen (structure, guards and gear, light capture).
 - **Pause:** P, window blur or releasing the mouse opens the pause screen: Resume, Inventory & kit, Settings, Abort mission.
 - **Debrief:** time, shots, guards down, worst alert, and a timeline built by `src/debrief.js` from state changes (`test/ui-models.test.js`).
-- Seen in Chrome: menu, briefing on the courtyard and Martelli plans, the loading stages, pause, and the debrief with test data. The loading screen is nearly instant outside the throttled automation browser, so it may flash by.
+- Seen in Chrome: menu, briefing on the courtyard and Harlow plans, the loading stages, pause, and the debrief with test data. The loading screen is nearly instant outside the throttled automation browser, so it may flash by.
 - Not done: restyling the kit dialog itself, and a real end-of-mission debrief was not reached in the browser.
 
 - A staged loading screen that names what is being built, as the reference does.
@@ -822,7 +822,7 @@ Not polish, but the plan's destination. These need the owner's decisions before 
 - Does planning mean drawing routes and timings on the floor plan before deployment, or choosing entry point and kit as now?
 - Objectives beyond retrieval: hostage rescue, arrest, clear, defuse?
 - Scoring and failure: time, noise, casualties, rules of engagement?
-- More compounds, or one deep one (Martelli)?
+- More compounds, or one deep one (Harlow)?
 
 ## Risks to watch
 

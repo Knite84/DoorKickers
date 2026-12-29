@@ -104,6 +104,7 @@ export function observeMotion(m, state, map, before, gait, speed, dt, { localX =
 function footstep(state, map, gait, foot) {
   const level = Math.round((state.playerY ?? 0) / 3.2);
   const finish = surfaceAt(map, state.player[0], state.player[1], level);
-  const surface = stairHeight(map, state.player) !== null ? 'stairs' : finish?.outdoor ? 'outdoor' : finish?.kind ?? 'floor';
+  const outside = map.outside && !map.outside.inLot(state.player);
+  const surface = outside ? map.outside.footing(state.player) : stairHeight(map, state.player) !== null ? 'stairs' : finish?.outdoor ? 'outdoor' : finish?.kind ?? 'floor';
   return { type: 'footstep', position: [state.player[0], state.playerY ?? 0, state.player[1]], surface, gait, foot };
 }

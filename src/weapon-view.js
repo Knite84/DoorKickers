@@ -15,7 +15,7 @@ export function inFront(mat) {
   const previous = mat.onBeforeCompile, previousKey = mat.customProgramCacheKey?.bind(mat);
   mat.onBeforeCompile = (shader, renderer) => {
     previous?.call(mat, shader, renderer);
-    shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', 'gl_Position.z = mix(-gl_Position.w, gl_Position.z, 0.02);\n#include <logdepthbuf_vertex>');
+    shader.vertexShader = shader.vertexShader.replace('#include <logdepthbuf_vertex>', '#ifdef USE_REVERSED_DEPTH_BUFFER\ngl_Position.z = mix(gl_Position.w, gl_Position.z, 0.02);\n#else\ngl_Position.z = mix(-gl_Position.w, gl_Position.z, 0.02);\n#endif\n#include <logdepthbuf_vertex>');
   };
   mat.customProgramCacheKey = () => `${previousKey ? previousKey() : ''}-in-front`;
   return mat;

@@ -74,6 +74,9 @@ function traceShot(state, map, rules, gun, origin, direction, damage, wallPower,
     if (hit && hit.distance > 0.3) hits.push({ ...hit, kind: 'mate', object: state.mate });
   }
   if (direction[1] < 0) hits.push({ distance: origin[1] / -direction[1], kind: 'ground' });
+  // The neighborhood's ground, closed houses and trees stop everything.
+  const met = map.outside?.ray(origin, direction);
+  if (met) hits.push({ distance: met.distance, kind: 'ground', met });
   hits.sort((a, b) => a.distance - b.distance);
   let last = { distance: 80, kind: 'miss' }, removed = [], killed = false, guardHit = false, captiveHit = false, mateHit = false, headshot = false, doorDestroyed = false, doorHit = null;
   const hitGuards = new Set(), drywallImpacts = new Set();
@@ -101,7 +104,7 @@ function traceShot(state, map, rules, gun, origin, direction, damage, wallPower,
     const position = origin.map((v, i) => v + direction[i] * hit.distance);
     impacts.push({ position, material: hit.kind === 'door' ? 'timber' : hit.object?.material, kind: ['captive', 'mate'].includes(hit.kind) ? 'guard' : hit.kind, zone: hit.zone, wall: hit.kind === 'wall' ? hit.object.wall : null, damage, penetration,
       // For drawing only: which piece or object was hit, and how far along the ray.
-      piece: hit.kind === 'wall' ? hit.object.id : undefined, index: typeof hit.object === 'number' ? hit.object : undefined, distance: hit.distance, first: hit.through?.first, last: hit.through?.last, place: hit.kind === 'prop' ? propsOf(state, map)[hit.object].position : undefined });
+      piece: hit.kind === 'wall' ? hit.object.id : undefined, index: typeof hit.object === 'number' ? hit.object : undefined, distance: hit.distance, first: hit.through?.first, last: hit.through?.last, met: hit.met, place: hit.kind === 'prop' ? propsOf(state, map)[hit.object].position : undefined });
     let resistance = Infinity;
     if (hit.kind === 'prop') {
       damageProp(state, map, rules, hit.object, source, damage, position);

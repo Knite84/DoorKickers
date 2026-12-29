@@ -116,11 +116,11 @@ test('blasts, blades and falls are unchanged: a surviving torso hit from them st
 });
 
 test('armored guards wear what the rule says, and you can tell by looking', () => {
-  const map = resolveMap('martelli'), worn = armorType => createMission(map, { ...defaults, guardCount: 4, armoredGuards: 3, armorType, missionSeed: 7 }).guards.map(guard => guard.armor);
+  const map = resolveMap('harlow'), worn = armorType => createMission(map, { ...defaults, guardCount: 4, armoredGuards: 3, armorType, missionSeed: 7 }).guards.map(guard => guard.armor);
   assert.deepEqual(worn('mixed'), ['plate', 'vest', 'plate', 'none'], 'alternating, and the seed picks which comes first');
   assert.deepEqual(worn('plate'), ['plate', 'plate', 'plate', 'none']);
   for (let seed = 1; seed < 30; seed++) for (let id = 0; id < 4; id++) {
-    const vest = guardLook('martelli', { id, armored: true, armor: 'vest' }, seed), plate = guardLook('martelli', { id, armored: true, armor: 'plate' }, seed);
+    const vest = guardLook('harlow', { id, armored: true, armor: 'vest' }, seed), plate = guardLook('harlow', { id, armored: true, armor: 'plate' }, seed);
     assert.deepEqual([vest.vest, vest.headwear, plate.vest, plate.headwear], ['soft', 'none', 'plate', 'helmet']);
   }
 });

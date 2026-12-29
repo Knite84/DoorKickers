@@ -8,7 +8,7 @@ import { doorCenter, doorSize, windowCenter, windowSize } from '../src/world.js'
 import { trimFor } from '../src/trim.js';
 import { gutterRuns } from '../src/roof.js';
 
-for (const map of [maps.martelli, maps.newhaven]) {
+for (const map of [maps.harlow, maps.fenwick]) {
   test(`${map.id} decorative furniture keeps collision boxes and lamp anchors intact`, () => {
     for (const prop of [...map.props, ...map.decor].filter(isFurniture)) {
       const original = furnitureBoxes(prop);

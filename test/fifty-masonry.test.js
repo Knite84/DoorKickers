@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli as map } from '../src/maps/martelli.js';
+import { harlow as map } from '../src/maps/harlow.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
 import { fireWeapon } from '../src/weapons.js';

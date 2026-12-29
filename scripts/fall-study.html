@@ -23,7 +23,7 @@ const map = { bounds: { minX: -20, maxX: 20, minZ: -20, maxZ: 20 }, doors: [], p
 const zones = ['head', 'chest', 'stomach', 'chest', 'head'], from = [[-1, 0], [1, 0], [0, 1], [0, -1]];
 const guards = Array.from({ length: COLS * ROWS }, (_, i) => ({ id: i, armored: i % 3 > 0, armor: i % 3 === 1 ? 'plate' : 'vest', armorHits: 0, position: [(Math.floor(i / COLS) - 1.5) * 2.6, (i % COLS - 2) * 2.5], elevation: 0, heading: 0, health: 100, stride: 0 }));
 const state = { elapsed: 0, kills: 0, events: [], wallPieces: [], player: [0, 80], playerY: 0, guardReports: [], doors: [], windowHealth: [], guards };
-const visuals = guards.map(g => { const v = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { body: 'skinned', look: guardLook('martelli', g, 4242) }); scene.add(v); return v; });
+const visuals = guards.map(g => { const v = createGuardVisual(color => new THREE.MeshStandardMaterial({ color }), { body: 'skinned', look: guardLook('harlow', g, 4242) }); scene.add(v); return v; });
 guards.forEach((g, i) => { const zone = zones[i % COLS], dir = from[Math.floor(i / COLS)], dead = i % COLS !== 2 && i % COLS !== 3; damageGuard(state, g, dead ? 200 : 60, { zone, direction: [dir[0], 0, dir[1]] }); });
 const step = () => { state.elapsed += 1 / 60; stepBodies(state, map, 1 / 60); };
 function draw() {

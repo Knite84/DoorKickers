@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { maps } from '../src/maps/index.js';
 import { buildWallPieces } from '../src/destruction.js';
 import { stairDressFor, railWalls, dressKinds } from '../src/stair-dress.js';
 import { furnitureBoxes, furnitureHeight } from '../src/furniture.js';
 
-const pieces = buildWallPieces(martelli), dress = stairDressFor(martelli, pieces);
+const pieces = buildWallPieces(harlow), dress = stairDressFor(harlow, pieces);
 
 // Three stair guard rails, plus three deck rails since step 4.3.
 test('the stair and deck guard rails get newels, a handrail and balusters', () => {
-  assert.equal(railWalls(martelli).size, 6);
+  assert.equal(railWalls(harlow).size, 6);
   for (const kind of ['handrail', 'newel', 'baluster']) assert.ok(dress.filter(d => d.kind === kind).length >= 3, kind);
   for (const box of dress) {
     assert.ok(dressKinds.includes(box.kind));
@@ -18,7 +18,7 @@ test('the stair and deck guard rails get newels, a handrail and balusters', () =
     assert.ok(piece, 'hangs on a real piece');
     // Carpet and open treads hang on stair steps; everything else hangs on a rail.
     // Step handrails (deck and garage steps) hang on the steps themselves.
-    if (!['carpet', 'tread', 'stringer'].includes(box.kind) && !box.stepRail) assert.ok(railWalls(martelli).has(piece.wall), `${box.kind} hangs on a rail piece`);
+    if (!['carpet', 'tread', 'stringer'].includes(box.kind) && !box.stepRail) assert.ok(railWalls(harlow).has(piece.wall), `${box.kind} hangs on a rail piece`);
   }
 });
 
@@ -37,7 +37,7 @@ test('the lower flight is carpeted tread by tread, and the upper flight is not',
 });
 
 test('dressing is drawn-only: collision walls are unchanged and other maps get none', () => {
-  assert.equal(martelli.walls.filter(w => w.height === 1).length, 6);
+  assert.equal(harlow.walls.filter(w => w.height === 1).length, 6);
   for (const [id, map] of Object.entries(maps)) if (!map.surfaces) assert.deepEqual(stairDressFor(map, buildWallPieces(map)), [], id);
 });
 
@@ -49,15 +49,15 @@ test('fireplaces keep their collision height and gain mantel, hearth and firebox
   }
 });
 
-test('Martelli draws brick arch headers over the wet-bar and alcove openings without blocking', () => {
-  const arches = martelli.decor.filter(d => d.kind === 'arch');
+test('Harlow draws brick arch headers over the wet-bar and alcove openings without blocking', () => {
+  const arches = harlow.decor.filter(d => d.kind === 'arch');
   assert.equal(arches.length, 2);
-  assert.ok(!martelli.props.some(p => p.kind === 'arch'));
+  assert.ok(!harlow.props.some(p => p.kind === 'arch'));
 });
 
 test('deck stairs and garage steps get handrails on their open sides only, sloped with the flight', async () => {
   const { stepRailsFor } = await import('../src/stair-dress.js');
-  const { martelli: map } = await import('../src/maps/martelli.js');
+  const { harlow: map } = await import('../src/maps/harlow.js');
   const { buildWallPieces } = await import('../src/destruction.js');
   const pieces = buildWallPieces(map), rails = stepRailsFor(map, pieces);
   assert.ok(rails.length > 0);

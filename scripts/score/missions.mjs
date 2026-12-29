@@ -28,15 +28,15 @@ import { createMotion, observeMotion } from '../../src/player-motion.js';
 const DT = 1 / 30, TIME_LIMIT = 240, STUCK_AFTER = 12;
 
 export const botRuns = [
-  { key: 'martelli unarmed, running, 3 guards', map: 'martelli', armed: false, pace: 'run', guards: 3 },
-  { key: 'martelli unarmed, running, 8 guards', map: 'martelli', armed: false, pace: 'run', guards: 8 },
-  { key: 'martelli unarmed, walking, 8 guards', map: 'martelli', armed: false, pace: 'walk', guards: 8 },
-  { key: 'martelli unarmed, creeping, 3 guards', map: 'martelli', armed: false, pace: 'creep', guards: 3 },
-  { key: 'martelli unarmed, creeping with a plan, 3 guards', map: 'martelli', armed: false, pace: 'creep', planned: true, guards: 3 },
-  { key: 'martelli unarmed, creeping with a plan, 8 guards', map: 'martelli', armed: false, pace: 'creep', planned: true, guards: 8 },
-  { key: 'martelli rescue, creeping with a plan, 3 guards', map: 'martelli', armed: false, pace: 'creep', planned: true, guards: 3, objective: 'rescue' },
-  { key: 'martelli armed, running, 3 guards', map: 'martelli', armed: true, pace: 'run', guards: 3 },
-  { key: 'martelli armed, running, 8 guards', map: 'martelli', armed: true, pace: 'run', guards: 8 },
+  { key: 'harlow unarmed, running, 3 guards', map: 'harlow', armed: false, pace: 'run', guards: 3 },
+  { key: 'harlow unarmed, running, 8 guards', map: 'harlow', armed: false, pace: 'run', guards: 8 },
+  { key: 'harlow unarmed, walking, 8 guards', map: 'harlow', armed: false, pace: 'walk', guards: 8 },
+  { key: 'harlow unarmed, creeping, 3 guards', map: 'harlow', armed: false, pace: 'creep', guards: 3 },
+  { key: 'harlow unarmed, creeping with a plan, 3 guards', map: 'harlow', armed: false, pace: 'creep', planned: true, guards: 3 },
+  { key: 'harlow unarmed, creeping with a plan, 8 guards', map: 'harlow', armed: false, pace: 'creep', planned: true, guards: 8 },
+  { key: 'harlow rescue, creeping with a plan, 3 guards', map: 'harlow', armed: false, pace: 'creep', planned: true, guards: 3, objective: 'rescue' },
+  { key: 'harlow armed, running, 3 guards', map: 'harlow', armed: true, pace: 'run', guards: 3 },
+  { key: 'harlow armed, running, 8 guards', map: 'harlow', armed: true, pace: 'run', guards: 8 },
   ...Object.keys(missions).map(id => ({ key: `mission ${missions[id].name}, ${missions[id].rules.objective === 'clear' ? 'fighting' : 'creeping carefully'}`, mission: id, armed: missions[id].rules.objective === 'clear', fights: missions[id].rules.objective === 'clear', pace: missions[id].rules.objective === 'clear' ? 'walk' : 'creep', planned: true, careful: missions[id].rules.objective !== 'clear' })),
   { key: 'lodge unarmed, running, 8 guards', map: 'lodge', armed: false, pace: 'run', guards: 8 },
 ];

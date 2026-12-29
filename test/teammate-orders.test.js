@@ -40,7 +40,7 @@ test('called out, a quiet one does not stay hidden from a calm guard', () => {
 });
 
 test('a point right above or below them is on the other floor', () => {
-  const map = resolveMap('martelli'), top = placePoint(map, [6, -5], 1, 1), below = placePoint(map, top.position, 0, 1), state = ready(map, rules, [top, below]);
+  const map = resolveMap('harlow'), top = placePoint(map, [6, -5], 1, 1), below = placePoint(map, top.position, 0, 1), state = ready(map, rules, [top, below]);
   orderMate(state); assert.ok(run(state, map, 90, rules, () => state.mate.next === 2 || state.mate.order === 'hold') < 90);
   assert.equal(state.mate.next, 2, state.mate.said.text); assert.ok(Math.abs(state.mate.elevation - below.elevation) < 0.3);
 });
@@ -81,7 +81,7 @@ test('their shots never hit the captive', () => {
 });
 
 test('climbing on furniture does not send them to another height', () => {
-  const map = resolveMap('martelli'), wandered = []; let tried = 0;
+  const map = resolveMap('harlow'), wandered = []; let tried = 0;
   for (const prop of map.props) {
     const base = elevation(prop), height = propHeight(prop); if (height <= 0.6 || height > 1.35 || tried >= 25) continue;
     const beside = placePoint(map, prop.position, Math.round(base / 3.2), 2.5); if (!beside) continue;
@@ -92,7 +92,7 @@ test('climbing on furniture does not send them to another height', () => {
 });
 
 test('walking up and down without getting nearer counts as stuck, and the lawn slope is no trap', () => {
-  const map = resolveMap('martelli'), goal = placePoint(map, [11.1, -4.3], 1, 1), from = placePoint(map, [14.1, -5], 0, 2) ?? placePoint(map, [14.1, -5], 1, 2);
+  const map = resolveMap('harlow'), goal = placePoint(map, [11.1, -4.3], 1, 1), from = placePoint(map, [14.1, -5], 0, 2) ?? placePoint(map, [14.1, -5], 1, 2);
   for (const delta of [1 / 60, 0.1]) { const state = ready(map, rules, [goal]); state.mate.position = [...from.position]; state.mate.elevation = from.elevation; orderMate(state); assert.ok(run(state, map, 60, rules, () => state.mate.next === 1, delta) < 60, `${mateLine(state).text} ${state.mate.position}`); }
 });
 

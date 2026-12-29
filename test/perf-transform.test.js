@@ -3,11 +3,10 @@ import { strict as assert } from 'node:assert';
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'vite';
 import { instrumentMain, instrumentStructure } from '../scripts/perf-transform.mjs';
 import { perfServerPlugin } from '../scripts/perf-server-plugin.mjs';
-import { baselineRevision } from '../scripts/perf-baseline-source.mjs';
 
 test('benchmark transform checks source anchors and leaves production source untouched', () => {
   const original = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
@@ -73,15 +72,6 @@ test('structural profile brackets cache decision, reports real visits and leaves
   assert.throws(() => instrumentStructure(source.replace('indices } of wallBatches', 'indices } of otherBatches')), /anchor/);
 });
 
-test('structural measure can instrument the saved pre-marker baseline without rewriting files', () => {
-  const original = execFileSync('git', ['show', `${baselineRevision}:src/scene.js`], { encoding: 'utf8' });
-  assert.ok(!original.includes('// Structural display sync.'));
-  const transformed = instrumentStructure(original);
-  const result = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: transformed, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  assert.ok(transformed.includes('structure: __perfStructure'));
-});
-
 test('Vite transforms all three benchmark-only structural modes', async () => {
   for (const structure of ['measure', 'cache', 'validate']) {
     const server = await createServer({ configFile: false, logLevel: 'silent', optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, watch: null }, plugins: [perfServerPlugin({ structure })] });
@@ -100,5 +90,5 @@ test('Vite transforms all three benchmark-only structural modes', async () => {
       if (structure === 'validate') assert.ok(result.code.indexOf('__perfStructure = { ms:') < result.code.indexOf('Wall visibility mismatch'));
     } finally { await server.close(); }
   }
-  assert.throws(() => perfServerPlugin({ structure: 'validate', baseline: true }), /structural display/);
+  assert.throws(() => perfServerPlugin({ structure: 'unknown' }), /structural display/);
 });

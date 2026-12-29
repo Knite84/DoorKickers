@@ -13,10 +13,9 @@
     "play-check": "node scripts/play-check.mjs",
     "perf-scout": "node scripts/perf-scout.mjs",
     "perf-check": "node scripts/perf-check.mjs",
-    "perf-ab-check": "node scripts/perf-ab-check.mjs",
-    "perf-suite": "node scripts/perf-suite-cli.mjs",
     "stats-check": "node scripts/stats-check.mjs",
     "map-check": "node scripts/map-check.mjs",
+    "neighborhood-map": "node scripts/neighborhood-map.mjs",
     "licenses": "node scripts/licenses.mjs"
   },
   "keywords": [],

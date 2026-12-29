@@ -28,7 +28,8 @@ function skyNoise() {
   return texture;
 }
 
-export function createSceneSky(renderer, scene, sunDirection, lake) {
+// `far`: how far off the sky is drawn. It must be beyond everything else there is to see.
+export function createSceneSky(renderer, scene, sunDirection, lake, far = 70) {
   const uniforms = {
     noiseMap: { value: skyNoise() },
     haze: { value: 0 },
@@ -68,6 +69,11 @@ export function createSceneSky(renderer, scene, sunDirection, lake) {
           vec2 water = (skyDirection+cameraPosition).xz;
           float ripple = detail(water*vec2(1.8,12.0)) - 0.5;
           float slope = detail(water*vec2(0.9,4.0)) - 0.5;
+          #ifdef WIDE
+            // Far ripples are finer than a pixel and would sparkle.
+            float calm = 1.0/(1.0+dot(skyDirection,skyDirection)/900.0);
+            ripple *= calm; slope *= 0.15+0.85*calm;
+          #endif
           ray.y = -ray.y + ripple*0.14 + slope*0.09;
           ray = normalize(ray);
         #endif
@@ -106,7 +112,7 @@ export function createSceneSky(renderer, scene, sunDirection, lake) {
   });
   const geometry = new THREE.SphereGeometry(70, 24, 12);
   const dome = new THREE.Mesh(geometry, material);
-  dome.visible = false;
+  dome.visible = false; dome.scale.setScalar(far / 70);
   dome.renderOrder = 1; // Shade only the sky left visible behind opaque geometry.
   scene.add(dome);
 
@@ -115,11 +121,13 @@ export function createSceneSky(renderer, scene, sunDirection, lake) {
   let water;
   if (lake) {
     const waterMaterial = new THREE.ShaderMaterial({
-      uniforms, defines: { LAKE: 1 }, vertexShader: material.vertexShader, fragmentShader: material.fragmentShader,
+      uniforms, defines: { LAKE: 1, ...(lake.outline ? { WIDE: 1 } : {}) }, vertexShader: material.vertexShader, fragmentShader: material.fragmentShader,
     });
-    water = new THREE.Mesh(new THREE.PlaneGeometry(96, 56), waterMaterial);
+    const shape = lake.outline && new THREE.Shape(lake.outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+    water = new THREE.Mesh(shape ? new THREE.ShapeGeometry(shape) : new THREE.PlaneGeometry(96, 56), waterMaterial);
     water.rotation.x = -Math.PI / 2;
-    water.position.set(lake.center[0], lake.elevation + 0.02, lake.center[1] + lake.size[1]/2 - 28);
+    if (shape) water.position.y = lake.elevation;
+    else water.position.set(lake.center[0], lake.elevation + 0.02, lake.center[1] + lake.size[1]/2 - 28);
     scene.add(water);
   }
   const capture = new THREE.Scene();

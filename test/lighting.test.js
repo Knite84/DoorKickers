@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createLightingModel, defaultRoomLights, lightLevel, cutPower } from '../src/lighting.js';
 import { courtyard } from '../src/maps/courtyard.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { affectedLightColumns, captureLightState } from '../src/light-rebake.js';
 import { createMission, canSee } from '../src/simulation.js';
 import { defaults, validateRules } from '../src/rules.js';
@@ -21,13 +21,13 @@ const map={...courtyard,rooms:[{name:'WINDOW ROOM',center:[0,0],size:[12,8]},{na
   walls:[{center:[0,4],size:[12,.3]}],
   windows:[{position:[-6,0],size:[.08,3],elevation:0,sill:.8,height:1.5}],props:[],doors:[]};
 
-test('Martelli room and furniture fixtures share the mission power state', () => {
-  const model = createLightingModel(martelli);
-  const state = createMission(martelli, { ...defaults, timeOfDay: 'night' });
+test('Harlow room and furniture fixtures share the mission power state', () => {
+  const model = createLightingModel(harlow);
+  const state = createMission(harlow, { ...defaults, timeOfDay: 'night' });
   state.status = 'active';
   assert.equal(state.destroyedLights.length, model.fixtures.length);
   assert.equal(new Set(model.fixtures.map(fixture => fixture.id)).size, model.fixtures.length);
-  for (const { room } of defaultRoomLights(martelli)) {
+  for (const { room } of defaultRoomLights(harlow)) {
     assert.ok(model.fixtures.some(fixture => fixture.room === room), room.name);
   }
   const porch = model.sample([2.1, 2.5], 3.2);
@@ -165,10 +165,10 @@ test('solid cover blocks shots aimed at a light',()=>{
 });
 
 test('light samples that land inside a wall are taken from the room side instead of baking black', () => {
-  const state = createMission(martelli, { ...defaults, guardCount: 0 }, defaultLoadout());
-  const model = createLightingModel(martelli);
+  const state = createMission(harlow, { ...defaults, guardCount: 0 }, defaultLoadout());
+  const model = createLightingModel(harlow);
   // The 0.65 m light grid puts a sample 5 mm inside Bedroom 3's west wall (plan x 1188).
-  const x = martelli.bounds.minX + 42.5 * 0.65, z = martelli.bounds.minZ + 43.5 * 0.65;
+  const x = harlow.bounds.minX + 42.5 * 0.65, z = harlow.bounds.minZ + 43.5 * 0.65;
   const sample = model.sample([x, z], 3.2, [], 1.2, state);
   assert.equal(sample.interior, true);
   assert.ok(sample.daylight > 0.2 && sample.electric > 0.2, JSON.stringify(sample));
@@ -177,10 +177,10 @@ test('light samples that land inside a wall are taken from the room side instead
 test('light samples inside the stair divider wall are lit from the open side, not the dark space under the upper flight', () => {
   // The lower stairwell is indoor only through its floor slab (no room centre), and
   // the wall between the two flights (plan x 565) runs through the light grid column.
-  const model = createLightingModel(martelli);
-  const at = (px, pz) => [martelli.bounds.minX + (Math.floor(((px - 600) * 0.02 - martelli.bounds.minX) / 0.65) + 0.5) * 0.65, (pz - 500) * 0.02];
+  const model = createLightingModel(harlow);
+  const at = (px, pz) => [harlow.bounds.minX + (Math.floor(((px - 600) * 0.02 - harlow.bounds.minX) / 0.65) + 0.5) * 0.65, (pz - 500) * 0.02];
   for (const pz of [531, 564]) {
-    const [x] = at(565, pz), z = martelli.bounds.minZ + (Math.floor(((pz - 500) * 0.02 - martelli.bounds.minZ) / 0.65) + 0.5) * 0.65;
+    const [x] = at(565, pz), z = harlow.bounds.minZ + (Math.floor(((pz - 500) * 0.02 - harlow.bounds.minZ) / 0.65) + 0.5) * 0.65;
     const sample = model.sample([x, z], 0, [], 2.2, { timeOfDay: 'night' });
     assert.equal(sample.interior, true);
     assert.ok(sample.daylight + sample.electric > 0.2, JSON.stringify(sample));

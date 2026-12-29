@@ -489,9 +489,10 @@ const curled = {
 const nearest = [0, 0, 0];
 const RESTING = 0.00025;
 // Returns true when something is holding the joint up.
-function collide(point, radius, boxes, bounds) {
+// `ground` gives the height of the ground off a house's lot, and nothing on it.
+function collide(point, radius, boxes, bounds, ground) {
   const p = point.position, height = p[1];
-  p[1] = Math.max(radius, p[1]);
+  p[1] = Math.max(radius + (ground?.([p[0], p[2]]) ?? 0), p[1]);
   p[0] = Math.max(bounds.minX + radius, Math.min(bounds.maxX - radius, p[0]));
   p[2] = Math.max(bounds.minZ + radius, Math.min(bounds.maxZ - radius, p[2]));
   for (const box of boxes) {
@@ -546,6 +547,8 @@ export function stepBodies(state, map, delta) {
     map.doors.forEach((door, i) => { const center = doorCenter(door), size = doorSize(door); if (!state.doors[i] && near(center, size)) boxes.push({ center, size }); });
     (map.windows ?? []).forEach((w, i) => { const center = windowCenter(w), size = windowSize(w); if (state.windowHealth[i] > 0 && near(center, size)) boxes.push({ center, size }); });
     for (const prop of activeProps(state, map)) { const center = [prop.position[0], (prop.elevation ?? 0) + propHeight(prop) / 2, prop.position[1]], size = [prop.size[0], propHeight(prop), prop.size[1]]; if (near(center, size)) boxes.push({ center, size }); }
+    const { outside } = map;
+    if (outside) boxes.push(...outside.solids(low, high).slice(outside.inLot([(low[0] + high[0]) / 2, (low[2] + high[2]) / 2]) ? 0 : 1));   // without its flat ground: `support` follows the slope
     const dt = 1 / 120;
     let stepped = 0;
     while (body.accumulator + 1e-10 >= dt) {
@@ -595,7 +598,7 @@ export function stepBodies(state, map, delta) {
             p[axis] += correction; q[axis] -= correction;
           }
         }
-        for (const [name, point] of Object.entries(body.points)) if (collide(point, radii[name], boxes, map.bounds) && iteration === 7) body.resting++;
+        for (const [name, point] of Object.entries(body.points)) if (collide(point, radii[name], boxes, outside?.roam ?? map.bounds, outside?.support) && iteration === 7) body.resting++;
       }
       if (from) points.forEach((point, i) => { for (let axis = 0; axis < 3; axis++) point.position[axis] += (from[i][axis] - point.position[axis]) * freeze; });
     }

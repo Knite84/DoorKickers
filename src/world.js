@@ -51,7 +51,7 @@ export const eyeHeight = state => (state.playerY ?? 0) + (state.playerCover ? st
 export const playerEye = state => [state.player[0]+(state.playerCover?.offset?.[0]??0),eyeHeight(state),state.player[1]+(state.playerCover?.offset?.[1]??0)];
 export const bodyHeight = state => state.playerCover ? state.playerCover.peeking ? 1.8 : 1.08 : state.crouched ? 1.1 : 1.8;
 // Doors fill their opening to 2.8 m unless the map gives a lower leaf height
-// (Martelli does, with a wall header above).
+// (Harlow does, with a wall header above).
 export const doorHeight = door => door.height ?? 2.8;
 export const doorCenter = door => [door.position[0], elevation(door) + doorHeight(door) / 2, door.position[1]];
 export const doorSize = door => [door.size[0], doorHeight(door), door.size[1]];
@@ -69,7 +69,8 @@ export function stairHeight(map, position) {
     const t = Math.max(0, Math.min(1, ((position[0] - stair.from[0]) * dx + (position[1] - stair.from[1]) * dz) / (dx * dx + dz * dz)));
     return stair.bottom + t * (stair.top - stair.bottom);
   }
-  return null;
+  // Past a building's own lot the neighborhood's ground carries people the same way.
+  return map.outside?.support(position) ?? null;
 }
 export function supportHeight(state, map, position, fromY) {
   const stair = stairHeight(map, position);

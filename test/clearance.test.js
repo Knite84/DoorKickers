@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { furnitureClearances } from '../src/clearance.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { navigationFor, reachableCells } from '../src/navigation.js';
 import { defaults } from '../src/rules.js';
 import { createMission } from '../src/simulation.js';
@@ -32,13 +32,13 @@ test('clearance flags a gap of 80 cm for main routes and skips gaps at 90 cm', (
   assert.equal(gaps[0].belowLocalMinimum, false);
 });
 
-test('Martelli preserves reachable room centres and room space on the 35 cm radius walking grid', () => {
-  const state = createMission(martelli, { ...defaults, guardCount: 0 });
+test('Harlow preserves reachable room centres and room space on the 35 cm radius walking grid', () => {
+  const state = createMission(harlow, { ...defaults, guardCount: 0 });
   // Finer sampling resolves the 10 cm left in an 80 cm doorway.
-  const graph = navigationFor(state, martelli, { radius: 0.35, cell: 0.1 });
+  const graph = navigationFor(state, harlow, { radius: 0.35, cell: 0.1 });
   const { x0, z0, cell, width, plane, bases } = graph;
   const starts = [
-    ...Object.values(martelli.entries),
+    ...Object.values(harlow.entries),
     // The current 35 cm grid cannot descend from Main. Check Foundation
     // from the stair foot so further obstructions there are still detected.
     { position: [-1.25, -0.3], elevation: 0, foundationOnly: true },
@@ -49,7 +49,7 @@ test('Martelli preserves reachable room centres and room space on the 35 cm radi
       + Math.round((z - z0) / cell) * width + Math.round((x - x0) / cell);
     const seen = reachableCells(graph, source);
     assert.ok(seen[source], `blocked start at ${start.position}`);
-    const rooms = martelli.rooms.filter(room => room.name !== 'UNEXCAVATED / BELOW GARAGE'
+    const rooms = harlow.rooms.filter(room => room.name !== 'UNEXCAVATED / BELOW GARAGE'
       && (!start.foundationOnly || room.elevation === 0));
     const reaches = (room, includes) => seen.some((reachable, id) => reachable
       && Math.abs(graph.heights[id] - room.elevation) < 0.1 && includes(graph.point(id)));

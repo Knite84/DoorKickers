@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { maps } from '../src/maps/index.js';
-import { martelli } from '../src/maps/martelli.js';
+import { harlow } from '../src/maps/harlow.js';
 import { courtyard } from '../src/maps/courtyard.js';
 import { defaults } from '../src/rules.js';
 import { createMission, stepMission, canSee, obstacles, intersectsBox } from '../src/simulation.js';
@@ -14,11 +14,11 @@ const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const homes = state => state.guards.map(g => `${g.path[0]}|${g.pathElevations?.[0] ?? g.elevation}`);
 
 test('without a seed the fixed patrol lines and neutral guards are unchanged', () => {
-  const state = createMission(martelli, quiet);
+  const state = createMission(harlow, quiet);
   assert.equal(state.missionSeed, 0);
   state.guards.forEach((guard, index) => {
-    assert.deepEqual(guard.position, martelli.patrols[index][0]);
-    assert.equal(guard.path, martelli.patrols[index]);
+    assert.deepEqual(guard.position, harlow.patrols[index][0]);
+    assert.equal(guard.path, harlow.patrols[index]);
     assert.equal(guard.traits, undefined); assert.equal(guard.routine, undefined);
     assert.equal(sightHalfAngle(guard), Math.PI / 5);
     for (const factor of [sightRangeFactor, suspicionFactor, paceFactor, lingerFactor]) assert.equal(factor(guard), 1);
@@ -26,21 +26,21 @@ test('without a seed the fixed patrol lines and neutral guards are unchanged', (
 });
 
 test('a seed replays exactly and different seeds place guards differently', () => {
-  const a = createMission(martelli, { ...quiet, missionSeed: 4242 }), b = createMission(martelli, { ...quiet, missionSeed: 4242 });
+  const a = createMission(harlow, { ...quiet, missionSeed: 4242 }), b = createMission(harlow, { ...quiet, missionSeed: 4242 });
   assert.deepEqual(a.guards, b.guards); assert.equal(a.missionSeed, 4242);
   const layouts = new Set();
-  for (let seed = 1; seed <= 25; seed++) layouts.add(homes(createMission(martelli, { ...quiet, missionSeed: seed })).join('|'));
+  for (let seed = 1; seed <= 25; seed++) layouts.add(homes(createMission(harlow, { ...quiet, missionSeed: seed })).join('|'));
   assert.ok(layouts.size >= 24, `only ${layouts.size} distinct layouts in 25 seeds`);
 });
 
-test('every Martelli post is standable and reachable on foot from the entry', () => {
-  const state = createMission(martelli, { ...quiet, guardCount: 0 }), posts = mapPosts(martelli);
+test('every Harlow post is standable and reachable on foot from the entry', () => {
+  const state = createMission(harlow, { ...quiet, guardCount: 0 }), posts = mapPosts(harlow);
   assert.ok(posts.length >= 16);
   const entry = posts.find(p => p.name === 'entry');
   for (const post of posts) {
-    const boxes = obstacles(martelli, state.doors, state.wallPieces, true, post.elevation);
+    const boxes = obstacles(harlow, state.doors, state.wallPieces, true, post.elevation);
     assert.equal(boxes.some(box => intersectsBox(post.position, post.position, box, 0.3)), false, `${post.name} is obstructed`);
-    const route = findGuardPath(state, martelli, entry.position, entry.elevation, post.position, post.elevation);
+    const route = findGuardPath(state, harlow, entry.position, entry.elevation, post.position, post.elevation);
     assert.ok(post === entry || route.length && gap(route.at(-1).position, post.position) < 0.5, `${post.name} is unreachable`);
   }
 });
@@ -63,7 +63,7 @@ test('seeded guards start apart, on clear ground, with a round of at least two p
 
 test('critical posts are usually covered but never guaranteed', () => {
   const counts = {};
-  for (let seed = 1; seed <= 300; seed++) for (const plan of assignGuards(martelli, 3, seed)) counts[plan.pathNames[0]] = (counts[plan.pathNames[0]] ?? 0) + 1;
+  for (let seed = 1; seed <= 300; seed++) for (const plan of assignGuards(harlow, 3, seed)) counts[plan.pathNames[0]] = (counts[plan.pathNames[0]] ?? 0) + 1;
   assert.ok(counts.archive > counts['primary bath'] * 3, JSON.stringify(counts));
   assert.ok(counts.archive > 60 && counts.archive < 240, `archive guarded in ${counts.archive}/300 missions`);
   assert.ok(Object.keys(counts).length >= 20, 'some posts are never used');
@@ -88,13 +88,13 @@ test('perception widens or narrows what a guard notices; traits average out to o
 
 test('guards walk their rounds, pause to look around, and the whole run is reproducible', () => {
   const run = (seed, steps) => {
-    const rules = { ...quiet, guardCount: 5, missionSeed: seed }, state = createMission(martelli, rules);
+    const rules = { ...quiet, guardCount: 5, missionSeed: seed }, state = createMission(harlow, rules);
     state.status = 'active'; state.player = [-15, 13];
     const visited = state.guards.map(() => new Set()), paused = state.guards.map(() => false);
     let early = null;
     for (let step = 0; step < steps; step++) {
       if (step === 500) early = structuredClone(state.guards.map(g => [g.position, g.heading, g.waypoint]));
-      stepMission(state, martelli, rules, 0.05, { x: 0, z: 0 });
+      stepMission(state, harlow, rules, 0.05, { x: 0, z: 0 });
       state.guards.forEach((guard, index) => {
         guard.path.forEach((stop, n) => { if (gap(guard.position, stop) < 0.6 && Math.abs(guard.elevation - guard.pathElevations[n]) < 0.5) visited[index].add(n); });
         if (guard.routine.pauseUntil != null) paused[index] = true;
@@ -108,7 +108,7 @@ test('guards walk their rounds, pause to look around, and the whole run is repro
     assert.equal(guard.mode, 'patrol');
     assert.ok(first.visited[index].size >= 2, `guard ${index} reached ${first.visited[index].size} of ${guard.path.length} posts (${guard.pathNames})`);
     assert.ok(first.paused[index], `guard ${index} never paused`);
-    const boxes = obstacles(martelli, first.state.doors, first.state.wallPieces, true, guard.elevation);
+    const boxes = obstacles(harlow, first.state.doors, first.state.wallPieces, true, guard.elevation);
     assert.equal(boxes.some(box => intersectsBox(guard.position, guard.position, box, 0.2)), false, `guard ${index} ended inside an obstacle`);
   });
 });
@@ -129,10 +129,10 @@ test('a round interrupted by an alert resumes without skipping posts as "stuck"'
   assert.ok(guard.waypoint === waypoint || guard.routine.pauseUntil != null || gap(guard.position, guard.path[waypoint]) < 0.6);
 });
 
-test('Martelli guards can cross doorways and change floors by the half landing', () => {
-  const state = createMission(martelli, { ...quiet, guardCount: 0 });
-  const route = (from, fromY, to, toY) => findGuardPath(state, martelli, from, fromY, to, toY);
-  const posts = Object.fromEntries(mapPosts(martelli).map(p => [p.name, p]));
+test('Harlow guards can cross doorways and change floors by the half landing', () => {
+  const state = createMission(harlow, { ...quiet, guardCount: 0 });
+  const route = (from, fromY, to, toY) => findGuardPath(state, harlow, from, fromY, to, toY);
+  const posts = Object.fromEntries(mapPosts(harlow).map(p => [p.name, p]));
   for (const [a, b] of [['entry', 'archive'], ['archive', 'primary bath'], ['bedroom 4', 'bedroom 2'], ['bar', 'rear deck']]) {
     const path = route(posts[a].position, posts[a].elevation, posts[b].position, posts[b].elevation);
     assert.ok(path.length && gap(path.at(-1).position, posts[b].position) < 0.4 && Math.abs(path.at(-1).elevation - posts[b].elevation) < 0.1, `${a} -> ${b}`);

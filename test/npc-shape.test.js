@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bodySegments, guardPose } from '../src/npc-body.js';
+import { maps } from '../src/maps/index.js';
 import { restJoints, bones, boneFrames, restFrames, carry, guardLook, buildBody, poseBody, mapGuardMix, armoredKits, captiveLook, mateLook } from '../src/npc-shape.js';
 
 const close = (a, b, eps = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < eps);
-const looks = Array.from({ length: 12 }, (_, id) => guardLook('martelli', { id, armored: id === 3 }, 4242));
+const looks = Array.from({ length: 12 }, (_, id) => guardLook('harlow', { id, armored: id === 3 }, 4242));
 // Every kind of dressed body: plates and vests in different builds and extras, your teammate, the captive.
 const everyone = [...Array.from({ length: 8 }, (_, id) => guardLook('lodge', { id, armored: true, armor: id % 2 ? 'vest' : 'plate' }, 31)), mateLook, captiveLook];
 
@@ -74,10 +75,10 @@ test('the body fills the capsules: the torso and head reach most of their radius
 test('looks follow the map mix and the seed, and armoured guards wear plates', () => {
   const count = (mapId, style) => Array.from({ length: 400 }, (_, id) => guardLook(mapId, { id }, 7)).filter(l => l.style === style).length;
   assert.ok(Math.abs(count('lodge', 'tactical') / 400 - mapGuardMix.lodge.tactical) < 0.08);
-  assert.ok(Math.abs(count('martelli', 'security') / 400 - mapGuardMix.martelli.security) < 0.08);
-  assert.deepEqual(guardLook('martelli', { id: 2 }, 99), guardLook('martelli', { id: 2 }, 99));
-  assert.notDeepEqual(guardLook('martelli', { id: 2, armored: true }, 99), guardLook('martelli', { id: 2, armored: true }, 100));
-  assert.equal(guardLook('martelli', { id: 5, armored: true }, 1).vest, 'plate');
+  assert.ok(Math.abs(count('harlow', 'security') / 400 - mapGuardMix.harlow.security) < 0.08);
+  assert.deepEqual(guardLook('harlow', { id: 2 }, 99), guardLook('harlow', { id: 2 }, 99));
+  assert.notDeepEqual(guardLook('harlow', { id: 2, armored: true }, 99), guardLook('harlow', { id: 2, armored: true }, 100));
+  assert.equal(guardLook('harlow', { id: 5, armored: true }, 1).vest, 'plate');
 });
 
 test('unarmored guards share the same suit and face on every map', () => {
@@ -155,3 +156,11 @@ function checkWinding(body) {
     assert.ok(edges.size === triangles * 3 && shared > edges.size * 0.7 && volume > 0, `${part.name}: ${outward}/${total} faces point outward`);
   }
 }
+
+test('the ids the game passes find each building\'s own mix of guards', () => {
+  for (const [name, mix] of Object.entries(mapGuardMix)) {
+    const { id } = maps[name], looks = Array.from({ length: 400 }, (_, guard) => guardLook(id, { id: guard }, 7));
+    assert.ok(Math.abs(looks.filter(look => look.style === 'tactical').length / 400 - mix.tactical) < 0.08, id);
+    assert.deepEqual(guardLook(id, { id: 2, armored: true }, 99), guardLook(name, { id: 2, armored: true }, 99));
+  }
+});

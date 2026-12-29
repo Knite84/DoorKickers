@@ -27,8 +27,8 @@ These are the numbers to beat. All 378 automated tests passed.
 | .50 BMG against a nightstand, desk or bookcase | Stopped, the same as 9mm |
 | Unarmed player who just runs for the archive, up to 8 guards | Won 72 of 72, unhurt |
 | Unarmed player who walks, 8 guards | Won 16 of 16, unhurt |
-| Armed player who never fires, Martelli | Won 16 of 24 with 3 guards, 8 of 24 with 8 |
-| Martelli mission length, running | About 10 seconds |
+| Armed player who never fires, Harlow | Won 16 of 24 with 3 guards, 8 of 24 with 8 |
+| Harlow mission length, running | About 10 seconds |
 | Guard hit rate on a walking player | 91% at 4 m, 60% at 7 m, 28% at 15 m |
 | Frame time at 1920x1080, Low / Medium / High | 10.6–13.5 / 12.6–15.4 / 15.6–19.3 ms (60 fps needs 16.7) |
 | In play on Medium at 1600x900, 6 guards | 13.9 ms at spawn, 15.9 ms in a fight, slowest 5% over 33 ms |
@@ -67,9 +67,9 @@ S is one or two steps, M is three to five, L is six or more or needs a design de
 
 **Bugs found**
 
-- **Guards go to the wrong floor.** Upstairs footsteps arrive at a height of exactly 3.2 m, but the check is "greater than 3.2", so guards are sent to the ground floor. Confirmed on Martelli and the lodge. Two lines, in `alertGuards` and `hearFootstep` in `src/combat.js`.
+- **Guards go to the wrong floor.** Upstairs footsteps arrive at a height of exactly 3.2 m, but the check is "greater than 3.2", so guards are sent to the ground floor. Confirmed on Harlow and the lodge. Two lines, in `alertGuards` and `hearFootstep` in `src/combat.js`.
 - **Guard bullets follow different rules from yours.** They stop at drywall without marking it, and pass through intact glass without breaking it. The full fix is in effort 7; breaking the glass can be done now.
-- **The map description stays on screen** from deployment until some other message replaces it (see [screenshot](audit/hud-at-spawn.jpg)).
+- **The map description stays on screen** from deployment until some other message replaces it.
 
 **Steps**
 
@@ -106,7 +106,7 @@ S is one or two steps, M is three to five, L is six or more or needs a design de
 - An unarmed player can ignore every guard and win every time. Guards "detain" but never restrict you. The README says this is deliberate for the prototype; it has now become the winning strategy.
 - All four maps have the same objective: collect one archive and leave.
 - The debrief lists statistics but gives no result to improve on, and has no one-click retry.
-- The default map is a two-room box, while Martelli, by far the richest map, has to be chosen.
+- The default map is a two-room box, while Harlow, by far the richest map, has to be chosen.
 
 **Goal:** a mission you can fail, do well, and want to replay.
 
@@ -117,20 +117,20 @@ S is one or two steps, M is three to five, L is six or more or needs a design de
 3. **Mission results.** Time, noise, casualties, injuries and whether you were seen, shown as separate results with your personal best. No single score: `DESIGN.md` says not to penalise how people choose to play.
 4. **Objectives as data.** A mission becomes a list of goals instead of one fixed archive. Start with two new types: *rescue* (lead someone out) and *clear* (every guard down or surrendered).
 5. **Optional constraints:** no kills, never seen, time limit.
-6. **Three authored Martelli missions** using the pieces above, with Martelli as the default map.
+6. **Three authored Harlow missions** using the pieces above, with Harlow as the default map.
 7. **Planning that carries into play:** draw a route on the floor plan and see it on the tactical map. This is the start of the "Door Kickers" idea itself.
 
 **Files:** `src/simulation.js`, `src/guard-ai.js`, `src/debrief.js`, `src/screens.js`, `src/plan-view.js`, `src/maps/`, and a new `src/objectives.js`.
 
 **Steps 1 and 2 built 2026-12-21, awaiting the owner's check** (tuning in `src/arrest.js`). Arrests alone left the runner winning 69% of missions against 3 guards. The cause was recognition: suspicion grew at the same rate at any distance, and in every run nobody noticed, the bot had passed within 0.6 m of a guard. Guards now recognise you faster up close (rule `closeNotice`, default 0.5, `src/noticing.js`).
 
-Missions won unarmed on Martelli, 3 and 8 guards: running 0% and 0%; creeping with a varied plan 67% and 35%. The planned bot's bumps are ignored, as if it had stepped round guards. At strength 1 the same bot won 19% and 0%. Earlier figures for creeping (94% to 100%) are not comparable: that bot was walking through guards.
+Missions won unarmed on Harlow, 3 and 8 guards: running 0% and 0%; creeping with a varied plan 67% and 35%. The planned bot's bumps are ignored, as if it had stepped round guards. At strength 1 the same bot won 19% and 0%. Earlier figures for creeping (94% to 100%) are not comparable: that bot was walking through guards.
 
 Still open: how hard this feels to a person, and armed play. The armed bot, which never fires, fell from 77% to 2% against 3 guards.
 
 **Steps 3, 4 and 5 built 2026-12-21, awaiting the owner's check.** Goals are in `src/objectives.js`, the captive in `src/captive.js`, personal bests in `src/records.js`. A captive follows the exact path you walked, can be hurt only by the player, and their death ends the mission. Breaking a challenge never ends a mission.
 
-**Step 6 built 2026-12-21, awaiting the owner's check.** Three designed missions in `src/missions.js`: The Ledger (take it, dusk, 3 guards), The Guest (rescue, night, 4 guards) and Closing Time (clear, day, 8 guards, two in plates). Martelli and The Ledger are the defaults for a new player. The guards a briefing describes are always there; the others are drawn at random.
+**Step 6 built 2026-12-21, awaiting the owner's check.** Three designed missions in `src/missions.js`: The Ledger (take it, dusk, 3 guards), The Guest (rescue, night, 4 guards) and Closing Time (clear, day, 8 guards, two in plates). Harlow and The Ledger are the defaults for a new player. The guards a briefing describes are always there; the others are drawn at random.
 
 Missions won by the test players, 48 each: The Ledger 60% and The Guest 19%, creeping, unarmed, with no equipment, backing away from guards; Closing Time 60%, all-out fighting without cover. These are bots, not people: use them to compare versions, not to predict how hard a mission feels.
 
@@ -237,7 +237,7 @@ The evidence below describes the game before this change.
 
 ## 6. Menus and HUD
 
-**Evidence** ([loadout](audit/loadout-screen.jpg), [in play](audit/first-person-weapon.jpg))
+**Evidence**
 
 - The loadout screen shows 14% of its list at once. Mission settings and paragraphs fill the rest.
 - A rifle and a DMR share the same silhouette. No gun shows damage, recoil or handling, so you can't compare.
@@ -306,7 +306,7 @@ The evidence below describes the game before this change.
 
 **Done when:** High stays under 14 ms at 1080p, the slowest 5% of frames in a fight stay under 20 ms, and draw instructions are at least halved.
 
-**Measured again (2026-12-23), for weaker machines.** Hidden Chrome on the owner's computer (RTX 4070 SUPER), Martelli unless said. No weak machine was tested: the processor was slowed 4 to 6 times, and pixels were drawn by the processor to see which effects cost most. Step 1 above is done (effort 9). These are the figures from before the changes listed under **Built** below.
+**Measured again (2026-12-23), for weaker machines.** Hidden Chrome on the owner's computer (RTX 4070 SUPER), Harlow unless said. No weak machine was tested: the processor was slowed 4 to 6 times, and pixels were drawn by the processor to see which effects cost most. Step 1 above is done (effort 9). These are the figures from before the changes listed under **Built** below.
 - **Low is no faster than Medium** here: 11.0 against 10.7 ms of work a frame, 517 against 539 draw instructions. It only lowers the picture size and drops two effects.
 - **Relighting never rests.** Guards working doors changed the light 8 times in 15 s, and 73% of frames spent up to 3 ms on it. The slice is per frame, so slow machines take longest: at under 2 frames a second it had not finished after 30 s.
 - **Small separate objects.** Skipping about 200 plain boxes and cones (window frames, trees) took draw instructions from 576 to 373 and work from 4.5 to 3.3 ms. Joining them should come close.
@@ -314,7 +314,7 @@ The evidence below describes the game before this change.
 - With relighting moved away, those objects skipped and shadows every third frame, work fell by about a third at 6 times slower (about 15 to 10.6 ms, three rounds).
 - **Surface shading is most of the pixel cost:** a plain shader took a Low frame from 672 to 222 ms when the processor drew it. Drawing depth first did not help.
 - **The title and planning screens** cover the building, yet it is still drawn behind them as fast as the screen allows (160 a second here).
-- **Deploying to Martelli takes 4.6 to 5.8 s:** about 2.5 s is the first picture (mostly preparing shaders, 56 to 64 of them) and about 1.1 s is light, worked out twice.
+- **Deploying to Harlow takes 4.6 to 5.8 s:** about 2.5 s is the first picture (mostly preparing shaders, 56 to 64 of them) and about 1.1 s is light, worked out twice.
 
 **Built (2026-12-23): the speed-ups that leave the look alone.**
 - **Light in the background:** `src/light-field.js` does the sums and `src/light-worker.js` runs them. The last 8 results are kept, since guards work the same few doors. Without a worker the page does it as before.
@@ -325,8 +325,8 @@ The evidence below describes the game before this change.
 
 | Building | Work a frame | Slowest 5% | Draw instructions | Time to start |
 |---|---|---|---|---|
-| Martelli | 18.7 → 14.2 ms | 28.2 → 21.5 ms | 516 → 324 | 7.0 → 2.7 s |
-| New Haven | 17.4 → 13.7 ms | 29.1 → 21.1 ms | 498 → 304 | 7.1 → 2.8 s |
+| Harlow | 18.7 → 14.2 ms | 28.2 → 21.5 ms | 516 → 324 | 7.0 → 2.7 s |
+| Fenwick House | 17.4 → 13.7 ms | 29.1 → 21.1 ms | 498 → 304 | 7.1 → 2.8 s |
 | Lodge | 9.3 → 8.1 ms | 13.0 → 10.8 ms | 315 → 121 | 1.4 → 1.6 s |
 
 - Memory in use rose by roughly 40 MB in the big houses; not looked into.
@@ -335,7 +335,7 @@ The evidence below describes the game before this change.
 
 ## 9. Firearm models
 
-**Evidence:** 33 models use 1,078 boxes, 145 cylinders and no other shape. The six rifles have almost the same outline. In first person you mostly see the back of the stock and a flat green box for an arm ([screenshot](audit/first-person-weapon.jpg)).
+**Evidence:** 33 models use 1,078 boxes, 145 cylinders and no other shape. The six rifles have almost the same outline. In first person you mostly see the back of the stock and a flat green box for an arm.
 
 **Recommendation:** keep making guns in code, but with better shapes. The free packs I found are generic guns in formats that need converting. They wouldn't give you a recognisable HK416 or Mk 23.
 
@@ -371,7 +371,7 @@ The evidence below describes the game before this change.
 
 ## 10. Guard models
 
-**Evidence** ([screenshot](audit/guard-3m.jpg)): the new suited guard holds up at 2–3 m. But every unarmored guard is now identical, the armored guard has a long neck and small head, the pistol sits beside the hands when aiming, and a fallen body folds into a heap. This is the second full rewrite by the same method.
+**Evidence:** the new suited guard holds up at 2–3 m. But every unarmored guard is now identical, the armored guard has a long neck and small head, the pistol sits beside the hands when aiming, and a fallen body folds into a heap. This is the second full rewrite by the same method.
 
 **Recommendation:** don't start a third rewrite. Finish what's there, then run one fair trial against a ready-made body.
 
@@ -412,7 +412,7 @@ The evidence below describes the game before this change.
 An independent review then found 11 faults, all fixed and, apart from the rubble that stayed between missions, the arrest hold and the smaller hitches, covered by tests. The ones that shaped the design:
 
 - A person never stops a door half way. Opened by hand it moves them aside for a moment and then goes past; only a kick hurts. So a door always looks as open or shut as it is.
-- Guards give a barricade 4 seconds without getting anywhere, then knock the piece over. In 603 trials on Martelli and 195 on a small map, every guard got through.
+- Guards give a barricade 4 seconds without getting anywhere, then knock the piece over. In 603 trials on Harlow and 195 on a small map, every guard got through.
 - Guards could never open the garage door from its ends, and could get stuck stepping off the drive. Both were older faults. The garage door now goes up and over.
 - While a piece slides, routes and shadows are refreshed about once a second, which costs a short frame of about 18 ms. Refreshing only the cells round the piece would remove it.
 
@@ -442,7 +442,7 @@ The evidence below describes the game before this change.
 
 The sound system is built, but the polish plan still lists it as unchecked, and I can't hear it.
 
-1. The owner plays one Martelli mission with headphones and notes anything wrong, using the list in `HANDOFF.md`.
+1. The owner plays one Harlow mission with headphones and notes anything wrong, using the list in `HANDOFF.md`.
 2. Fix the top three.
 3. Give each calibre its own report, from the effort 4 table, so guns can be told apart by ear.
 

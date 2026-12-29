@@ -18,6 +18,7 @@ import { stepWounds } from './guard-wounds.js';
 import { stepWeapon, weaponReady, afterShot } from './guard-weapon.js';
 import { pullTrigger } from './guard-guns.js';
 import { stepRadio } from './guard-radio.js';
+import { endPursuit, openPace, stepDuty } from './guard-duty.js';
 
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const eye = guardEye;
@@ -84,6 +85,7 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
   stepRadio(state);
   let leader = priorLeader && !playerArmed ? priorLeader : null;
   state.detainingGuardId = null;
+  if (map.outside) endPursuit(state, map);
   const candidates = state.guards.some(g => g.health > 0 && state.elapsed >= (g.nextEvidenceAt ?? 0)) ? evidence(state, map) : [];
   for (const guard of state.guards) {
     guard.aimTarget = null; guard.seesPlayer = false;
@@ -160,13 +162,15 @@ export function stepGuards(state, map, rules, delta, { canSee, movePlayer }) {
       if (arrestsOn(rules) && guard.target && gap(guard.position, state.player) > arrest.grip) walk(guard, guard.target, followSpeed(rules), state, map, delta, movePlayer);
       guard.heading = Math.atan2(state.player[1] - guard.position[1], state.player[0] - guard.position[0]);
     }
+    // When the trouble is off the lot, some hold the house instead of going after it.
+    else if (stepDuty(state, map, guard, rules, (target, speed) => walk(guard, target, speed, state, map, delta, movePlayer))) { /* Holding, or on the way back. */ }
     else if (guard.target) {
       const stop = guard.mode === 'gather' ? 2.6 : guard.target.kind === 'player' && !armed && seen ? 1.4 : 0.45;
       const multiplier = guard.mode === 'gather' ? 0.45 : guard.mode === 'pursue' ? 1.6 : 0.85;
       // They run down someone they believe is unarmed, and advance with care on a weapon.
       const sprints = arrestsOn(rules) && guard.mode === 'pursue' && guard.target.armed === false;
       const blockedRendezvous = guard.mode === 'gather' && !segmentClear(state, map, eye(guard), [guard.target.position[0], guard.target.elevation + 1.5, guard.target.position[1]]);
-      if (gap(guard.position, guard.target.position) > stop || Math.abs(elevation(guard) - guard.target.elevation) > 0.5 || blockedRendezvous) walk(guard, guard.target, sprints ? chaseSpeed(rules) : rules.patrolSpeed * multiplier, state, map, delta, movePlayer);
+      if (gap(guard.position, guard.target.position) > stop || Math.abs(elevation(guard) - guard.target.elevation) > 0.5 || blockedRendezvous) walk(guard, guard.target, sprints ? chaseSpeed(rules) : rules.patrolSpeed * multiplier * openPace(map, guard), state, map, delta, movePlayer);
       else if (guard.mode !== 'gather') {
         // There, and nobody about: look one way and then another. A new report starts it over.
         if (guard.mode !== 'search' || guard.searching?.target !== guard.target) guard.searching = { target: guard.target, since: state.elapsed, base: guard.heading, arc: looking.search, seed: (guard.id ?? 0) + Math.floor(state.elapsed) };
