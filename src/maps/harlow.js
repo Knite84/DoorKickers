@@ -507,7 +507,7 @@ for (const [at, reason] of [[586, 'The sectional is pushed against this window. 
 
 export const harlow = {
   version: 2, id: 'harlow-01', name: 'Harlow House', stamp: 'HARLOW HOUSE · MAIN + FOUNDATION · LAKE ↑',
-  description: 'Enter from the front walk on Main, explore the great room and bedroom wing, then take the return staircase down to Foundation. Retrieve the archive from the utility room behind the mechanical door and return to the front walk. Layout traced from the supplied plans; scale and furnishings are approximate. Plan-up faces the lake, south in the north-up aerial.',
+  description: 'Enter from the front walk on Main, explore the great room and bedroom wing, then take the return staircase down to Foundation. Retrieve the archive from the utility room behind the mechanical door and return to the front walk. The lake is behind the house, to the south.',
   // The back lawn runs well past the deck stairs (they end at z -12.8) to the shore at z -25.
   bounds: { minX: -16, maxX: 16, minZ: -27, maxZ: streetEdge },
   // Plan up is the lake side, which faces south: the HUD compass reads S there.
