@@ -9,6 +9,7 @@ import { schema, defaults, settingsRules, sandboxRules, ruleText, restoreSavedRu
 import { buildings, maps, resolveMap } from './maps/index.js';
 import { createMission, stepMission, interact, distance, movementGait, topMoveSpeed, toggleCrouch, jump } from './simulation.js';
 import { createScene } from './scene.js';
+import { targetHouse } from './map-navigation.js';
 import { fireWeapon, reload } from './weapons.js';
 import { weaponReady, drawWindow, handlingFor as weaponHandling } from './weapon-handling.js';
 import { createGunAudio } from './audio.js';
@@ -46,8 +47,17 @@ app.innerHTML = `
       <canvas id="world" tabindex="0" aria-label="3D mission. Movement, view, inventory and the other controls are listed in the control hints and can be changed in Settings."></canvas>
       <div id="crosshair" data-style="plus" aria-hidden="true"></div><div id="hit-marker" aria-hidden="true">×</div>
       <div id="scope-overlay" hidden aria-label="Scope"><div class="scope-reticle"></div><span id="scope-zoom">4×</span></div><div id="damage-overlay" aria-hidden="true"></div><div id="flash-overlay" aria-hidden="true"></div>
+      <div id="map-markers" hidden aria-hidden="true">
+        <div id="map-target-marker" class="map-marker target"><i></i><span></span></div>
+        <div id="map-player-marker" class="map-marker player"><i></i><span>You</span></div>
+      </div>
       <section id="map-banner" hidden aria-label="Tactical map controls">
         <strong>Tactical map</strong><span id="map-help"></span>
+        <div class="map-navigation" role="group" aria-label="Map navigation">
+          <button id="map-zoom-out" aria-label="Zoom out">−</button><button id="map-zoom-in" aria-label="Zoom in">+</button>
+          <button id="map-overview">Overview</button><button id="map-center">Center on me</button><button id="map-house">Target house</button>
+        </div>
+        <p id="map-target-status"></p>
         <div class="map-facts"><span>Guards down</span><strong id="map-kills">0 of 0</strong><span>Support funds</span><strong id="funds">$1,000</strong><span>Up on the map</span><strong id="map-up">North</strong></div>
         <div class="map-floor-controls"><label for="map-floor">Viewing floor</label><select id="map-floor"></select><button id="floor-toggle" title="Cycle the displayed floor">Next floor</button></div>
         <div id="map-route" hidden><p id="route-next" role="status"></p><button id="route-skip">Skip this point</button></div>
@@ -112,6 +122,7 @@ function updateMapLabels() {
   $('#map-floor').replaceChildren(...floors.map((floor, index) => new Option(floor.name, String(index))));
   $('#map-floor').disabled = floors.length < 2;
   $('#floor-toggle').hidden = floors.length < 2;
+  $('#map-house').hidden = !map.area;
 }
 updateMapLabels();
 // Each deployment draws a fresh seed unless one is pinned in the rules.
@@ -245,12 +256,72 @@ function renderHints() {
     row('Move', ...move), row('Run', names.run), row('Creep', names.creep), row('Crouch', names.crouch), row('Jump', names.jump), row('Use', names.interact), row('Kick or push', names.shove), row('Take cover', names.cover), row('Lean out', names.peek),
     row('Fire', 'Left click'), row('Aim', names.aim, 'Right click'), row('Melee', names.melee, 'Middle click'), row('Reload', names.reload), row('Holster', names.holster), row('Night vision', names.nightvision), row('Thermals', names.thermal), row('Detonate', names.detonate),
     ...(state.mate ? [row('Teammate: go or hold', names.mateGo), row('Teammate: follow', names.mateFollow)] : []), row('Your kit', 'Tab'), row('Map', names.map), row('View from above', names.view), row('Pause', names.pause)]);
-  $('#map-help').textContent = `Everything waits. ${names.map} goes back.`; $('#floor-toggle').textContent = `Next floor (${names.floor})`;
+  $('#map-help').textContent = `Scroll to zoom · Drag or arrow keys to pan · ${names.map} to return. Mission paused.`; $('#floor-toggle').textContent = `Next floor (${names.floor})`;
 }
 renderHints(); applySettings();
 let view = 'first', mapOpen = false, mapWasActive = false, firing = false, captureFailed = false, hitUntil = 0, menuVisible = false, aimed = false, scopeZoom = 4;
 let waitingClick = null;   // the gun a click is waiting for (clickWaits in combat-input.js)
 const canvas = $('#world');
+let mapDrag = null;
+function endMapDrag() {
+  const id = mapDrag?.id;
+  mapDrag = null;
+  canvas.classList.remove('map-dragging');
+  if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+canvas.addEventListener('pointerdown', event => {
+  if (!mapOpen || event.button !== 0 || mapDrag) return;
+  event.preventDefault();
+  canvas.focus();
+  mapDrag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  try { canvas.setPointerCapture(event.pointerId); } catch { endMapDrag(); }
+  canvas.classList.toggle('map-dragging', !!mapDrag);
+});
+canvas.addEventListener('pointermove', event => {
+  if (!mapOpen || mapDrag?.id !== event.pointerId) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width && rect.height) scene?.mapPan((event.clientX - mapDrag.x) / rect.width, (event.clientY - mapDrag.y) / rect.height);
+  mapDrag.x = event.clientX; mapDrag.y = event.clientY;
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, event => {
+  if (mapDrag?.id === event.pointerId) endMapDrag();
+});
+window.addEventListener('blur', endMapDrag);
+$('#map-zoom-out').addEventListener('click', () => scene?.mapZoom(1.35));
+$('#map-zoom-in').addEventListener('click', () => scene?.mapZoom(1 / 1.35));
+$('#map-overview').addEventListener('click', () => scene?.mapOverview());
+$('#map-center').addEventListener('click', () => scene?.mapCenter(state.player));
+$('#map-house').addEventListener('click', () => scene?.mapHouse());
+function drawMapMarkers() {
+  if (!scene) return;
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height) return;
+  const place = (marker, point, heading, label) => {
+    const [x, y] = scene.mapProject(point);
+    const offscreen = x < 0 || x > 1 || y < 0 || y > 1;
+    const margin = marker.id === 'map-target-marker' ? 100 : 55;
+    const px = offscreen ? Math.max(margin, Math.min(width - margin, x * width)) : x * width;
+    const py = offscreen ? Math.max(34, Math.min(height - 34, y * height)) : y * height;
+    marker.style.left = `${px}px`; marker.style.top = `${py}px`;
+    marker.classList.toggle('offscreen', offscreen);
+    marker.classList.toggle('near-left', px < margin);
+    marker.classList.toggle('near-right', px > width - margin);
+    marker.classList.toggle('near-top', py < 30);
+    marker.classList.toggle('near-bottom', py > height - 30);
+    marker.querySelector('i').style.transform = `rotate(${offscreen ? Math.atan2(x * width - px, py - y * height) : heading}rad)`;
+    const caption = marker.querySelector('span'), text = label + (offscreen ? ' (off map)' : '');
+    if (caption.textContent !== text) caption.textContent = text;
+  };
+  place($('#map-player-marker'), state.player, scene.mapHeading(), 'You');
+  const target = targetHouse(map), walk = state.goals?.includes('walk');
+  $('#map-target-marker').hidden = !target;
+  if (target) {
+    const label = walk ? map.house : `Target: ${map.house}`;
+    place($('#map-target-marker'), target, 0, label);
+    const text = `${label} · ${Math.round(distance(state.player, target))} m away`;
+    if ($('#map-target-status').textContent !== text) $('#map-target-status').textContent = text;
+  } else $('#map-target-status').textContent = '';
+}
 function releaseMouse() {
   firing = false;
   held.delete(bindings.peek); setPlayerPeek(state,map,false);
@@ -309,9 +380,10 @@ function toggleMap() {
   mapOpen = !mapOpen;
   if (mapOpen) {
     mapWasActive = state.status === 'active'; state.status = 'paused'; held.clear(); releaseMouse();
-  } else if (mapWasActive) state.status = 'active';
-  scene?.setMap(mapOpen);
+  } else { endMapDrag(); if (mapWasActive) state.status = 'active'; }
+  scene?.setMap(mapOpen, state);
   $('#map-banner').hidden = !mapOpen;
+  $('#map-markers').hidden = !mapOpen;
   $('.viewport').classList.toggle('map-open', mapOpen);
   canvas.focus();
   message('');
@@ -356,9 +428,10 @@ function toggleAim() {
 // between the primary and alternate weapons. A short cooldown keeps one trackpad swipe to one step.
 let wheelReadyAt = 0;
 canvas.addEventListener('wheel', event => {
+  if (mapOpen || menuVisible || view !== 'first' || state.status !== 'active') return;
   const scope = equippedWeapon(state)?.scope;
   if (aimed && scope) { event.preventDefault(); scopeZoom = Math.max(scope[0], Math.min(scope[1], scopeZoom - Math.sign(event.deltaY))); return; }
-  if (view !== 'first' || mapOpen || menuVisible || state.status !== 'active' || !event.deltaY) return;
+  if (!event.deltaY) return;
   event.preventDefault();
   const now = performance.now();
   if (now < wheelReadyAt) return;
@@ -484,8 +557,9 @@ async function deploy({ again = false } = {}) {
     held.clear(); state = createMission(map, setup, loadout); resetStats(); scene?.resetScale();
     timelineHolder.current = createTimeline(); run = startRun(state, map, routeFor(map));
     giveRoute(state, routeFor(map, 'mate')); if (state.mate && !state.mate.points.length) orderMate(state, 'follow'); mateRun = state.mate ? startRun(state, map, state.mate.points, 'mate') : null; mateSaid = null; renderHints();
-    mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
+    endMapDrag(); mapOpen = false; firing = false; aimed = false; scene.reset(state.spawnYaw); scene.setMap(false);
     $('#map-banner').hidden = true;
+    $('#map-markers').hidden = true;
     $('.viewport').classList.remove('map-open');
     progress.stage(1); await nextFrame(); await prepareScene();
     progress.stage(2);
@@ -646,6 +720,11 @@ window.addEventListener('keydown', event => {
   }
   if (action === 'pause' && !event.repeat && !event.target.closest?.('input, select')) { pause(); return; }
   if (event.target.closest?.('input, select, button, a')) return;
+  if (mapOpen) {
+    const pan = { ArrowLeft: [.08, 0], ArrowRight: [-.08, 0], ArrowUp: [0, .08], ArrowDown: [0, -.08] }[event.code];
+    if (pan) { event.preventDefault(); scene?.mapPan(...pan); }
+    return;
+  }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight'].includes(event.code) || event.ctrlKey) event.preventDefault();
   held.add(event.code);
   if (event.repeat) return;
@@ -798,6 +877,7 @@ function frame(now) {
   captureStatus.hidden = !scene?.capturingLight();
   if (scene) $('#map-floor').value = String(scene.getFloor());
   if (mapOpen) {
+    drawMapMarkers();
     $('#map-kills').textContent = `${state.kills} of ${state.guards.length}${state.surrenders ? `, ${state.surrenders} surrendered` : ''}`;
     $('#funds').textContent = `$${state.budget.toLocaleString()}`;
   }

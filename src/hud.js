@@ -7,6 +7,7 @@ import { shoveTarget } from './shove.js';
 import { holdWarning } from './arrest.js';
 import { mateLine } from './teammate.js';
 import { createPictures } from './hud-pictures.js';
+import { createMinimap } from './minimap.js';
 
 const TICKS = 30, MARKS = 4, RADIUS = 60;
 const STRIP = 70;   // how far to each side the compass reaches, in degrees
@@ -26,6 +27,10 @@ export const hudMarkup = `<div class="hud" id="hud">
     <div id="alert" data-hud="alert" data-level="0" role="status"><span></span><i class="hud-bar"><b></b></i></div>
   </div>
   <div class="hud-corner"><p id="guard-radio" hidden role="status" aria-live="polite"><span></span><q></q></p></div>
+  <div id="hud-minimap" class="hud-minimap hud-plate" hidden role="group" aria-label="Minimap">
+    <div class="minimap-map"><canvas id="minimap-canvas" width="360" height="360" aria-label="Local map, centered on your position"></canvas><b id="minimap-up"></b><span id="minimap-range"></span></div>
+    <div class="minimap-caption"><span id="minimap-location"></span><strong id="minimap-goal"></strong></div>
+  </div>
   <div class="hud-keys hud-plate" id="hud-keys" data-hud="keys"></div>
   <div class="hud-middle">
     <div id="detainment-banner" class="hud-plate" hidden role="status"><strong></strong><span></span><i class="hud-bar"><b></b></i></div>
@@ -46,6 +51,7 @@ export const hudMarkup = `<div class="hud" id="hud">
 
 export function createHud(root) {
   const $ = selector => root.querySelector(selector), pictures = createPictures();
+  const minimap = createMinimap($('#minimap-canvas'));
   // Writes to the page only when something is different: this runs every frame.
   const drawn = new Map();
   function put(name, value, write) { if (drawn.get(name) !== value) { drawn.set(name, value); write(value); } }
@@ -193,6 +199,13 @@ export function createHud(root) {
       const vague = !pointed && !busy && marks.length > 0 && !marks[0].sure;
       const showing = { ...shows, alert: shows.alert || vague };
       for (const panel of panels) put(`${panel.id} on`, String(!!showing[panel.dataset.hud] && !view.mapOpen), v => { panel.dataset.on = v; });
+      const showMinimap = settings.minimap && !busy && !view.mapOpen;
+      hide('#hud-minimap', !showMinimap);
+      if (showMinimap) {
+        const mini = minimap.draw(state, map);
+        if (mini) { text('#minimap-up', mini.up); text('#minimap-range', mini.range); text('#minimap-goal', mini.status); mark('#minimap-goal', 'kind', mini.kind); }
+        text('#minimap-location', view.floor ?? map.name);
+      }
 
       mark('#alert', 'level', vague ? 1 : alert.level); text('#alert span', vague ? 'Someone is noticing you' : alerts[alert.level]);
       hide('#alert i', !vague); if (vague) fill('#alert b', marks[0].fill);

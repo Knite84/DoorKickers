@@ -13,6 +13,7 @@ export const settingsSchema = {
   footstepSounds: { label: 'Footstep sounds', group: 'Audio', value: true },
   hudScale: { label: 'HUD scale', group: 'Interface', min: 0.75, max: 1.5, step: 0.05, value: 1, unit: '×' },
   hud: { label: 'HUD', group: 'Interface', options: ['quiet', 'always on'], value: 'quiet' },
+  minimap: { label: 'Show minimap', group: 'Interface', value: true },
   noticeMarks: { label: 'Show which way a guard is noticing you from', group: 'Interface', value: true },
   goalMark: { label: 'Mark the goal on the compass', group: 'Interface', value: true },
   crosshair: { label: 'Crosshair', group: 'Interface', options: ['plus', 'dot', 'ring', 'none'], value: 'plus' },

@@ -76,12 +76,12 @@ export function drawPlan(ctx, map, level, width, height, colors = {}, marks = ma
   ctx.font = '600 12px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c.label ?? c.wall;
   if (c.label) for (const { lines, x, z } of roomNames((map.rooms ?? []).filter(room => levelOf(room.elevation) === level), fit)) lines.forEach((line, i) => ctx.fillText(line, x, z + 4 + (i - (lines.length - 1) / 2) * 13));
   const exit = map.extraction;
-  if (exit && levelOf(exit.elevation) === level && onPlan(map, exit)) {
+  if (c.exitMarker !== false && exit && levelOf(exit.elevation) === level && onPlan(map, exit)) {
     ctx.strokeStyle = c.exit; ctx.lineWidth = 2; ctx.beginPath();
     ctx.arc(fit.x(exit.position[0]), fit.z(exit.position[1]), Math.max(9, exit.radius * fit.scale), 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = c.exit; if (c.label) ctx.fillText('EXIT', fit.x(exit.position[0]) + 30, fit.z(exit.position[1]) + 3);
   }
-  for (const [id, entry] of Object.entries(map.entries ?? {})) {
+  for (const [id, entry] of c.entryMarkers === false ? [] : Object.entries(map.entries ?? {})) {
     if (!entry.position || levelOf(entry.elevation) !== level || !onPlan(map, entry)) continue;
     ctx.fillStyle = c.mark; ctx.beginPath(); ctx.arc(fit.x(entry.position[0]), fit.z(entry.position[1]), !entryPoint || id === entryPoint ? 6 : 3, 0, Math.PI * 2); ctx.fill();
   }
@@ -112,7 +112,7 @@ export function drawArea(ctx, map, width, height, colors = {}, entryPoint = null
   for (const lot of area.lots) { ctx.fillStyle = lot.position[0] === origin[0] && lot.position[2] === origin[1] ? c.full : c.house; trace(houseOutline(lot), true); ctx.fill(); }
   ctx.restore();
   const spots = Object.entries(map.entries).map(([id, { position: [x, z] }]) => ({ id, x: fit.x(x + origin[0]), y: fit.z(z + origin[1]) }));
-  for (const { id, x, y } of spots) {
+  for (const { id, x, y } of c.entryMarkers === false ? [] : spots) {
     ctx.fillStyle = id === entryPoint ? c.chosen : c.mark; ctx.strokeStyle = '#fff8e8'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, id === entryPoint ? 10 : 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }

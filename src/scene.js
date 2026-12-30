@@ -47,6 +47,7 @@ import { createRouteVisual } from './route-visual.js';
 import { fitSunShadow, tuneSunShadow } from './scene-shadows.js';
 import { createGpuTimer, renderWithInfo } from './performance-stats.js';
 import { wallVisible, trimVisible } from './structure-visibility.js';
+import { createMapNavigation } from './map-navigation.js';
 
 // Asset boundary: replace these factories with GLB-backed factories later.
 // The simulation only knows positions and collision boxes, never meshes.
@@ -74,6 +75,13 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   scene.add(firstPerson);
   const mapCamera = new THREE.OrthographicCamera(-17, 17, 14, -14, 0.1, 100);
   mapCamera.position.set(middleX, 45, middleZ); mapCamera.up.set(0, 0, -1); mapCamera.lookAt(middleX, 0, middleZ);
+  const mapNavigation = createMapNavigation(map.bounds, outside?.limits ?? map.bounds);
+  function syncMapCamera() {
+    const { position: [x, z], span, aspect } = mapNavigation.view;
+    mapCamera.position.set(x, 45, z);
+    mapCamera.left = -span * aspect / 2; mapCamera.right = span * aspect / 2;
+    mapCamera.top = span / 2; mapCamera.bottom = -span / 2; mapCamera.updateProjectionMatrix();
+  }
   let lookSensitivity = 1, lookInvert = 1, roofShown = true;
   let view = 'first', mapOpen = false, yaw = -0.55, pitch = 0, selectedLevel = 0;
   // Weapon handling (src/weapon-handling.js): springs, aim blend, sway and muzzle climb.
@@ -645,8 +653,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     camera.left = -halfHeight * aspect; camera.right = halfHeight * aspect;
     camera.top = halfHeight; camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
-    mapCamera.left = -halfHeight * aspect; mapCamera.right = halfHeight * aspect;
-    mapCamera.top = halfHeight; mapCamera.bottom = -halfHeight; mapCamera.updateProjectionMatrix();
+    mapNavigation.resize(width, height); syncMapCamera();
   }
   function setGraphics(nextPreset) {
     const previousPreset = preset;
@@ -688,6 +695,12 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   const zoomWheel = e => {
     if (view === 'first' && !mapOpen) return;
     e.preventDefault();
+    if (mapOpen) {
+      const rect = canvas.getBoundingClientRect();
+      const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rect.height : 1);
+      mapNavigation.zoom(Math.exp(THREE.MathUtils.clamp(delta * .002, -2, 2)), (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height);
+      syncMapCamera(); return;
+    }
     camera.zoom = THREE.MathUtils.clamp(camera.zoom - e.deltaY * 0.001, 0.7, 1.65);
     camera.updateProjectionMatrix();
   };
@@ -698,8 +711,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
   function followFromAbove(position) {
     if (!position && !followed) return;
     const [x, z] = position ?? [middleX, middleZ];
-    camera.position.set(x, 32, z + 25); mapCamera.position.set(x, 45, z);
-    if (followed !== !!position) { mapCamera.zoom = position ? 0.4 : 1; mapCamera.updateProjectionMatrix(); }
+    camera.position.set(x, 32, z + 25);
     followed = !!position;
   }
   function draw(state, rules, dt, controls = {}) {
@@ -807,7 +819,6 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     wicks = worldTools.sync(state, overview ? 3 : 1);
     const exposed=playerEye(state);
     player.position.set(state.player[0], state.playerY ?? 0, state.player[1]); player.scale.y = state.playerCover&&!state.playerCover.peeking ? 0.51 : state.crouched&&!state.playerCover ? 0.65 : 1;
-    if (outside) player.scale.x = player.scale.z = mapOpen && away ? 5 : 1;   // easier to find on the wider map
     playerLean.set(exposed[0]-state.player[0],0,exposed[2]-state.player[1]).applyAxisAngle(playerUp,-player.rotation.y);
     player.children[0].position.set(playerLean.x*.5,.85,playerLean.z*.5);
     player.children[0].quaternion.setFromUnitVectors(playerUp,playerLean.clone().setY(1).normalize());
@@ -851,7 +862,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     lighting.setDynamicLights([...(muzzleLight ? [muzzleLight] : []), ...impactEffects.lights()].slice(0, 4));
     objective.rotation.y += dt * 0.6;
     extraction.material.opacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;
-    grid.visible = rules.floorPlan && overview && !away; grid.position.y = selectedLevel * 3.2 + 0.08;
+    grid.visible = rules.floorPlan && overview && (mapOpen ? mapNavigation.view.span < 100 : !away); grid.position.y = selectedLevel * 3.2 + 0.08;
     labels.forEach((l, i) => { l.visible = grid.visible && onLevel(map.rooms[i]); });
     const leaves = !state.goals?.includes('walk');   // a walk has no exit
     extraction.visible = leaves && onLevel(map.extraction); extractionLabel.visible = leaves && grid.visible && onLevel(map.extraction);
@@ -860,7 +871,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     mateRouteVisual.update(controls.mateRun, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     if (roof) roof.visible = !overview && roofShown;
     site?.update(overview, selectedLevel);
-    neighborhood?.update({ overview, away, time: state.timeOfDay ?? rules.timeOfDay ?? 'day' });
+    neighborhood?.update({ overview, away: away || mapOpen, time: state.timeOfDay ?? rules.timeOfDay ?? 'day' });
     crowns.visible = !overview;
     if (farTrunks) farTrunks.visible = !overview;
     for (let i = 0; i < 8; i++) {
@@ -903,7 +914,7 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
       positions.needsUpdate = true;
     }
     const foggy = rules.weather === 'fog';
-    fog.density = foggy ? 0.018 : 0;
+    fog.density = foggy && !mapOpen ? 0.018 : 0;
     const time = state.timeOfDay ?? rules.timeOfDay ?? 'day';
     const profile = lightingProfile(time);
     const clearWeather = !rules.weather || rules.weather === 'clear';
@@ -1022,7 +1033,20 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     },
     face: (x, z) => { if (x || z) player.rotation.y = -Math.atan2(z, x); },
     setView: value => { view = value; },
-    setMap: value => { mapOpen = value; },
+    setMap: (value, state) => {
+      mapOpen = value;
+      if (value) {
+        if (outside && state && !outside.inLot(state.player)) mapNavigation.overview(); else mapNavigation.house();
+        syncMapCamera();
+      }
+    },
+    mapZoom: factor => { mapNavigation.zoom(factor); syncMapCamera(); },
+    mapPan: (dx, dy) => { mapNavigation.pan(dx, dy); syncMapCamera(); },
+    mapOverview: () => { mapNavigation.overview(); syncMapCamera(); },
+    mapHouse: () => { mapNavigation.house(); syncMapCamera(); },
+    mapCenter: point => { mapNavigation.centerOn(point); syncMapCamera(); },
+    mapProject: point => mapNavigation.project(point),
+    mapHeading: () => view === 'first' ? -yaw : Math.PI / 2 - player.rotation.y,
     getFloor: () => selectedLevel,
     setFloor: level => { selectedLevel = Math.max(0, Math.min((map.levels?.length ?? 1) - 1, Math.trunc(level) || 0)); },
     cycleFloor: () => { selectedLevel = (selectedLevel + 1) % (map.levels?.length ?? 1); return map.levels?.[selectedLevel]?.name ?? 'Ground floor'; },
