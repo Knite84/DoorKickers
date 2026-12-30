@@ -8,6 +8,7 @@ import { segmentClear } from './combat.js';
 import { createGuardVisual, getGuardBodyMaterials } from './npc-visual.js';
 import { captiveLook, guardLook, mateLook } from './npc-shape.js';
 import { captivePlaces, readyToExtract } from './objectives.js';
+import { extractionPoints } from './extraction.js';
 import { guardDisabled, guardEye } from './npc-body.js';
 import { coverClear } from './guard-tactics.js';
 import { openSight } from './guard-duty.js';
@@ -531,12 +532,15 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     scene.add(mark);
     return mark;
   });
-  const extraction = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.6, 48), new THREE.MeshBasicMaterial({ color: 0x9ef5ca, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
-  extraction.rotation.x = -Math.PI / 2;
-  extraction.position.set(...[map.extraction.position[0], elevation(map.extraction) + 0.13, map.extraction.position[1]]);
-  scene.add(extraction);
+  const exits = extractionPoints(map).map(exit => {
+    const radius = map.extractions ? exit.radius : 1.5;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(radius - .1, radius + .1, 48), new THREE.MeshBasicMaterial({ color: 0x9ef5ca, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(exit.position[0], elevation(exit) + 0.13, exit.position[1]);
+    scene.add(ring);
+    return { exit, ring, label: label('EXTRACT', exit.position[0], exit.position[1] + radius + .7, elevation(exit)) };
+  });
   const routeVisual = createRouteVisual(scene), mateRouteVisual = createRouteVisual(scene, 'mate');
-  const extractionLabel = label('EXTRACT', map.extraction.position[0], map.extraction.position[1] + 2.2, elevation(map.extraction));
   const guards = [], cones = [], routes = [];
   const heatMaterials={};
   const heatMaterial=color=>heatMaterials[color]??=lighting.decorate(new THREE.MeshStandardMaterial({color}),color===0xd5bd91?1:.82);
@@ -861,11 +865,14 @@ export function createScene(canvas, map, preset = graphicsPresets.Medium) {
     }, { daylight: Math.max(0.2, lightingProfile(state.timeOfDay ?? rules.timeOfDay ?? 'day').daylight ?? 1), vision: mapOpen ? 'off' : state.inventory.vision, wicks, carried: owner => owner.kind === 'door' ? doorTurn(owner.index) : null });
     lighting.setDynamicLights([...(muzzleLight ? [muzzleLight] : []), ...impactEffects.lights()].slice(0, 4));
     objective.rotation.y += dt * 0.6;
-    extraction.material.opacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;
     grid.visible = rules.floorPlan && overview && (mapOpen ? mapNavigation.view.span < 100 : !away); grid.position.y = selectedLevel * 3.2 + 0.08;
     labels.forEach((l, i) => { l.visible = grid.visible && onLevel(map.rooms[i]); });
     const leaves = !state.goals?.includes('walk');   // a walk has no exit
-    extraction.visible = leaves && onLevel(map.extraction); extractionLabel.visible = leaves && grid.visible && onLevel(map.extraction);
+    const exitOpacity = readyToExtract(state) ? 0.7 + Math.sin(state.elapsed * 4) * 0.25 : 0.4;
+    for (const { exit, ring, label } of exits) {
+      ring.material.opacity = exitOpacity; ring.visible = leaves && onLevel(exit);
+      label.visible = leaves && grid.visible && onLevel(exit) && !(mapOpen && map.extractions);
+    }
     scenery.forEach(mesh => { mesh.visible = !overview || selectedLevel === 0 && !banks.includes(mesh); });
     routeVisual.update(controls.run, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });
     mateRouteVisual.update(controls.mateRun, { visible: overview, level: selectedLevel, floors: map.levels?.length ?? 1 });

@@ -6,6 +6,7 @@ import { segmentClear } from './combat.js';
 import { guardSpeed } from './npc-body.js';
 import { rayBox } from './destruction.js';
 import { activeProps, doorCenter, doorSize, elevation, playerEye } from './world.js';
+import { inExtraction } from './extraction.js';
 
 export const following = {
   reach: 1.8,    // metres: how close you must be to free or talk to them
@@ -41,8 +42,7 @@ export function talkToCaptive(state) {
   return was === 'held' ? 'Captive freed. They will follow you; face them and press E to have them wait.'
     : captive.status === 'following' ? 'The captive will follow you.' : 'The captive will wait here.';
 }
-export const captiveAtExit = (state, map) => isFreed(state.captive) && Math.abs(state.captive.elevation - elevation(map.extraction)) < 0.6
-  && gap(state.captive.position, map.extraction.position) < map.extraction.radius + following.exit;
+export const captiveAtExit = (state, map, exit = map.extraction) => isFreed(state.captive) && inExtraction(state.captive.position, state.captive.elevation, exit, following.exit, .6);
 
 // False while a door on the way will not open.
 function openDoorAhead(state, map, captive, next) {

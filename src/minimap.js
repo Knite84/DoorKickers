@@ -4,6 +4,7 @@ import { drawArea, drawPlan, planFit } from './plan-view.js';
 import { targetHouse } from './map-navigation.js';
 import { goalPoint } from './objectives.js';
 import { compassPoint } from './hud-model.js';
+import { extractionPoints } from './extraction.js';
 
 const areaColors = { land: '#293832', wood: '#354a3d', water: '#25434c', road: '#797b70', verge: '#4a5046', house: '#515d51', full: '#af8244', label: null, entryMarkers: false };
 const planColors = { wall: '#b1bcb0', rail: '#6f8266', window: '#769baa', door: '#b6a07b', stair: '#536759', label: null, entryMarkers: false, exitMarker: false };
@@ -28,7 +29,8 @@ export function minimapMarker(player, point, span, size, margin = 16) {
 
 export function minimapGoal(map, state, view) {
   const point = goalPoint(state, map);
-  if (point === map.extraction && point) return { ...point, kind: 'exit', label: 'Extraction' };
+  if (point && extractionPoints(map).includes(point)) return { ...point, kind: 'exit', label: map.extractions ? `Exit: ${point.label}` : 'Extraction' };
+  if (point && point !== map.objective) return { ...point, kind: 'goal', label: 'Captive' };
   // On the street the house is the useful destination, not the precise room or a hidden captive.
   if (view.neighborhood) {
     const house = targetHouse(map);
@@ -84,6 +86,16 @@ export function createMinimap(canvas) {
       // Fine reference rings help judge the changing scale without extra labels.
       ctx.strokeStyle = '#e0e9d722'; ctx.lineWidth = 1.5;
       for (const radius of [size / 4, size / 2 - 2]) { ctx.beginPath(); ctx.arc(half, half, radius, 0, Math.PI * 2); ctx.stroke(); }
+      // All neighborhood exits within the local view are marked; only the active
+      // destination gets a directional arrow when it is outside the minimap.
+      if (!state.goals?.includes('walk')) for (const exit of map.extractions ?? []) {
+        if (goal?.kind === 'exit' && goal.id === exit.id) continue;
+        if (!view.neighborhood && Math.round((exit.elevation ?? 0) / 3.2) !== view.level) continue;
+        const marker = minimapMarker(state.player, exit.position, view.span, size, 12);
+        if (marker.offscreen) continue;
+        ctx.beginPath(); ctx.arc(marker.x, marker.y, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = exitColor; ctx.lineWidth = 3; ctx.stroke();
+      }
       let status = '';
       if (goal) {
         const marker = minimapMarker(state.player, goal.position, view.span, size, 22);

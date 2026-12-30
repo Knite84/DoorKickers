@@ -92,11 +92,16 @@
 .map-marker i { position: absolute; display: block; left: -9px; top: -9px; width: 18px; height: 18px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); filter: drop-shadow(0 0 2px #000); }
 .map-marker span { position: absolute; left: 0; top: 13px; transform: translateX(-50%); white-space: nowrap; color: currentColor; background: #171d17e8; border: 1px solid currentColor; border-radius: 3px; padding: 2px 6px; font: 600 12px/1.3 'Segoe UI', system-ui, sans-serif; }
 .map-marker.target { color: #ffce76; }
+.map-marker.exit { color: #85d7ef; }
+.map-marker.exit i { background: #18211a; border: 2px solid currentColor; border-radius: 50%; clip-path: none; }
+.map-marker.exit.nearest i { border-width: 4px; }
+.map-marker.exit span { font-size: 11px; top: auto; bottom: 13px; }
+#map-exit-status { color: #85d7ef !important; }
 .map-marker.target i { background: #1d1814; border: 3px solid currentColor; border-radius: 50%; clip-path: none; }
 .map-marker.target span { top: auto; bottom: 13px; }
 .map-marker.near-left span { left: 12px; transform: none; }
 .map-marker.near-right span { left: auto; right: 12px; transform: none; }
-.map-marker.target.near-top span { top: 13px; bottom: auto; }
+.map-marker:is(.target, .exit).near-top span { top: 13px; bottom: auto; }
 .map-marker.player.near-bottom span { top: auto; bottom: 13px; }
 .map-marker.offscreen i { background: currentColor; border: 0; border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); }
 .map-navigation { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 10px; }

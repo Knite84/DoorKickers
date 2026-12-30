@@ -17,6 +17,7 @@ import { shootGun } from './weapons.js';
 import { gunFor } from './kit.js';
 import { footing, walkTo } from './walking.js';
 import { activeProps, doorCenter, doorSize, elevation, playerEye, stairHeight, supportHeight } from './world.js';
+import { nearestExtraction } from './extraction.js';
 
 export const teammate = {
   beside: 1.4,        // metres from you at the start
@@ -355,7 +356,7 @@ export function stepMate(state, map, rules, delta, { movePlayer }) {
   // The floor you last stood on: not the height of a jump, nor of a table you climbed.
   const floor = supportHeight(state, map, state.player, state.playerY ?? 0);
   if ((state.playerY ?? 0) - floor < 1.5) mate.yourFloor = floor;
-  const yourFloor = mate.yourFloor ?? state.playerY ?? 0, out = called(state) && mate.order === 'follow' ? { position: map.extraction.position, elevation: elevation(map.extraction) } : null;
+  const yourFloor = mate.yourFloor ?? state.playerY ?? 0, destination = called(state) && mate.order === 'follow' ? nearestExtraction(state, map) : null, out = destination ? { position: destination.position, elevation: elevation(destination) } : null;
   const behind = gap(mate.position, state.player), apart = Math.abs(mate.elevation - yourFloor) > 0.6;
   // Following has a little slack, so they do not shuffle after your every step.
   if (mate.order === 'follow') mate.trailing = apart || behind > teammate.follow + (mate.trailing ? 0 : 0.7);
@@ -394,11 +395,11 @@ export function stepMate(state, map, rules, delta, { movePlayer }) {
 }
 
 // ---- Leaving together ----
-const outside = (state, map) => near(state.mate, map.extraction.position, elevation(map.extraction), map.extraction.radius + teammate.atExit);
+const outside = (state, exit) => near(state.mate, exit.position, elevation(exit), exit.radius + teammate.atExit);
 // Called while you stand in the exit with everything done. True once nothing keeps you there.
-export function mateReady(state, map) {
+export function mateReady(state, map, exit = map.extraction) {
   const { mate } = state;
-  if (!mate || mate.health <= 0 || mate.left || outside(state, map)) return true;
+  if (!mate || mate.health <= 0 || mate.left || outside(state, exit)) return true;
   mate.calledAt = state.elapsed;
   if (!mate.called || mate.order !== 'follow') { mate.order = 'follow'; mate.route = null; mate.task = null; mate.progress = null; mate.stuckAt = state.elapsed; if (!mate.called) say(state, 'On my way out.'); mate.called = true; }
   return false;

@@ -34,7 +34,8 @@ import { createSettingsMenu } from './settings-menu.js';
 import { createScreens } from './screens.js';
 import { kitCanOpen } from './flow-steps.js';
 import { createTimeline, missionResult, observeMission } from './debrief.js';
-import { assistedBy, challengeStatus, interactionTarget, missionType, rulesAt } from './objectives.js';
+import { assistedBy, challengeStatus, interactionTarget, missionType, rulesAt, readyToExtract } from './objectives.js';
+import { nearestExtraction } from './extraction.js';
 import { loadRecords, measures, recordKey, recordResult, saveRecords } from './records.js';
 import { missions, missionMap, missionRules, missionsAt, nextMission } from './missions.js';
 import { finishRun, followRoute, loadRoutes, mateNow, routeKey, routeNotes, saveRoutes, skipPoint, startRun, trackRun, validateRoute } from './route.js';
@@ -48,6 +49,7 @@ app.innerHTML = `
       <div id="crosshair" data-style="plus" aria-hidden="true"></div><div id="hit-marker" aria-hidden="true">×</div>
       <div id="scope-overlay" hidden aria-label="Scope"><div class="scope-reticle"></div><span id="scope-zoom">4×</span></div><div id="damage-overlay" aria-hidden="true"></div><div id="flash-overlay" aria-hidden="true"></div>
       <div id="map-markers" hidden aria-hidden="true">
+        <div id="map-exit-markers"></div>
         <div id="map-target-marker" class="map-marker target"><i></i><span></span></div>
         <div id="map-player-marker" class="map-marker player"><i></i><span>You</span></div>
       </div>
@@ -58,6 +60,7 @@ app.innerHTML = `
           <button id="map-overview">Overview</button><button id="map-center">Center on me</button><button id="map-house">Target house</button>
         </div>
         <p id="map-target-status"></p>
+        <p id="map-exit-status" hidden></p>
         <div class="map-facts"><span>Guards down</span><strong id="map-kills">0 of 0</strong><span>Support funds</span><strong id="funds">$1,000</strong><span>Up on the map</span><strong id="map-up">North</strong></div>
         <div class="map-floor-controls"><label for="map-floor">Viewing floor</label><select id="map-floor"></select><button id="floor-toggle" title="Cycle the displayed floor">Next floor</button></div>
         <div id="map-route" hidden><p id="route-next" role="status"></p><button id="route-skip">Skip this point</button></div>
@@ -123,6 +126,12 @@ function updateMapLabels() {
   $('#map-floor').disabled = floors.length < 2;
   $('#floor-toggle').hidden = floors.length < 2;
   $('#map-house').hidden = !map.area;
+  $('#map-exit-markers').replaceChildren(...(map.extractions ?? []).map(exit => {
+    const marker = document.createElement('div');
+    marker.className = 'map-marker exit'; marker.dataset.exit = exit.id;
+    marker.innerHTML = '<i></i><span></span>';
+    return marker;
+  }));
 }
 updateMapLabels();
 // Each deployment draws a fresh seed unless one is pinned in the rules.
@@ -299,7 +308,7 @@ function drawMapMarkers() {
   const place = (marker, point, heading, label) => {
     const [x, y] = scene.mapProject(point);
     const offscreen = x < 0 || x > 1 || y < 0 || y > 1;
-    const margin = marker.id === 'map-target-marker' ? 100 : 55;
+    const margin = marker.id === 'map-player-marker' ? 55 : 100;
     const px = offscreen ? Math.max(margin, Math.min(width - margin, x * width)) : x * width;
     const py = offscreen ? Math.max(34, Math.min(height - 34, y * height)) : y * height;
     marker.style.left = `${px}px`; marker.style.top = `${py}px`;
@@ -321,6 +330,19 @@ function drawMapMarkers() {
     const text = `${label} · ${Math.round(distance(state.player, target))} m away`;
     if ($('#map-target-status').textContent !== text) $('#map-target-status').textContent = text;
   } else $('#map-target-status').textContent = '';
+  const exits = map.extractions ?? [], nearest = nearestExtraction(state, map), ready = readyToExtract(state);
+  const markers = $('#map-exit-markers').children;
+  exits.forEach((exit, index) => {
+    const marker = markers[index], [x, y] = scene.mapProject(exit.position);
+    marker.hidden = walk || ((x < 0 || x > 1 || y < 0 || y > 1) && !(ready && exit === nearest));
+    marker.classList.toggle('nearest', ready && exit === nearest);
+    if (!marker.hidden) place(marker, exit.position, 0, `Exit: ${exit.label}`);
+  });
+  $('#map-exit-status').hidden = !exits.length || walk;
+  if (exits.length && !walk) {
+    const text = ready ? `${exits.length} exits available · Nearest: ${nearest.label} (${Math.round(distance(state.player, nearest.position))} m)` : `${exits.length} extraction points · Available after objectives are complete.`;
+    if ($('#map-exit-status').textContent !== text) $('#map-exit-status').textContent = text;
+  }
 }
 function releaseMouse() {
   firing = false;
@@ -914,7 +936,7 @@ function frame(now) {
     if (['captured', 'arrested', 'failed', 'complete'].includes(state.status)) {
       const success = state.status === 'complete';
       observeMission(timelineHolder.current, state, rules);   // whatever happened in the very last moment
-      if (success && run) finishRun(run, map);
+      if (success && run) finishRun(run, map, state.extractedAt);
       kitMenu.close();
       releaseMouse(); held.clear();
       screens.debrief({ state, timeline: timelineHolder.current, map, results: success ? keepResult() : null, run, mateRun });

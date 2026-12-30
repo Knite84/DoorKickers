@@ -153,9 +153,9 @@ export function followRoute(run, state, map, here = hereNow(state)) {
   return point;
 }
 // A mission is won at the edge of the exit, before you can stand on a point drawn in it.
-export function finishRun(run, map) {
-  const { position, radius } = map.extraction;
-  for (let point; (point = run.points[run.next]) && gap(point.position, position) < radius && Math.abs(point.elevation - elevation(map.extraction)) < 0.8;) { run.next++; run.reached++; }
+export function finishRun(run, map, exit = map.extraction) {
+  const { position, radius } = exit;
+  for (let point; (point = run.points[run.next]) && gap(point.position, position) < radius && Math.abs(point.elevation - elevation(exit)) < 0.8;) { run.next++; run.reached++; }
 }
 export const skipPoint = run => { run.next = Math.min(run.points.length, run.next + 1); };
 

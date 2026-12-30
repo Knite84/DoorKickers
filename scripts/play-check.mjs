@@ -48,6 +48,7 @@ try {
         const separation = ([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
         await toggle();
         await chrome.until(`window.game.state.status === 'paused' && !document.querySelector('#map-markers').hidden && document.querySelector('#map-target-status').textContent.includes('Harlow House')`, 'neighborhood map and target marker');
+        await chrome.until(`document.querySelectorAll('#map-exit-markers .map-marker:not([hidden])').length === window.game.map.extractions.length`, 'all neighborhood extraction markers');
         await chrome.until(`document.querySelector('#hud-minimap').hidden`, 'the HUD minimap to hide under the tactical map');
         await sleep(300);
         const elapsed = await chrome.run('window.game.state.elapsed');
@@ -77,6 +78,8 @@ try {
         await toggle();
         await chrome.until(`window.game.state.status === 'active' && document.querySelector('#map-markers').hidden`, 'map closed and mission resumed');
         await chrome.until(`!document.querySelector('#hud-minimap').hidden`, 'the minimap to return after the tactical map closes');
+        await chrome.run(`{ const {state, map} = window.game; const exit = map.extractions.find(point => point.id !== state.entryPoint); state.collected = true; state.player = [...exit.position]; state.playerY = exit.elevation; }`);
+        await chrome.until(`window.game.state.status === 'complete' && window.game.state.extractedAt.id !== window.game.state.entryPoint`, 'successful extraction from a different arrival');
       }
     } catch (error) { problem = error.message; }
     if (chrome.errors.length > before) problem = chrome.errors.slice(before).join('\n');

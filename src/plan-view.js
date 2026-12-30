@@ -2,6 +2,7 @@
 // planBounds / planFit are pure and tested; drawPlan and drawRoute only need a canvas-like context.
 import { onFloor, routeNotes } from './route.js';
 import { houseOutline } from './neighborhoods/layout.js';
+import { extractionPoints } from './extraction.js';
 
 export function planBounds(map, level = null) {
   const levelOf = e => Math.round((e ?? 0) / 3.2);
@@ -31,7 +32,7 @@ export const onPlan = (map, { position: [x, z] }) => !map.area || x >= map.bound
 // The house plus the ways in and out on this floor, which are usually outside it.
 export function siteBounds(map, level) {
   const bounds = planBounds(map, level);
-  for (const place of [...Object.values(map.entries ?? {}), map.extraction]) {
+  for (const place of [...Object.values(map.entries ?? {}), ...extractionPoints(map)]) {
     if (!place?.position || levelOf(place.elevation) !== level || !onPlan(map, place)) continue;
     const [x, z] = place.position;
     bounds.minX = Math.min(bounds.minX, x - 1); bounds.maxX = Math.max(bounds.maxX, x + 1); bounds.minZ = Math.min(bounds.minZ, z - 1); bounds.maxZ = Math.max(bounds.maxZ, z + 1);
@@ -75,8 +76,8 @@ export function drawPlan(ctx, map, level, width, height, colors = {}, marks = ma
   ctx.fillStyle = c.door; for (const d of map.doors ?? []) if (levelOf(d.elevation) === level) rect(d, 0.5);
   ctx.font = '600 12px "Segoe UI", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c.label ?? c.wall;
   if (c.label) for (const { lines, x, z } of roomNames((map.rooms ?? []).filter(room => levelOf(room.elevation) === level), fit)) lines.forEach((line, i) => ctx.fillText(line, x, z + 4 + (i - (lines.length - 1) / 2) * 13));
-  const exit = map.extraction;
-  if (c.exitMarker !== false && exit && levelOf(exit.elevation) === level && onPlan(map, exit)) {
+  for (const exit of c.exitMarker === false ? [] : extractionPoints(map)) {
+    if (levelOf(exit.elevation) !== level || !onPlan(map, exit)) continue;
     ctx.strokeStyle = c.exit; ctx.lineWidth = 2; ctx.beginPath();
     ctx.arc(fit.x(exit.position[0]), fit.z(exit.position[1]), Math.max(9, exit.radius * fit.scale), 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = c.exit; if (c.label) ctx.fillText('EXIT', fit.x(exit.position[0]) + 30, fit.z(exit.position[1]) + 3);
@@ -113,7 +114,7 @@ export function drawArea(ctx, map, width, height, colors = {}, entryPoint = null
   ctx.restore();
   const spots = Object.entries(map.entries).map(([id, { position: [x, z] }]) => ({ id, x: fit.x(x + origin[0]), y: fit.z(z + origin[1]) }));
   for (const { id, x, y } of c.entryMarkers === false ? [] : spots) {
-    ctx.fillStyle = id === entryPoint ? c.chosen : c.mark; ctx.strokeStyle = '#fff8e8'; ctx.lineWidth = 2;
+    ctx.fillStyle = id === entryPoint ? c.chosen : c.mark; ctx.strokeStyle = c.entryExitColor ?? '#fff8e8'; ctx.lineWidth = c.entryExitColor ? 3 : 2;
     ctx.beginPath(); ctx.arc(x, y, id === entryPoint ? 10 : 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   if (c.label) {

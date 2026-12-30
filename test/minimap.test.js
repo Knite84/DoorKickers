@@ -28,7 +28,7 @@ test('street minimap points to Harlow House, then the actual known goal or extra
   assert.deepEqual(minimapGoal(map, state, minimapView(map, state)).position, map.objective.position);
   state.collected = true;
   assert.equal(minimapGoal(map, state, minimapView(map, state)).kind, 'exit');
-  assert.deepEqual(minimapGoal(map, state, minimapView(map, state)).position, map.extraction.position);
+  assert.deepEqual(minimapGoal(map, state, minimapView(map, state)).position, map.entries.courtyard.position);
   state.goals = ['walk'];
   assert.equal(minimapGoal(map, state, minimapView(map, state)), null);
   state.goals = ['rescue']; state.captive = { position: [4, 3], health: 100, status: 'held' };

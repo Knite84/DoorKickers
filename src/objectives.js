@@ -5,6 +5,7 @@ import { guardDisabled } from './npc-body.js';
 import { mateReady } from './teammate.js';
 import { nearbyInteraction } from './window-traversal.js';
 import { elevation } from './world.js';
+import { extractionAt, nearestExtraction } from './extraction.js';
 
 export const missionTypes = {
   archive: { name: 'Retrieve the archive', goals: ['archive'], brief: 'Take the archive, then get out.' },
@@ -48,7 +49,6 @@ export function objectiveState(map, rules, missionSeed = 0) {
   };
 }
 
-const inExit = (state, map) => Math.abs((state.playerY ?? 0) - elevation(map.extraction)) < 0.5 && gap(state.player, map.extraction.position) < map.extraction.radius;
 const guardsLeft = state => state.guards.filter(guard => !guardDisabled(guard)).length;
 const done = {
   archive: state => !!state.collected,
@@ -60,14 +60,15 @@ export const readyToExtract = state => (state.goals ?? ['archive']).every(goal =
 
 export function goalText(state, map) {
   const goals = state.goals ?? ['archive'], next = goals.find(goal => !done[goal](state));
-  if (!next && state.mate?.called && state.mate.health > 0 && inExit(state, map)) return 'Hold the exit until your teammate is out.';
+  if (!next && state.mate?.called && state.mate.health > 0 && extractionAt(state, map)) return 'Hold the exit until your teammate is out.';
   if (next === 'walk') return 'Look around. Pause to leave.';
   if (next === 'archive') return map.objective?.item ? `Take the ${map.objective.item} (${map.objective.label}), then extract.` : `${map.objective?.label ?? 'Archive'}: retrieve it, then extract.`;
   if (next === 'clear') { const left = guardsLeft(state); return `Clear the building: ${left} guard${left === 1 ? '' : 's'} left.`; }
   if (next === 'rescue') return state.captive?.health > 0 ? 'Find the captive and lead them out.' : 'The captive is dead.';
   if (goals.includes('clear') && !state.guards.length && !state.leftExit) return 'Nobody is guarding this building. Take a look around, then extract.';
-  if (goals.includes('rescue')) return state.captive.status === 'waiting' ? 'The captive is waiting. Go back for them.' : 'Lead the captive to extraction.';
-  return goals.includes('clear') ? 'Building clear. Return to extraction.' : `${itemName(state)} secured. Return to extraction.`;
+  const destination = map.extractions?.length > 1 ? 'any marked extraction point' : 'extraction';
+  if (goals.includes('rescue')) return state.captive.status === 'waiting' ? 'The captive is waiting. Go back for them.' : `Lead the captive to ${destination}.`;
+  return goals.includes('clear') ? `Building clear. Return to ${destination}.` : `${itemName(state)} secured. Return to ${destination}.`;
 }
 
 // Where the next goal is, for the mark on the compass: { position, elevation }, or null when
@@ -76,7 +77,7 @@ export function goalPoint(state, map) {
   const goals = state.goals ?? ['archive'], next = goals.find(goal => !done[goal](state));
   if (next) return next === 'archive' ? map.objective ?? null : null;
   if (goals.includes('rescue') && state.captive?.status === 'waiting') return { position: state.captive.position, elevation: state.captive.elevation ?? 0 };
-  return map.extraction ?? null;
+  return nearestExtraction(state, map);
 }
 
 // The one thing E would act on now: { kind: 'captive' | 'archive' | 'door' | 'window', … } or null.
@@ -90,7 +91,7 @@ export function takeObjective(state, target) {
   if (target?.kind === 'captive') return talkToCaptive(state);
   if (target?.kind !== 'archive') return null;
   state.collected = true;
-  return `${itemName(state)} secured. Return to the green extraction zone.`;
+  return `${itemName(state)} secured. Return to a marked extraction zone.`;
 }
 
 // Settings that take the guards out of the game. Results under them are kept apart.
@@ -102,11 +103,14 @@ export function stepObjectives(state, map, rules, delta, helpers) {
   // Seen: a guard knows it is you, whether they saw you or were told by one who did.
   state.seen ||= state.guards.some(guard => guard.target?.kind === 'player');
   state.assisted ||= assistedBy(rules);
-  const out = inExit(state, map);
+  const out = extractionAt(state, map);
   if (!out) state.leftExit = true;
   if (state.status !== 'active' || !readyToExtract(state)) return;
   // With nobody to clear, you still have to have gone somewhere.
-  if (out && (state.leftExit || state.guards.length || !state.goals.includes('clear')) && (!state.goals.includes('rescue') || captiveAtExit(state, map)) && mateReady(state, map)) state.status = 'complete';
+  if (out && (state.leftExit || state.guards.length || !state.goals.includes('clear')) && (!state.goals.includes('rescue') || captiveAtExit(state, map, out)) && mateReady(state, map, out)) {
+    state.extractedAt = out;
+    state.status = 'complete';
+  }
 }
 
 // The challenges chosen for this mission. Breaking one never ends it.
